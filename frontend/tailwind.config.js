@@ -10,7 +10,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Fraunces', 'Georgia', 'serif'],
+        display: ['var(--font-headline, Gambarino)', 'Georgia', 'serif'],
         sans: ['"Schibsted Grotesk"', 'Helvetica', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
@@ -23,9 +23,9 @@ module.exports = {
         paper: '#F3EEE4',
         surface: '#EAE3D5',
         sheet: '#FBF8F3',
-        ink: { DEFAULT: '#141312', 2: '#5C564E', 3: '#8C8377' },
+        ink: { DEFAULT: '#141312', 2: '#5C564E', 3: '#6A6258' },
         rule: '#D4CBC0',
-        vermilion: { DEFAULT: '#E5482B', dark: '#C83B20' },
+        vermilion: { DEFAULT: '#BF3A1D', bright: '#E5482B', dark: '#A8321A' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

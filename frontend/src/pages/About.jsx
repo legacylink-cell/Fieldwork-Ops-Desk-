@@ -18,9 +18,9 @@ export default function About() {
       <section className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
         <figure className="lg:col-span-7">
           <div className="border border-ink overflow-hidden aspect-[3/2]">
-            <img src={IMG.team} alt="The team around a workshop table" className="photo w-full h-full object-cover" />
+            <img src={IMG.team} width={1264} height={848} fetchPriority="high" decoding="async" alt="The team around a workshop table" className="photo w-full h-full object-cover" />
           </div>
-          <figcaption className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 3 — Most of our work starts at a table like this one.</figcaption>
+          <figcaption className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 3: Most of our work starts at a table like this one.</figcaption>
         </figure>
         <div className="lg:col-span-5 space-y-6 text-base sm:text-lg leading-relaxed text-ink-2">
           <p><span className="display text-6xl float-left mr-3 mt-1 leading-[0.8] text-ink">M</span>ost small businesses don't have an automation problem. They have a Tuesday problem: the same forty invoices, the same reminder emails, the same order typed into three systems.</p>

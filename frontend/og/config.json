@@ -1,0 +1,20 @@
+{
+  "headline_font": {
+    "family": "Gambarino",
+    "css": "../public/fonts/fonts.css",
+    "weight": 400,
+    "em_style": "normal",
+    "letter_spacing": "-0.012em"
+  },
+  "domain": "fieldworkopsdesk.com",
+  "images": [
+    { "slug": "default", "kicker": "fieldworkopsdesk.com", "headline": "Find the hours your team <em>loses</em> every week.", "foot": "Free audit · ROI calculator · Done-for-you automation" },
+    { "slug": "home", "kicker": "Operations automation", "headline": "Your best people are <em>retyping</em> invoices.", "foot": "We find the hours, price them, then build the fixes." },
+    { "slug": "services", "kicker": "Services", "headline": "Six ways to take repeat work <em>off</em> your team.", "foot": "Strategy · Automation · Assistants · Process · Content · CRM" },
+    { "slug": "pricing", "kicker": "Pricing", "headline": "Plans from <em>$49</em> a month.", "foot": "Starter $49 · Growth $149 · Pro $399 · Done-for-you from $2,500" },
+    { "slug": "audit", "kicker": "Free automation audit", "headline": "Ten questions. <em>Real</em> numbers.", "foot": "Hours and dollars saved per task, plus a 90-day plan." },
+    { "slug": "roi-calculator", "kicker": "ROI calculator", "headline": "What does the retyping <em>really</em> cost?", "foot": "Drag the sliders. See the yearly cost in hours and dollars." },
+    { "slug": "try", "kicker": "Try it", "headline": "A chat assistant that has read <em>your</em> site.", "foot": "Paste your web address. Free, no sign-up." },
+    { "slug": "automations", "kicker": "Automation menu", "headline": "Ready-made fixes, <em>priced</em> in hours saved.", "foot": "Invoicing · Scheduling · Follow-ups · Reporting" }
+  ]
+}

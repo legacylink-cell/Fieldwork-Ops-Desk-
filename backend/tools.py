@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, now_iso, oid_or_404, MODELS, ModelLabel, BaseDocument
+from core import db, now_iso, oid_or_404, MODELS, ModelLabel, BaseDocument, NO_DASH_RULE, undash, deep_undash
 from auth import require_client
 from billing import PLANS, limits_for, email_limit_for, emails_used
 from models import User
@@ -21,7 +21,7 @@ EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 
 LOCKED = "Available on Growth and Pro"
 PAUSED = "Your tools are paused by the Fieldwork team"
-FAILED = "That didn't go through — try again"
+FAILED = "That didn't go through. Try again"
 EMPTY_EMAIL = "Paste the email you want to reply to"
 EMPTY_REVIEW = "Paste the review you want to reply to"
 TOOL_PLANS = {"growth", "pro"}
@@ -138,7 +138,8 @@ Rules:
 - Don't promise specific actions (holding, reserving, booking, refunding, calling back at a set time) unless the input asks for them and the business description supports it; say you'll confirm instead.
 - Never invent facts. Do not make up offers, discounts, refunds, credits, freebies, prices, dates, times, opening hours, staff names, policies or promises that are not stated in the input or in the business description above. If a detail is needed but unknown, say you'll confirm it, or leave a bracketed placeholder like [date].
 - Never mention AI, assistants, automation, language models or that the text was generated or drafted. Write it as the person signing it.
-- Plain text only: no markdown, no asterisks, no emoji, no subject line, no notes to the reader."""
+- Plain text only: no markdown, no asterisks, no emoji, no subject line, no notes to the reader.
+- {NO_DASH_RULE}"""
 
 
 def _clean(text: str) -> str:
@@ -146,7 +147,7 @@ def _clean(text: str) -> str:
     t = re.sub(r"^\s*subject:.*\n+", "", t, flags=re.I)
     t = re.sub(r"\*\*(.+?)\*\*", r"\1", t)
     t = re.sub(r"^\s*#+\s*", "", t, flags=re.M)
-    return t.strip()
+    return undash(t.strip())
 
 
 def problems(text: str, doc: dict) -> List[str]:
@@ -270,7 +271,7 @@ Write the public reply from the business only. Keep it between 40 and 110 words.
 @router.get("/history", response_model=List[HistoryItem], response_model_by_alias=False)
 async def history(tool: Literal["email", "review"], user: User = Depends(require_client)):
     docs = await db.tool_history.find({"client_id": user.id, "tool": tool}).sort("created_at", -1).to_list(HISTORY_KEEP)
-    return [HistoryItem.from_mongo(d) for d in docs]
+    return [HistoryItem.from_mongo(deep_undash(d)) for d in docs]
 
 
 @router.get("/history/{hid}", response_model=HistoryItem, response_model_by_alias=False)
@@ -278,7 +279,7 @@ async def history_item(hid: str, user: User = Depends(require_client)):
     d = await db.tool_history.find_one({"_id": oid_or_404(hid), "client_id": user.id})
     if not d:
         raise HTTPException(404, "Not found")
-    return HistoryItem.from_mongo(d)
+    return HistoryItem.from_mongo(deep_undash(d))
 
 
 async def write_step(doc: dict, index: int, total: int, delay: str, others: List[str], hint: str) -> tuple:

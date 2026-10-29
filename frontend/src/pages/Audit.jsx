@@ -50,7 +50,7 @@ const stepErrors = (key, a) => {
   if (key === "finish") {
     if (!EMAIL_RE.test(a.email.trim())) e.email = EMAIL_ERROR;
     if (!TASK_KEYS.some((k) => toNum(a.tasks[k].volume) > 0 && toNum(a.tasks[k].minutes) > 0))
-      e.tasks = "Add a weekly volume and minutes for at least one task (questions 05–10) so we have something to measure.";
+      e.tasks = "Add a weekly volume and minutes for at least one task (questions 05 to 10) so we have something to measure.";
   }
   return e;
 };

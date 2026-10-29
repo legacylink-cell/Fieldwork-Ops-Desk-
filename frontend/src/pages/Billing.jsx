@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { http, errText, num } from "@/lib/api";
 import { Block, Pill, Figure } from "@/components/app/Ui";
 
-export const CANCELLED = "Checkout cancelled — you haven't been charged";
+export const CANCELLED = "Checkout cancelled, you haven't been charged";
 
 export const startCheckout = async (plan) => {
   const { data } = await http.post("/billing/checkout", { plan, origin_url: window.location.origin });
@@ -61,7 +61,7 @@ export function PortalBilling() {
         const { data } = await http.get(`/billing/session/${sessionId}`);
         setB(data.billing);
         if (data.payment_status === "paid" && data.billing.active) {
-          setNote(`Payment confirmed — you're on ${data.billing.plan_name}.`);
+          setNote(`Payment confirmed. You're on ${data.billing.plan_name}.`);
           setParams({}, { replace: true });
           reload();
           return;
@@ -82,7 +82,7 @@ export function PortalBilling() {
   };
 
   return (
-    <Block n="—" title="Plan & billing" testid="portal-billing">
+    <Block n="·" title="Plan & billing" testid="portal-billing">
       {note && <p className="mb-6 border-l-2 border-vermilion pl-4 py-1" data-testid="billing-notice">{note}</p>}
       {!b ? <p className="kicker">Checking your plan…</p> : (
         <>

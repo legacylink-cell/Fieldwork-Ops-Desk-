@@ -234,9 +234,9 @@ class TestMessages:
         inbox = requests.get(f"{API}/admin/messages", headers=admin).json()
         t = next(x for x in inbox if x["client_id"] == cid)
         assert t["last_body"] == "Can we add SMS reminders?" and t["unread"] == 1
-        assert requests.post(f"{API}/admin/clients/{cid}/messages", headers=admin, json={"body": "Yes — scoping this week"}).status_code == 201
+        assert requests.post(f"{API}/admin/clients/{cid}/messages", headers=admin, json={"body": "Yes, scoping this week"}).status_code == 201
         msgs = requests.get(f"{API}/portal/messages", headers=h).json()
-        assert [m["body"] for m in msgs] == ["Can we add SMS reminders?", "Yes — scoping this week"]
+        assert [m["body"] for m in msgs] == ["Can we add SMS reminders?", "Yes, scoping this week"]
         assert requests.post(f"{API}/portal/messages", headers=h, json={"body": "   "}).status_code == 422
 
 

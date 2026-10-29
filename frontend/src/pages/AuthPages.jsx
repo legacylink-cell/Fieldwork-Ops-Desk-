@@ -4,7 +4,7 @@ import { http, errText, EMAIL_RE } from "@/lib/api";
 import { useAuth, homeFor } from "@/context/AuthContext";
 import { startGoogle, GOOGLE_PENDING } from "@/components/auth/Auth";
 
-export const GOOGLE_FAIL = "Google sign-in didn't complete — try again";
+export const GOOGLE_FAIL = "Google sign-in didn't complete. Try again";
 const safeNext = (n) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
 
 const Field = ({ id, label, error, ...rest }) => (

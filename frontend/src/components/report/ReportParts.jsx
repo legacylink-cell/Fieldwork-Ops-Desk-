@@ -70,7 +70,7 @@ export const MathTable = ({ r }) => (
 
 export const Roadmap = ({ rm }) => (
   <div className="grid grid-cols-1 md:grid-cols-3 border-t border-ink" data-testid="report-roadmap">
-    {[["day_30", "First 30 days"], ["day_60", "Days 31–60"], ["day_90", "Days 61–90"]].map(([k, l], i) => (
+    {[["day_30", "First 30 days"], ["day_60", "Days 31-60"], ["day_90", "Days 61-90"]].map(([k, l], i) => (
       <div key={k} className={`pt-6 pb-8 ${i ? "md:pl-8 md:border-l border-rule" : "md:pr-8"} border-b md:border-b-0 border-rule`} data-testid={`report-roadmap-${k}`}>
         <p className="figure text-5xl text-vermilion">{k.split("_")[1]}</p>
         <p className="kicker mt-2">{l}</p>

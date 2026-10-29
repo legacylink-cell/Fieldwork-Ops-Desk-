@@ -8,7 +8,7 @@ import { AppTabs } from "@/components/app/AppShell";
 import { MODELS } from "@/components/audit/Steps";
 
 export const LOCKED = "Available on Growth and Pro";
-export const FAILED = "That didn't go through — try again";
+export const FAILED = "That didn't go through. Try again";
 const TONES = ["Friendly", "Professional", "Warm", "Concise", "Playful"];
 const TOOL_CARDS = [
   ["email", "Email reply drafter", "Paste a customer email, pick what you want to say, get a reply in your voice."],
@@ -57,8 +57,8 @@ export const VoiceStrip = () => {
   return (
     <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-y border-rule py-3 font-mono text-xs text-ink-2" data-testid="tools-voice-summary">
       <span>Tone: <b className="text-ink" data-testid="tools-voice-tone">{v.tone}</b></span>
-      <span>Signs off: <b className="text-ink" data-testid="tools-voice-signoff">{v.signoff || "—"}</b></span>
-      <span>Avoids: <b className="text-ink" data-testid="tools-voice-avoid">{v.avoid.length ? v.avoid.join(", ") : "—"}</b></span>
+      <span>Signs off: <b className="text-ink" data-testid="tools-voice-signoff">{v.signoff || "-"}</b></span>
+      <span>Avoids: <b className="text-ink" data-testid="tools-voice-avoid">{v.avoid.length ? v.avoid.join(", ") : "-"}</b></span>
       <span>Model: <b className="text-vermilion" data-testid="tools-model-in-use">{t.model}</b></span>
       <Link to="/portal/tools" className="underline underline-offset-4" data-testid="tools-edit-voice-link">Edit</Link>
     </div>
@@ -124,7 +124,7 @@ const Output = ({ item, busy, onRegenerate, p }) => {
   return (
     <div className="mt-8" data-testid={`${p}-result`}>
       <div className="flex flex-wrap justify-between items-end gap-3 pb-2 border-b border-ink">
-        <p className="kicker">Your draft — edit freely</p>
+        <p className="kicker">Your draft (edit freely)</p>
         <p className="font-mono text-xs text-ink-2" data-testid={`${p}-output-model`}>{item.model} · {item.seconds}s</p>
       </div>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(18, Math.max(8, text.split("\n").length + 2))} className="w-full mt-3 p-4 bg-sheet border border-ink/30 focus:border-vermilion outline-none text-base leading-relaxed resize-y" data-testid={`${p}-output`} />
@@ -137,7 +137,7 @@ const Output = ({ item, busy, onRegenerate, p }) => {
 };
 
 const History = ({ tool, items, onPick, p }) => (
-  <Block n="—" title="History" testid={`${p}-history`} right={<span className="font-mono text-xs">Last 20</span>}>
+  <Block n="·" title="History" testid={`${p}-history`} right={<span className="font-mono text-xs">Last 20</span>}>
     {items.length === 0 ? <Empty testid={`${p}-history-empty`}>Nothing yet. Your drafts land here.</Empty> : (
       <ul className="border-t border-rule">{items.map((h) => (
         <li key={h.id} className="border-b border-rule" data-testid={`${p}-history-item-${h.id}`}>

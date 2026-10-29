@@ -35,7 +35,7 @@ export const PageHero = ({ n, label, title, intro, aside, testid }) => (
 export const PullQuote = ({ children, cite, testid }) => (
   <figure className="border-l-2 border-vermilion pl-6 sm:pl-8" data-testid={testid}>
     <blockquote className="display italic text-3xl sm:text-4xl lg:text-5xl font-light leading-[1.1]">“{children}”</blockquote>
-    {cite && <figcaption className="kicker mt-5">— {cite}</figcaption>}
+    {cite && <figcaption className="kicker mt-5">{cite}</figcaption>}
   </figure>
 );
 

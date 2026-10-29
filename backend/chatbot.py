@@ -16,7 +16,7 @@ from fastapi.responses import Response, HTMLResponse
 from pydantic import BaseModel, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, now_iso, oid_or_404, MODELS, ModelLabel, host_is_public, current_month, BaseDocument, client_ip as core_client_ip
+from core import db, now_iso, oid_or_404, MODELS, ModelLabel, host_is_public, current_month, BaseDocument, client_ip as core_client_ip, NO_DASH_RULE, undash, deep_undash
 from auth import require_client
 from billing import limits_for, chats_used
 from models import User
@@ -26,12 +26,13 @@ import os
 
 logger = logging.getLogger("fieldwork.chatbot")
 EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
+PUBLIC_BASE = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 
-RESTING = "This chat is resting for now — please use the contact details on this site"
+RESTING = "This chat is resting for now. Please use the contact details on this site"
 NO_PLAN = "Pick a plan to switch on your chatbot"
-CRAWL_FAIL = "We couldn't read that site — add your FAQs below instead"
-DEMO_LIMIT = "You've hit the demo limit — book a call and we'll set one up properly"
-DEMO_SPENT = "This demo has used its 10 messages — book a call and we'll set one up properly"
+CRAWL_FAIL = "We couldn't read that site. Add your FAQs below instead"
+DEMO_LIMIT = "You've hit the demo limit. Book a call and we'll set one up properly"
+DEMO_SPENT = "This demo has used its 10 messages. Book a call and we'll set one up properly"
 DEMO_MAX_MESSAGES = 10
 DEMO_PER_HOUR = 5
 CONVO_MAX_MESSAGES = 40
@@ -54,7 +55,7 @@ class Bot(BaseDocument):
     public_id: str
     name: str = "Robin"
     greeting: str = "Hi there. What can I help you with today?"
-    accent: str = "#E5482B"
+    accent: str = "#BF3A1D"
     tone: Tone = "Friendly"
     site_url: Optional[str] = None
     pages: List[Page] = Field(default_factory=list)
@@ -129,6 +130,9 @@ class BuilderOut(BaseModel):
     bot: BotOut
     faqs: List[Faq]
     message: Optional[str] = None
+    snippet: str = ""
+    embed_origin: str = ""
+    test_page_url: str = ""
 
 
 # ---------- crawling ----------
@@ -216,7 +220,7 @@ def contacts(pages: List[Page], faqs: List[Faq]) -> str:
     blob = " ".join([p.text for p in pages] + [f.answer for f in faqs])
     emails = list(dict.fromkeys(e.rstrip(".") for e in EMAIL_FIND.findall(blob)))[:2]
     phones = list(dict.fromkeys(p.strip() for p in PHONE_FIND.findall(blob) if sum(ch.isdigit() for ch in p) >= 9))[:2]
-    return ", ".join(emails + phones) or "none listed — suggest the contact page of the website"
+    return ", ".join(emails + phones) or "none listed; suggest the contact page of the website"
 
 
 TONE_HINT = {"Friendly": "warm and friendly, plain words", "Professional": "polished and professional", "Concise": "brief and to the point, no small talk"}
@@ -228,6 +232,7 @@ Rules:
 - Answer ONLY from the KNOWLEDGE and FAQ sections. If the answer is not there, say plainly that you're not sure and offer the contact details. Never guess, never invent names, prices, dates, policies or facts.
 - If asked who you are, say "I'm {name}, the assistant for {company}." Do not mention AI, bots, models or language models unless the visitor asks directly whether you are an AI; then say briefly that you're an automated assistant for {company}.
 - Tone: {TONE_HINT.get(tone, 'friendly')}. Keep replies under 80 words. No emoji, no markdown headings.
+- {NO_DASH_RULE}
 {"- Only when the visitor clearly says they want to book, buy, order, get a quote or visit (not after ordinary questions), and hasn't yet given both, ask for their name and email so the team can follow up." if capture_leads else ""}
 - Reply with a single JSON object only: {{"reply": "...", "lead": null}} or, only when the visitor has given BOTH their name and email in this conversation, {{"reply": "...", "lead": {{"name": "...", "email": "..."}}}}."""
     faq_txt = "\n".join(f"Q: {f.question}\nA: {f.answer}" for f in faqs) or "(none)"
@@ -253,7 +258,7 @@ async def answer(model_label: str, system: str, prompt: str, visitor_text: str) 
     try:
         raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=25)
     except asyncio.TimeoutError:
-        raise HTTPException(503, "The assistant is slow to respond right now — try again in a moment")
+        raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
     raw = str(raw).strip()
     reply, lead = raw, None
     try:
@@ -269,7 +274,7 @@ async def answer(model_label: str, system: str, prompt: str, visitor_text: str) 
             lead = None
         else:
             lead = {"name": str(lead.get("name", "")).strip()[:120], "email": email[:254]}
-    return {"reply": reply, "lead": lead}
+    return {"reply": undash(reply), "lead": lead}
 
 
 # ---------- builder (portal) ----------
@@ -307,9 +312,12 @@ async def active_client(user: User = Depends(require_client)) -> dict:
 async def builder_state(doc: dict, message: Optional[str] = None) -> BuilderOut:
     active, chats, domains = limits_for(doc)
     bot = await get_bot(doc["_id"])
+    pid = bot.public_id
     return BuilderOut(active=active, suspended=bool(doc.get("suspended")), plan=doc.get("plan"), plan_status=doc.get("plan_status"),
                       chats_limit=chats, domains_limit=domains, chats_used=await chats_used(doc["_id"]),
-                      bot=bot_out(bot, doc), faqs=await faqs_for(doc["_id"]), message=message)
+                      bot=bot_out(bot, doc), faqs=await faqs_for(doc["_id"]), message=message,
+                      snippet=f'<script src="{PUBLIC_BASE}/api/widget/{pid}.js" async></script>', embed_origin=PUBLIC_BASE,
+                      test_page_url=f"{PUBLIC_BASE}/api/widget-test/{pid}")
 
 
 @router.get("", response_model=BuilderOut, response_model_by_alias=False)
@@ -386,7 +394,7 @@ async def add_domain(body: DomainIn, doc: dict = Depends(active_client)):
     if host in bot.domains:
         return await builder_state(doc)
     if len(bot.domains) >= limit:
-        raise HTTPException(422, f"Your plan allows {limit} domain{'s' if limit != 1 else ''} — upgrade to add more")
+        raise HTTPException(422, f"Your plan allows {limit} domain{'s' if limit != 1 else ''}. Upgrade to add more")
     await db.bots.update_one({"client_id": doc["_id"]}, {"$push": {"domains": host}, "$set": {"updated_at": now_iso()}})
     return await builder_state(doc)
 
@@ -442,7 +450,7 @@ async def stats(user: User = Depends(require_client)):
     leads = await db.bot_leads.find({"client_id": user.id}).sort("created_at", -1).to_list(500)
     return StatsOut(chats_used=await chats_used(user.id), chats_limit=chats, month=current_month(),
                     conversations=[ConvoRow(id=str(c["_id"]), started_at=c["created_at"], origin=c.get("origin", ""), messages=len(c.get("messages", [])),
-                                            first_message=next((m["text"] for m in c.get("messages", []) if m["role"] == "visitor"), "")[:140],
+                                            first_message=undash(next((m["text"] for m in c.get("messages", []) if m["role"] == "visitor"), ""))[:140],
                                             lead_captured=bool(c.get("lead_captured"))) for c in convos],
                     leads=[BotLead.from_mongo(d) for d in leads])
 
@@ -452,7 +460,7 @@ async def conversation(cid: str, user: User = Depends(require_client)):
     c = await db.conversations.find_one({"_id": oid_or_404(cid), "client_id": user.id})
     if not c:
         raise HTTPException(404, "Not found")
-    return {"id": str(c["_id"]), "started_at": c["created_at"], "origin": c.get("origin", ""), "messages": c.get("messages", [])}
+    return {"id": str(c["_id"]), "started_at": c["created_at"], "origin": c.get("origin", ""), "messages": deep_undash(c.get("messages", []))}
 
 
 # ---------- widget (public, embedded on client sites) ----------
@@ -492,7 +500,7 @@ def _no_store(resp: Response) -> Response:
 async def widget_script(public_id: str):
     if not re.match(r"^bot_[A-Za-z0-9]+$", public_id):
         raise HTTPException(404, "Unknown widget")
-    return _no_store(Response(WIDGET_JS.replace("__BOT__", public_id), media_type="application/javascript"))
+    return _no_store(Response(WIDGET_JS.replace("__BOT__", public_id).replace("__BASE__", PUBLIC_BASE), media_type="application/javascript"))
 
 
 @widget.get("/widget/{public_id}/config")
@@ -550,7 +558,7 @@ async def widget_chat(public_id: str, request: Request):
 async def widget_test_page(public_id: str):
     if not re.match(r"^bot_[A-Za-z0-9]+$", public_id):
         raise HTTPException(404, "Unknown widget")
-    return _no_store(HTMLResponse(TEST_PAGE.replace("__BOT__", public_id)))
+    return _no_store(HTMLResponse(TEST_PAGE.replace("__BOT__", public_id).replace("__BASE__", PUBLIC_BASE)))
 
 
 # ---------- public demo ----------
@@ -575,9 +583,9 @@ async def create_demo(body: DemoIn, request: Request):
     await db.demo_runs.insert_one({"ip": ip, "at": now, "url": body.url[:500]})
     pages = await crawl(body.url, max_pages=6, deadline=20)
     if not pages:
-        raise HTTPException(422, "We couldn't read that site — try another address")
+        raise HTTPException(422, "We couldn't read that site. Try another address")
     host = bare(urlparse(normalize_url(body.url)).hostname or "")
-    company = (pages[0].title.split("|")[0].split(" - ")[0].split(" – ")[0].strip() or host)[:80]
+    company = (pages[0].title.split("|")[0].split(" - ")[0].split(" \u2013 ")[0].strip() or host)[:80]
     did = "demo_" + secrets.token_urlsafe(12)
     await db.demo_bots.insert_one({"_id": did, "url": normalize_url(body.url), "company": company, "pages": [p.model_dump() for p in pages],
                                    "messages_used": 0, "history": [], "created_at": now, "expires_at": now + timedelta(hours=24)})
@@ -592,7 +600,7 @@ async def demo_chat(demo_id: str, body: DemoChatIn):
     if exp and exp.tzinfo is None:
         exp = exp.replace(tzinfo=timezone.utc)
     if not d or exp < datetime.now(timezone.utc):
-        raise HTTPException(410, "This demo has expired — start a new one")
+        raise HTTPException(410, "This demo has expired. Start a new one")
     d = await db.demo_bots.find_one_and_update({"_id": demo_id, "messages_used": {"$lt": DEMO_MAX_MESSAGES}}, {"$inc": {"messages_used": 1}})
     if not d:
         raise HTTPException(429, DEMO_SPENT)

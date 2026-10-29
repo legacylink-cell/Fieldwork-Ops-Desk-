@@ -44,7 +44,7 @@ export function AdminLeads() {
   const fetcher = useMemo(() => get(`/admin/leads${source ? `?source=${source}` : ""}`), [source]);
   const { data } = useLoader(fetcher);
   return (
-    <Block n="—" title="Leads" testid="admin-leads" right={
+    <Block n="·" title="Leads" testid="admin-leads" right={
       <div className="flex gap-2">{[["", "All"], ["audit", "Audit"], ["contact", "Contact"]].map(([v, l]) => (
         <button key={l} onClick={() => setSource(v)} className={`btn !py-1.5 !px-3 !text-xs border ${source === v ? "bg-ink text-paper border-ink" : "border-ink/40"}`} data-testid={`admin-leads-filter-${l.toLowerCase()}`}>{l}</button>
       ))}</div>}>
@@ -57,8 +57,8 @@ export function AdminLeads() {
               <tr key={l.id} className="border-b border-rule align-top" data-testid={`admin-lead-${l.id}`}>
                 <td className="p-3 font-mono whitespace-nowrap">{fmtDate(l.created_at)}</td>
                 <td className="p-3"><Pill status={l.source === "audit" ? "Audit" : "Contact"} testid={`admin-lead-${l.id}-source`} /></td>
-                <td className="p-3"><p className="font-semibold">{l.name || "—"}</p><p className="text-ink-2 break-all">{l.email}</p></td>
-                <td className="p-3">{l.company || "—"}</td>
+                <td className="p-3"><p className="font-semibold">{l.name || "-"}</p><p className="text-ink-2 break-all">{l.email}</p></td>
+                <td className="p-3">{l.company || "-"}</td>
                 <td className="p-3 max-w-[320px]">
                   {l.report_id ? <Link to={`/report/${l.report_id}`} className="underline underline-offset-4 text-vermilion" data-testid={`admin-lead-${l.id}-report-link`}>View report {l.report_id}</Link>
                     : l.source === "audit" ? <span className="text-ink-3">Report not generated</span> : <span className="text-ink-2 line-clamp-3">{l.message}</span>}
@@ -80,7 +80,7 @@ export function AdminClients() {
   const fetcher = useMemo(() => get("/admin/clients"), []);
   const { data, reload } = useLoader(fetcher);
   return (
-    <Block n="—" title="Clients" testid="admin-clients">
+    <Block n="·" title="Clients" testid="admin-clients">
       {!data ? <p className="kicker">Loading…</p> : (
         <CrudList prefix="admin-client" basePath="/admin/clients" items={data.map((r) => ({ ...r, id: r.user.id }))} fields={CLIENT_FIELDS} onChanged={reload}
           addLabel="Add client" emptyText="No clients yet." noActions
@@ -179,7 +179,7 @@ export function AdminRequests() {
   const { reloadOverview } = useOutletContext();
   const changed = () => { reload(); reloadOverview(); };
   return (
-    <Block n="—" title="Automation requests" testid="admin-requests">
+    <Block n="·" title="Automation requests" testid="admin-requests">
       {!data ? <p className="kicker">Loading…</p> : data.length === 0 ? <Empty testid="admin-requests-empty">No requests yet.</Empty> : (
         <ul className="border-t border-rule">{data.map((r) => (
           <li key={r.id} className="py-5 border-b border-rule grid grid-cols-12 gap-3 items-center" data-testid={`admin-request-${r.id}`}>
@@ -205,7 +205,7 @@ export function AdminCatalog() {
   const fetcher = useMemo(() => get("/admin/catalog"), []);
   const { data, reload } = useLoader(fetcher);
   return (
-    <Block n="—" title="Automation catalog" testid="admin-catalog" right={<Link to="/automations" className="kicker underline underline-offset-4" data-testid="admin-catalog-public-link">View public menu</Link>}>
+    <Block n="·" title="Automation catalog" testid="admin-catalog" right={<Link to="/automations" className="kicker underline underline-offset-4" data-testid="admin-catalog-public-link">View public menu</Link>}>
       {!data ? <p className="kicker">Loading…</p> : (
         <CrudList prefix="admin-catalog" basePath="/admin/catalog" items={data} fields={CATALOG_FIELDS} onChanged={reload} addLabel="Add automation" emptyText="The catalog is empty."
           renderRow={(c) => (
@@ -227,7 +227,7 @@ export function AdminMessages() {
   const active = params.get("client");
   const onRead = useCallback(() => { reload(); reloadOverview(); }, [reload, reloadOverview]);
   return (
-    <Block n="—" title="Messages" testid="admin-messages">
+    <Block n="·" title="Messages" testid="admin-messages">
       {!data ? <p className="kicker">Loading…</p> : data.length === 0 ? <Empty testid="admin-messages-empty">No messages yet.</Empty> : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <ul className="lg:col-span-4 border-t border-ink" data-testid="admin-inbox">{data.map((t) => (

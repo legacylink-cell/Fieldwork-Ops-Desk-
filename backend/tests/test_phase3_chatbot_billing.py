@@ -141,7 +141,7 @@ class TestBuilder:
     def test_crawl_fail(self, maya):
         r = maya.post(f"{API}/portal/chatbot/crawl", json={"url": "https://nonexistent-xyz-123.com"}, timeout=60)
         assert r.status_code == 422
-        assert r.json()["detail"] == "We couldn't read that site — add your FAQs below instead"
+        assert r.json()["detail"] == "We couldn't read that site. Add your FAQs below instead"
 
     def test_crawl_private_host_rejected(self, maya):
         r = maya.post(f"{API}/portal/chatbot/crawl", json={"url": "http://127.0.0.1:8001"}, timeout=60)
@@ -153,7 +153,7 @@ class TestBuilder:
         sam.post(f"{API}/portal/chatbot/domains", json={"domain": APP_HOST})
         r = sam.post(f"{API}/portal/chatbot/domains", json={"domain": "second-test.com"})
         assert r.status_code == 422
-        assert r.json()["detail"] == "Your plan allows 1 domain — upgrade to add more"
+        assert r.json()["detail"] == "Your plan allows 1 domain. Upgrade to add more"
 
     def test_stats_isolation(self, maya, sam):
         ms = maya.get(f"{API}/portal/chatbot/stats").json()

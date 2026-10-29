@@ -2,7 +2,7 @@ import os
 import logging
 from datetime import datetime, timezone, timedelta
 
-from core import db, now_iso
+from core import db, now_iso, deep_undash
 from auth import hash_password, new_user_id
 from models import User
 
@@ -125,6 +125,17 @@ async def run_seeds():
     await seed_chatbot_client("BRIGHTLINE", "Sam Reyes", "Brightline Bikes", "starter", 2, BRIGHTLINE, 2)
     await seed_chatbot_client("JUNIPER", "Ana Ruiz", "Juniper & Fern Florist", "pro", None, JUNIPER, 0)
     await seed_tools()
+    await undash_stored()
+
+
+async def undash_stored():
+    # Seeded and generated content must never show long dashes to users.
+    for coll in ("bots", "reports", "catalog", "faqs", "sequences", "tool_history", "conversations", "demo_bots", "bot_pages"):
+        async for d in db[coll].find():
+            clean = deep_undash(d)
+            if clean != d:
+                await db[coll].replace_one({"_id": d["_id"]}, clean)
+                logger.info("Removed long dashes from %s/%s", coll, d["_id"])
 
 
 NORTHSIDE_VOICE = {
@@ -158,9 +169,9 @@ async def seed_tools():
 NORTHSIDE = {
     "bot": {"name": "Robin", "greeting": "Hi, I'm Robin from Northside Dental. Ask me about appointments, prices or opening hours.", "accent": "#1F6F5C", "tone": "Friendly"},
     "pages": [
-        {"url": "https://northsidedental.example/", "title": "Northside Dental — family dentist in Riverside",
+        {"url": "https://northsidedental.example/", "title": "Northside Dental | family dentist in Riverside",
          "text": "Northside Dental is a family dental practice at 214 Mill Road, Riverside. Open Monday to Friday 8am to 6pm and Saturday 9am to 1pm. Closed Sundays. Call 555-0142-7788 or email hello@northsidedental.example. Dr. Priya Shah and Dr. Leon Marsh lead a team of four hygienists. We see children from age 2. Free parking behind the building."},
-        {"url": "https://northsidedental.example/prices", "title": "Prices — Northside Dental",
+        {"url": "https://northsidedental.example/prices", "title": "Prices | Northside Dental",
          "text": "New patient exam and X-rays $95. Hygiene clean $85. White filling from $140. Teeth whitening $350 per course. Emergency appointments same day when booked before 11am, $120. We accept Delta Dental, Cigna and MetLife insurance. Payment plans available for treatment over $500."},
     ],
     "faqs": [("Do you take walk-ins?", "We don't take walk-ins, but emergency appointments are available the same day if you call before 11am."),
@@ -168,13 +179,13 @@ NORTHSIDE = {
 }
 BRIGHTLINE = {
     "bot": {"name": "Jess", "greeting": "Hey, I'm Jess at Brightline Bikes. Need a service or a new ride?", "accent": "#2B59C3", "tone": "Concise"},
-    "pages": [{"url": "https://brightlinebikes.example/", "title": "Brightline Bikes — repairs and e-bikes",
+    "pages": [{"url": "https://brightlinebikes.example/", "title": "Brightline Bikes | repairs and e-bikes",
                "text": "Brightline Bikes, 88 Harbour Street. Bike servicing from $65, e-bike servicing from $95. Open Tuesday to Sunday 10am to 6pm. Email shop@brightlinebikes.example."}],
     "faqs": [("Do you service e-bikes?", "Yes, e-bike servicing starts at $95.")],
 }
 JUNIPER = {
     "bot": {"name": "Fern", "greeting": "Hello, I'm Fern at Juniper & Fern. Flowers for something special?", "accent": "#7A4E2D", "tone": "Friendly"},
-    "pages": [{"url": "https://juniperandfern.example/", "title": "Juniper & Fern — florist",
+    "pages": [{"url": "https://juniperandfern.example/", "title": "Juniper & Fern | florist",
                "text": "Juniper & Fern, 9 Quay Lane. Wedding and event flowers, same-day bouquets when ordered before noon. Phone 555-0199-2040."}],
     "faqs": [("Do you deliver?", "Yes, same day across town when you order before noon.")],
 }

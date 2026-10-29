@@ -43,7 +43,7 @@ export const TeamStep = ({ a, set, errors }) => (
       <TextField id="team-size" label="People, including you" type="number" min="1" inputMode="numeric" value={a.team_size} onChange={(v) => set("team_size", v)} error={errors.team_size} />
     </div>
     <div>
-      <Q n="03" hint="Wage plus taxes and overheads. If you're not sure, $30–45 is typical for admin roles.">What does an hour of admin time cost you?</Q>
+      <Q n="03" hint="Wage plus taxes and overheads. If you're not sure, $30 to $45 is typical for admin roles.">What does an hour of admin time cost you?</Q>
       <TextField id="hourly-cost" label="Average loaded hourly cost ($)" type="number" min="1" inputMode="decimal" value={a.hourly_cost} onChange={(v) => set("hourly_cost", v)} error={errors.hourly_cost} />
     </div>
   </div>

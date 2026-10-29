@@ -1,12 +1,15 @@
 import os
 import uuid
+import secrets
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+from urllib.parse import urlencode
 
 import bcrypt
 import httpx
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response, Depends
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from core import db, now_iso, EMAIL_RE, client_ip
@@ -23,7 +26,23 @@ EMERGENT_SESSION_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/
 MSG_EXISTS = "An account with this email already exists"
 MSG_SHORT = "Use at least 8 characters"
 MSG_BAD_LOGIN = "Email or password is incorrect"
-MSG_GOOGLE_FAIL = "Google sign-in didn't complete — try again"
+MSG_GOOGLE_FAIL = "Google sign-in didn't complete. Try again"
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+STATE_TTL = timedelta(minutes=10)
+
+
+def google_direct() -> bool:
+    return bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"))
+
+
+def public_base() -> str:
+    return os.environ["PUBLIC_BASE_URL"].rstrip("/")
+
+
+def google_redirect_uri() -> str:
+    return f"{public_base()}/api/auth/google/callback"
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -208,6 +227,18 @@ async def me(user: User = Depends(current_user)):
     return user
 
 
+@router.get("/session")
+async def session(request: Request, response: Response):
+    """Anonymous-friendly session probe: 200 with user or null (refreshes the access cookie when possible)."""
+    try:
+        user = await current_user(request)
+    except HTTPException:
+        user = None
+        if (t := request.cookies.get("refresh_token")) and (user := await _user_from_jwt(t, "refresh")):
+            _cookie(response, "access_token", make_token(user.id, "access", ACCESS_TTL), ACCESS_TTL)
+    return {"user": user.model_dump(by_alias=False) if user else None}
+
+
 @router.post("/google/session", response_model=AuthOut, response_model_by_alias=False)
 async def google_session(body: GoogleIn, response: Response):
     try:
@@ -236,9 +267,79 @@ async def google_session(body: GoogleIn, response: Response):
     return AuthOut(user=await _user_by_id(uid), access_token=token)
 
 
+async def upsert_google_user(email: str, name: str, picture: Optional[str]) -> str:
+    existing = await db.users.find_one({"email": email})
+    if existing:
+        await db.users.update_one({"_id": existing["_id"]}, {"$addToSet": {"providers": "google"}, "$set": {"picture": picture}})
+        return existing["_id"]
+    user = User(_id=new_user_id(), email=email, name=name or "", company="", role="client",
+                picture=picture, providers=["google"], created_at=now_iso())
+    await db.users.insert_one(user.to_mongo())
+    return user.id
+
+
+@router.get("/google/config")
+async def google_config():
+    return {"mode": "direct" if google_direct() else "managed"}
+
+
+def _safe_next(nxt: Optional[str]) -> str:
+    return nxt if nxt and nxt.startswith("/") and not nxt.startswith("//") else ""
+
+
+@router.get("/google/start")
+async def google_start(next: Optional[str] = None):
+    if not google_direct():
+        raise HTTPException(404, "Not found")
+    state = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    await db.oauth_states.insert_one({"state": state, "next": _safe_next(next), "expires_at": now + STATE_TTL, "created_at": now})
+    params = {"client_id": os.environ["GOOGLE_CLIENT_ID"], "redirect_uri": google_redirect_uri(), "response_type": "code",
+              "scope": "openid email profile", "state": state, "prompt": "select_account", "access_type": "online"}
+    resp = RedirectResponse(f"{GOOGLE_AUTH_URL}?{urlencode(params)}", status_code=302)
+    resp.set_cookie("g_state", state, httponly=True, secure=True, samesite="lax", max_age=int(STATE_TTL.total_seconds()), path="/api/auth/google")
+    return resp
+
+
+@router.get("/google/callback")
+async def google_callback(request: Request, code: Optional[str] = None, state: Optional[str] = None, error: Optional[str] = None):
+    fail = RedirectResponse(f"{public_base()}/login?error=google", status_code=302)
+    if not google_direct() or error or not code or not state or request.cookies.get("g_state") != state:
+        return fail
+    rec = await db.oauth_states.find_one_and_delete({"state": state})
+    exp = (rec or {}).get("expires_at")
+    if exp is not None and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if not rec or exp < datetime.now(timezone.utc):
+        return fail
+    try:
+        async with httpx.AsyncClient(timeout=10) as hc:
+            tok = await hc.post(GOOGLE_TOKEN_URL, data={"code": code, "client_id": os.environ["GOOGLE_CLIENT_ID"],
+                                                        "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+                                                        "redirect_uri": google_redirect_uri(), "grant_type": "authorization_code"})
+            tok.raise_for_status()
+            info = await hc.get(GOOGLE_USERINFO_URL, headers={"Authorization": f"Bearer {tok.json()['access_token']}"})
+            info.raise_for_status()
+        data = info.json()
+        if not data.get("email_verified"):
+            return fail
+        email = str(data["email"]).strip().lower()
+    except Exception:
+        return fail
+    uid = await upsert_google_user(email, data.get("name") or "", data.get("picture"))
+    user = await _user_by_id(uid)
+    dest = rec.get("next") or ("/admin" if user.role == "admin" else "/portal")
+    resp = RedirectResponse(f"{public_base()}{dest}", status_code=302)
+    issue_tokens(resp, uid)
+    resp.delete_cookie("g_state", path="/api/auth/google")
+    return resp
+
+
 async def ensure_auth_indexes():
     await db.users.create_index("email", unique=True)
     await db.user_sessions.create_index("session_token", unique=True)
     await db.user_sessions.create_index("user_id")
     await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
     await db.login_attempts.create_index("identifier")
+    await db.oauth_states.create_index("state", unique=True)
+    await db.oauth_states.create_index("expires_at", expireAfterSeconds=0)

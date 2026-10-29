@@ -2,7 +2,7 @@ import { useState } from "react";
 import { http, EMAIL_RE } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
 
-const SUCCESS = "Thanks — a real person will reply within one business day.";
+const SUCCESS = "Thanks, a real person will reply within one business day.";
 const EMPTY = { name: "", email: "", company: "", phone: "", message: "" };
 
 const validate = (f) => {

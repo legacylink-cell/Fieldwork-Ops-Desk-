@@ -8,7 +8,7 @@ import { VoiceStrip, failText } from "@/pages/Tools";
 export const LIMIT = "You've reached this month's email limit";
 const UNITS = ["minutes", "hours", "days"];
 const STEP_TONE = { Scheduled: "border-ink/50 text-ink", Sent: "bg-ink text-paper border-ink", Failed: "bg-vermilion text-sheet border-vermilion", Stopped: "border-rule text-ink-3" };
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "-");
 const blank = () => ({ subject: "", body: "Hi {first_name},\n\n", delay_value: 1, delay_unit: "days" });
 
 const StepEditor = ({ step, i, steps, setStep, remove, seqId }) => {
@@ -64,7 +64,7 @@ const LeadRow = ({ l, onChange }) => {
           <p className="mt-1 text-ink-2 font-mono">{s.status === "Sent" ? `Sent ${when(s.sent_at)}` : s.status === "Scheduled" ? `Due ${when(s.due_at)}` : when(s.sent_at || s.due_at)}</p>
           {s.message_id && <p className="mt-1 font-mono text-[10px] text-ink-3 break-all" data-testid={`followups-lead-${l.id}-step-${s.index}-message-id`}>id {s.message_id}</p>}
           {s.note && <p className="mt-1 text-[11px] text-ink-2" data-testid={`followups-lead-${l.id}-step-${s.index}-note`}>{s.note}</p>}
-          {s.error && s.status !== "Sent" && !s.note && <p className="mt-1 text-[11px] text-vermilion" data-testid={`followups-lead-${l.id}-step-${s.index}-error`}>{s.error}{s.retrying ? " — retrying once" : ""}</p>}
+          {s.error && s.status !== "Sent" && !s.note && <p className="mt-1 text-[11px] text-vermilion" data-testid={`followups-lead-${l.id}-step-${s.index}-error`}>{s.error}{s.retrying ? " (retrying once)" : ""}</p>}
         </li>))}</ol>
     </li>
   );

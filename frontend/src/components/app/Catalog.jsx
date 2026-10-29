@@ -7,7 +7,7 @@ export const CatalogCard = ({ item, i, requestTo }) => (
       <span className="figure text-sm text-vermilion">{String(i + 1).padStart(2, "0")}</span>
       {item.category && <span className="kicker">{item.category}</span>}
     </div>
-    <h3 className="display text-3xl mt-4 font-medium" data-testid={`catalog-card-${item.slug}-name`}>{item.name}</h3>
+    <h2 className="display text-3xl mt-4 font-medium" data-testid={`catalog-card-${item.slug}-name`}>{item.name}</h2>
     <p className="mt-3 text-[15px] leading-relaxed text-ink-2 flex-1">{item.description}</p>
     <dl className="mt-6 grid grid-cols-3 border-t border-rule pt-4 gap-2">
       <div><dt className="kicker !text-[10px]">Setup</dt><dd className="figure text-lg mt-1" data-testid={`catalog-card-${item.slug}-setup`}>{money(item.setup_price)}</dd></div>

@@ -16,7 +16,7 @@ const ServiceRow = ({ s, i }) => (
       <p className="kicker mt-8 mb-3">What you get</p>
       <ul className="border-t border-rule">
         {s.gets.map((g) => (
-          <li key={g} className="py-3 border-b border-rule flex gap-3 text-[15px]"><span className="text-vermilion font-mono">—</span>{g}</li>
+          <li key={g} className="py-3 border-b border-rule flex gap-3 text-[15px]"><span className="text-vermilion font-mono">·</span>{g}</li>
         ))}
       </ul>
       <p className="mt-5 font-mono text-xs uppercase tracking-[0.14em] text-ink-2">Typical: <span className="text-ink">{s.result}</span></p>
@@ -44,7 +44,7 @@ export default function Services() {
           <Link to="/audit" className="btn-accent mt-10" data-testid="services-audit-cta">Find out which one you need <ArrowRight size={16} /></Link>
         </div>
         <div className="lg:col-span-5 border border-ink overflow-hidden aspect-[4/3]">
-          <img src={IMG.team} alt="Small team mapping a process on a whiteboard" className="photo w-full h-full object-cover" />
+          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="Small team mapping a process on a whiteboard" className="photo w-full h-full object-cover" />
         </div>
       </section>
     </div>

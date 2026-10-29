@@ -1,0 +1,37 @@
+{
+  "summary": "Phase 5 (white-label hardening + typography + no long dashes + Mo Studio credit) tested end to end. Backend: new suite tests/test_phase5_whitelabel.py, 13/13 pass. It covers PUBLIC_BASE_URL in the builder snippet, embed_origin, test_page_url, widget JS 'var base' and the widget test page; the Google managed fallback (config=managed, start=404, bad-state callback 302 to PUBLIC_BASE_URL/login?error=google); mailer.render_html footer and unsubscribe URL; Stripe checkout success_url and cancel_url read back from Stripe (both PUBLIC_BASE_URL/portal/billing, even when a foreign origin_url is sent); no long dashes in LLM output from the email drafter, review reply, chatbot preview, Write it for me, the demo /try bot and an audit (Claude), and no 'emergent' in that output; stored API payloads clean; a Juniper 'Send test to me' through the managed proxy returned Sent. Frontend: all 13 public routes load with 0 U+2013/U+2014, 0 requests to assets.emergent.sh, ap.emergent.sh, posthog or static.prod-images. Images come from same-origin /images/{desk,dock,team,workshop}.jpeg, none broken. The favicon is /favicon.svg. Titles use the 'X | Fieldwork' format. The footer credit (href https://mozeid.com/, target _blank, rel noopener) shows on all public pages, all 13 portal routes, 6 admin routes and 12 admin client detail pages. It does not appear on the widget test page or in the widget. /type shows 4 specimens with the right testids. All 4 Fontshare fonts load (FontFace status 'loaded'). The page has meta robots noindex, nofollow and no header or footer link to it. Continue with Google sends the user to the managed sign-in. Password login, signup, billing (including the 'Checkout cancelled, you haven't been charged' notice), the chatbot builder embed, the widget on /api/widget-test (a live reply with no dashes), the email drafter UI (draft in 3.18s), follow-ups and admin pages all work. The only 'emergent' left in the DOM is the preview hostname and the platform's dev overlay (data-emergent-overlay inline script plus /__emergent_overlay__/recorder.js), which are exempt.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "messages collection", "issue": "undash_stored() does not cover 'messages', and new admin/client message bodies are not undashed on write. Two orphaned test messages ('Yes \u2014 scoping this week', with client users already deleted) still hold an em dash. Nobody can see them now, but a dash an admin types in a message would reach the client. Decide whether user-typed messages should be sanitized."},
+      {"endpoint": "regression suites", "issue": "Stale or state-dependent failures in older suites, not Phase 5 regressions: test_iter4_retest TestRegression::test_tom_checkout_session expects Tom to have no plan, but he has a real Active Starter subscription (sub_1UVvL5...) from earlier JRN-34 testing. TestDemoRateLimit asserts lowercase 'book a call', but the copy is now '...demo limit. Book a call...' (changed by de-dashing). test_phase2 demo_summary projects 3!=2 came from parallel admin tests. Lockout tests pass when run serially."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TypeSpecimen (/type)", "issue": "document.title stays 'Fieldwork' instead of 'Type specimen | Fieldwork'. Layout.jsx's title effect runs after the child effect and overwrites it, because '/type' has no entry in TITLES. Fix: add '/type': 'Type specimen | Fieldwork' to TITLES in Layout.jsx.", "selector": "[data-testid=type-specimen-page]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal Plan & billing", "issues": ["A stray tiny dot or marker shows to the left of the 'Plan & billing' heading, where other sections show a number (01, 02...). Cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase5_whitelabel.py", "/app/test_reports/pytest/phase5.xml"],
+  "action_items": [
+    "Add '/type' to TITLES in frontend/src/components/site/Layout.jsx so the specimen title reads 'Type specimen | Fieldwork'",
+    "Optional: sanitize long dashes in messages on write, or add 'messages' to undash_stored(), if user-typed content is in scope",
+    "Optional: update the stale regression tests (iter4 Tom-no-plan expectation, 'book a call' casing)"
+  ],
+  "critical_code_review_comments": [
+    "Auth.jsx startGoogle falls back to managed when /auth/google/config errors. That is fine; direct mode correctly clears NEXT_KEY and passes next to /api/auth/google/start.",
+    "auth.google_callback validates the state cookie, and the fail redirect uses PUBLIC_BASE_URL. Good gating: google_direct() requires both env vars.",
+    "billing.checkout ignores the client-supplied origin_url and uses PUBLIC_BASE_URL. Verified on the real Stripe session.",
+    "setup_stripe.py still writes metadata managed_by='emergent' and emergent_product_id on Stripe products. That metadata is not user-visible (product names are 'Fieldwork X'), but it is worth renaming if Stripe dashboards are ever shared."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase5_whitelabel.py"],
+  "success_rate": {"backend": "100% (13/13 phase5); older suites 52/57, all 5 failures stale or state-related", "frontend": "~98% (one low-priority title bug)"},
+  "seed_data_creation": "None kept. Test signup users (test_p5*) deleted; Stripe checkout session expired; tool_history test entries removed. One managed test email sent for Juniper.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/test_phase5_whitelabel.py with REACT_APP_BACKEND_URL exported (older suites need it exported too, they don't load frontend/.env). Use -n 2..4 (pytest.ini forces xdist). Lockout tests collide with other suites in parallel because login helpers clear login_attempts, so run them serially. Tom has an Active Starter Stripe subscription. Dev overlay script and recorder.js come from preview tooling and are exempt."
+}

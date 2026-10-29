@@ -225,7 +225,16 @@ if (emergentOverlay) {
 
 // Run last so it also wraps whatever devServer withVisualEdits leaves in place.
 const configureDevServer = webpackConfig.devServer;
-webpackConfig.devServer = (devServerConfig) =>
-  makeDevServerV5Compatible(configureDevServer(devServerConfig));
+const { seoMiddleware } = require("./plugins/seo/middleware");
+webpackConfig.devServer = (devServerConfig) => {
+  const cfg = makeDevServerV5Compatible(configureDevServer(devServerConfig));
+  const prev = cfg.setupMiddlewares;
+  cfg.setupMiddlewares = (middlewares, devServer) => {
+    const list = prev ? prev(middlewares, devServer) : middlewares;
+    list.unshift({ name: "fieldwork-seo", middleware: seoMiddleware(devServer) });
+    return list;
+  };
+  return cfg;
+};
 
 module.exports = webpackConfig;

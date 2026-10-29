@@ -43,14 +43,14 @@ export const RoiCalculator = ({ testid = "roi-calculator" }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 border border-ink" data-testid={testid}>
       <div className="lg:col-span-7 p-5 sm:p-8 bg-sheet">
-        <p className="kicker-accent">Inputs — drag to change</p>
+        <p className="kicker-accent">Inputs: drag to change</p>
         <div className="mt-2">{SLIDERS.map((s) => <Slider key={s.key} s={s} value={v[s.key]} onChange={set} />)}</div>
         <p className="mt-5 font-mono text-[12px] leading-relaxed text-ink-2" data-testid="roi-formula">
           {v.team} × {v.volume} × {v.minutes} min × {v.pct}% ÷ 60 = {num(r.hoursWeek, 2)} h/wk · × 52 × ${v.rate} = {money(r.annual)}/yr
         </p>
       </div>
       <div className="lg:col-span-5 p-5 sm:p-8 bg-ink text-paper flex flex-col">
-        <p className="kicker !text-vermilion">Estimate</p>
+        <p className="kicker !text-vermilion-bright">Estimate</p>
         <Output big label="Hours back per week" value={num(r.hoursWeek, 1)} testid="roi-hours-week" />
         <Output label="Saved per year" value={money(r.annual)} testid="roi-annual" />
         <Output label="Payback" value={r.payback === null ? "Not yet" : `${num(r.payback, 1)} mo`} testid="roi-payback" />

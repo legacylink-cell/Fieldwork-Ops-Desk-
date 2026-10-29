@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export const ChatPanel = ({ name, greeting, accent = "#E5482B", onSend, disabled, footer, testid = "chat" }) => {
+export const ChatPanel = ({ name, greeting, accent = "#BF3A1D", onSend, disabled, footer, testid = "chat" }) => {
   const [msgs, setMsgs] = useState([{ role: "bot", text: greeting }]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export const ChatPanel = ({ name, greeting, accent = "#E5482B", onSend, disabled
       const reply = await onSend(t, history);
       setMsgs((m) => [...m, { role: "bot", text: reply }]);
     } catch (err) {
-      setMsgs((m) => [...m, { role: "note", text: err.message || "Something went wrong — try again." }]);
+      setMsgs((m) => [...m, { role: "note", text: err.message || "Something went wrong. Try again." }]);
     } finally { setBusy(false); }
   };
   return (

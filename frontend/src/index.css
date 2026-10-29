@@ -36,14 +36,14 @@
         -moz-osx-font-smoothing: grayscale;
     }
     ::selection { background: #E5482B; color: #FBF8F3; }
-    h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-optical-sizing: auto; }
+    h1, h2, h3 { font-family: var(--font-headline, Gambarino, Georgia, serif); }
 }
 
 @layer components {
     .wrap { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12; }
     .kicker { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-ink-2; }
     .kicker-accent { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-vermilion; }
-    .display { font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 0, "WONK" 0; letter-spacing: -0.025em; line-height: 0.98; }
+    .display { font-family: var(--font-headline, Gambarino, Georgia, serif); letter-spacing: -0.025em; line-height: 0.98; }
     .hairline { @apply border-t border-rule; }
     .rule-ink { @apply border-t border-ink; }
     .figure { @apply font-mono tabular-nums tracking-tight; }
@@ -112,3 +112,16 @@ body::before {
     header, footer, .no-print { display: none !important; }
     body::before { display: none; }
 }
+
+/* Accent on dark surfaces keeps the brighter vermilion for contrast. */
+.bg-ink .text-vermilion, .bg-ink .kicker-accent { color: #E5482B; }
+
+/* Headline font preview (?font=...): keep room for the fixed preview bar. */
+.font-preview body, .font-preview-live body { padding-bottom: 64px; }
+.font-preview .display, .font-preview h1, .font-preview h2, .font-preview h3 { font-variation-settings: normal; }
+
+/* Gambarino ships one weight and no italic: no faux bold or faux italic, hierarchy from size, tracking and accent. */
+:root:not(.font-preview) :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *) { font-weight: 400 !important; font-synthesis: none; letter-spacing: -0.012em; }
+:root:not(.font-preview) :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *) :is(em, i, strong, b) { font-weight: 400 !important; font-style: normal; }
+:root:not(.font-preview) :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *) em { color: #BF3A1D; }
+:root:not(.font-preview) .bg-ink :is(h1, h2, h3, .display):not(.type-sample, .type-sample *) em { color: #E5482B; }

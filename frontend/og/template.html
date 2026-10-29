@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<link rel="stylesheet" href="{{FONT_CSS}}">
+<style>
+  @font-face { font-family: 'Gambarino'; font-style: normal; font-weight: 400; src: url({{FONTS_DIR}}/gambarino-normal-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 800; src: url({{FONTS_DIR}}/schibsted-grotesk-normal-400-800.woff2) format('woff2'); }
+  @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; src: url({{FONTS_DIR}}/ibm-plex-mono-normal-500.woff2) format('woff2'); }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #F3EEE4; color: #141312; font-family: 'Schibsted Grotesk', sans-serif; position: relative; }
+  .frame { position: absolute; inset: 36px; border: 2px solid #141312; padding: 44px 56px; display: flex; flex-direction: column; }
+  .top { display: flex; justify-content: space-between; align-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 18px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .mark { display: flex; align-items: center; gap: 14px; font-family: '{{HEADLINE}}', serif; font-weight: {{WEIGHT}}; font-size: 36px; letter-spacing: -0.01em; text-transform: none; font-synthesis: none; }
+  .mark i { display: inline-block; width: 14px; height: 14px; background: #E5482B; }
+  .kicker { color: #E5482B; }
+  h1 { margin-top: auto; font-family: '{{HEADLINE}}', serif; font-weight: {{WEIGHT}}; letter-spacing: {{TRACKING}}; font-size: 92px; line-height: 0.98; max-width: 980px; }
+  h1 em { font-style: {{EM_STYLE}}; font-weight: {{WEIGHT}}; color: #E5482B; }
+  h1 { font-synthesis: none; }
+  .rule { height: 2px; background: #141312; margin: 34px 0 20px; }
+  .foot { display: flex; justify-content: space-between; align-items: baseline; font-size: 22px; color: #3F3C38; }
+  .domain { font-family: 'IBM Plex Mono', monospace; font-size: 17px; letter-spacing: 0.08em; color: #141312; }
+</style></head>
+<body><div class="frame">
+  <div class="top"><span class="mark"><i></i>Fieldwork</span><span class="kicker">{{KICKER}}</span></div>
+  <h1>{{HEADLINE_TEXT}}</h1>
+  <div class="rule"></div>
+  <div class="foot"><span>{{FOOT}}</span><span class="domain">{{DOMAIN}}</span></div>
+</div></body></html>

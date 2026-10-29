@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from core import db, now_iso, oid_or_404, current_month, EMAIL_RE
+from core import db, now_iso, oid_or_404, current_month, EMAIL_RE, undash
 from auth import require_client
 from billing import email_limit_for, emails_used
 from models import User
@@ -18,7 +18,7 @@ from tools import tools_client, tools_access, write_step
 from mailer import send_email, render_html, MailError
 
 logger = logging.getLogger("fieldwork.sequences")
-APP_URL = os.environ["APP_PUBLIC_URL"].rstrip("/")
+APP_URL = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 INTERVAL = float(os.environ["SCHEDULER_INTERVAL_SECONDS"])
 SEND_GAP = float(os.environ["SEND_MIN_INTERVAL_SECONDS"])
 
@@ -26,7 +26,7 @@ DUP = "That email is invalid or already enrolled"
 LIMIT = "You've reached this month's email limit"
 TURN_ON = "Switch the sequence On to enroll leads"
 UNSUBSCRIBED = "You're unsubscribed."
-BUSY = "Email service is busy — try again in a minute"
+BUSY = "Email service is busy. Try again in a minute"
 RETRYING = "Retrying shortly"
 BACKOFF = [60, 120, 240, 480, 900]  # transient retries: ~30 min total before it counts as a real attempt
 UNIT = {"minutes": 60, "hours": 3600, "days": 86400}
@@ -168,7 +168,7 @@ async def seq_out(seq: dict, user_doc: dict) -> SequenceOut:
 
 
 def render(text: str, lead: dict) -> str:
-    return text.replace("{first_name}", lead.get("first_name") or "there").replace("{company}", lead.get("company") or "your business")
+    return undash(text.replace("{first_name}", lead.get("first_name") or "there").replace("{company}", lead.get("company") or "your business"))
 
 
 async def log_send(client_id: str, kind: str, message_id: str, to: str):

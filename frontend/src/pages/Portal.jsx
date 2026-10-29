@@ -63,7 +63,7 @@ export function PortalOverview() {
       </Block>
 
       <Block n="02" title="Active automations" testid="portal-automations">
-        {automations.length === 0 ? <Empty testid="portal-automations-empty" action={<MenuLink testid="portal-automations-empty-link" />}>No automations running yet — pick one from the menu.</Empty> : (
+        {automations.length === 0 ? <Empty testid="portal-automations-empty" action={<MenuLink testid="portal-automations-empty-link" />}>No automations running yet. Pick one from the menu.</Empty> : (
           <ul className="border-t border-rule">
             {automations.map((a) => (
               <li key={a.id} className="py-5 border-b border-rule grid grid-cols-12 gap-3 items-baseline" data-testid={`portal-automation-${a.id}`}>
@@ -77,7 +77,7 @@ export function PortalOverview() {
       </Block>
 
       <Block n="03" title="Projects" testid="portal-projects">
-        {projects.length === 0 ? <Empty testid="portal-projects-empty" action={<MenuLink />}>No projects yet — request an automation to get started.</Empty> : (
+        {projects.length === 0 ? <Empty testid="portal-projects-empty" action={<MenuLink />}>No projects yet. Request an automation to get started.</Empty> : (
           <ul className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-ink">
             {projects.map((p) => (
               <li key={p.id} className="p-5 sm:p-6 border-b border-r border-ink bg-sheet" data-testid={`portal-project-${p.id}`}>
@@ -96,7 +96,7 @@ export function PortalOverview() {
 export function PortalMenu() {
   const items = useCatalog();
   return (
-    <Block n="—" title="Automation menu" testid="portal-menu">
+    <Block n="·" title="Automation menu" testid="portal-menu">
       <p className="mb-6 text-ink-2 max-w-2xl">Fixed setup price, small monthly upkeep. Request one and we'll scope it with you; nothing is charged until you approve a quote.</p>
       {items === null ? <p className="kicker">Loading…</p> : <CatalogGrid items={items} />}
     </Block>
@@ -106,7 +106,7 @@ export function PortalMenu() {
 export function PortalRequests() {
   const { data } = useOutletContext();
   return (
-    <Block n="—" title="My requests" testid="portal-requests" right={<MenuLink testid="portal-requests-menu-link" />}>
+    <Block n="·" title="My requests" testid="portal-requests" right={<MenuLink testid="portal-requests-menu-link" />}>
       {data.requests.length === 0 ? <Empty testid="portal-requests-empty">No requests yet. Pick something from the menu and it'll show up here with its status.</Empty> : (
         <ul className="border-t border-rule">
           {data.requests.map((r) => (
@@ -126,7 +126,7 @@ export function PortalRequests() {
 export function PortalInvoices() {
   const { data } = useOutletContext();
   return (
-    <Block n="—" title="Invoices" testid="portal-invoices">
+    <Block n="·" title="Invoices" testid="portal-invoices">
       {data.invoices.length === 0 ? <Empty testid="portal-invoices-empty">No invoices yet. Nothing to pay, nothing to chase.</Empty> : (
         <div className="overflow-x-auto border border-ink bg-sheet">
           <table className="w-full min-w-[520px] text-sm">
@@ -157,7 +157,7 @@ export function PortalMessages() {
     try { await http.post("/portal/messages", { body }); await refetch(); } catch (e) { toast(errText(e)); }
   };
   return (
-    <Block n="—" title="Messages" testid="portal-messages">
+    <Block n="·" title="Messages" testid="portal-messages">
       <p className="mb-5 text-ink-2">Straight to the Fieldwork team. We reply within one business day, usually sooner.</p>
       {data ? <Thread messages={data} me="client" onSend={send} testid="portal-thread" /> : <p className="kicker">Loading…</p>}
     </Block>
@@ -167,7 +167,7 @@ export function PortalMessages() {
 export function PortalAudits() {
   const { data } = useOutletContext();
   return (
-    <Block n="—" title="Your audits" testid="portal-audits">
+    <Block n="·" title="Your audits" testid="portal-audits">
       {data.audits.length === 0 ? <Empty testid="portal-audits-empty" action={<Link to="/audit" className="btn-ink !py-2.5" data-testid="portal-audits-run-link">Run the free audit</Link>}>
         No audits under {data.user.email} yet.</Empty> : (
         <ul className="border-t border-rule">

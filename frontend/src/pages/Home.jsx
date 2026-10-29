@@ -33,10 +33,10 @@ const Hero = () => (
       </div>
       <figure className="lg:col-span-5 rise d2">
         <div className="group overflow-hidden border border-ink aspect-[4/5]">
-          <img src={IMG.workshop} alt="Workshop owner doing paperwork at her bench" className="photo img-zoom w-full h-full object-cover" />
+          <img src={IMG.workshop} width={848} height={1264} fetchPriority="high" decoding="async" alt="Workshop owner doing paperwork at her bench" className="photo img-zoom w-full h-full object-cover" />
         </div>
         <figcaption className="mt-3 flex justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">
-          <span>Fig. 1 — Friday, 4:40 p.m. The invoices still aren't out.</span><span className="text-vermilion shrink-0">p. 01</span>
+          <span>Fig. 1: Friday, 4:40 p.m. The invoices still aren't out.</span><span className="text-vermilion shrink-0">p. 01</span>
         </figcaption>
       </figure>
     </div>
@@ -78,7 +78,7 @@ const ServiceIndex = () => (
 const Quote = () => (
   <section className="wrap mt-24 sm:mt-32 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end" data-testid="home-quote">
     <figure className="lg:col-span-4 group overflow-hidden border border-ink aspect-[3/4] max-w-sm">
-      <img src={IMG.dock} alt="Operations manager on a loading dock" className="photo img-zoom w-full h-full object-cover" />
+      <img src={IMG.dock} width={848} height={1264} loading="lazy" decoding="async" alt="Operations manager on a loading dock" className="photo img-zoom w-full h-full object-cover" />
     </figure>
     <div className="lg:col-span-8 lg:pb-6">
       <PullQuote cite="Warehouse manager, after his first month">
@@ -131,7 +131,7 @@ const Closing = () => (
         </div>
       </div>
       <div className="lg:col-span-5 group overflow-hidden border-t lg:border-t-0 lg:border-l border-ink min-h-[260px]">
-        <img src={IMG.desk} alt="Desk with clipboard, calculator and invoices" className="photo img-zoom w-full h-full object-cover" />
+        <img src={IMG.desk} width={1264} height={848} loading="lazy" decoding="async" alt="Desk with clipboard, calculator and invoices" className="photo img-zoom w-full h-full object-cover" />
       </div>
     </div>
   </section>

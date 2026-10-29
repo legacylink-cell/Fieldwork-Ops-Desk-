@@ -16,6 +16,31 @@ from pydantic import BaseModel, Field, ConfigDict, BeforeValidator
 
 load_dotenv(Path(__file__).parent / '.env')
 
+NO_DASH_RULE = "Never use em dashes or en dashes (the long dash characters). Use commas, periods, colons or parentheses instead; for number ranges write 'to' or a plain hyphen."
+_DASH = re.compile("[\u2013\u2014]")
+
+
+def undash(text: str) -> str:
+    if not isinstance(text, str) or not _DASH.search(text):
+        return text
+    t = re.sub(r"(?m)^(\s*)[\u2013\u2014]\s*", r"\1- ", text)
+    t = re.sub(r"(\d)\s*[\u2013\u2014]\s*(\$?\d)", r"\1-\2", t)
+    t = re.sub(r"\s*[\u2013\u2014]\s*(?=\n|$)", ".", t)
+    t = re.sub(r"\s+[\u2013\u2014]\s+|(?<=\w)[\u2013\u2014](?=\w)|\s*[\u2013\u2014]\s*", ", ", t)
+    t = re.sub(r",\s*([,.;:!?])", r"\1", t)
+    return re.sub(r"([.;:!?]),", r"\1", t)
+
+
+def deep_undash(v):
+    if isinstance(v, str):
+        return undash(v)
+    if isinstance(v, list):
+        return [deep_undash(x) for x in v]
+    if isinstance(v, dict):
+        return {k: deep_undash(x) for k, x in v.items()}
+    return v
+
+
 client = AsyncIOMotorClient(os.environ['MONGO_URL'])
 db = client[os.environ['DB_NAME']]
 

@@ -49,3 +49,18 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 ## Backlog
 - P1: delivery/bounce events from Resend shown per step; per-client sending name
 - P2: shadcn Select for tone; per-tick cap caching in scheduler
+
+## Phase 5: white-label, no long dashes, footer credit, domain + SEO (2026-10-29)
+- index.html clean (no third-party scripts), local WebP images, self-hosted fonts, favicon set + site.webmanifest.
+- PUBLIC_BASE_URL drives widget snippet/script/test page, email + unsubscribe links, Stripe URLs, Google redirect, canonical/OG/sitemap. Production: https://fieldworkopsdesk.com (see memory/domain_setup.md).
+- Optional direct Google OAuth (GOOGLE_CLIENT_ID/SECRET) and direct Resend (RESEND_API_KEY/EMAIL_FROM_ADDRESS); managed fallbacks unchanged.
+- No em/en dashes in user-facing copy; NO_DASH_RULE in all prompts + core.undash post-processor; stored content cleaned at startup.
+- Footer credit "Designed by Mo Studio" (print-hidden).
+- /type hidden noindex specimen (Zodiak, Boska, Gambarino, Clash Display).
+- SEO: per-route head from src/seo/routes.json, server-injected (dev middleware) + prerendered at build (scripts/prerender.js); robots.txt, sitemap.xml, JSON-LD (Organization+ProfessionalService, WebSite, BreadcrumbList, Service ItemList); private routes noindex; branded OG images rendered from frontend/og/template.html (python3 frontend/og/render.py).
+- Perf: code-split portal/admin/tools, lazy images with width/height, preloaded fonts, /api/auth/session (no 401 console noise).
+
+## Backlog
+- P1: pick headline font from /type, then re-render OG images; connect fieldworkopsdesk.com
+- P1: true SSR/prerendered body content for better mobile LCP
+- P2: Resend delivery events per step; per-client sending name

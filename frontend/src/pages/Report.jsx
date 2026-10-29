@@ -78,7 +78,7 @@ const ReportBody = ({ r }) => (
 
     <section className="mt-20 border border-ink bg-ink text-paper p-6 sm:p-10 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end no-print">
       <div className="lg:col-span-8">
-        <p className="kicker !text-vermilion">Next step</p>
+        <p className="kicker !text-vermilion-bright">Next step</p>
         <p className="display text-3xl sm:text-5xl mt-3 font-medium">Want us to tighten these numbers and quote the build?</p>
       </div>
       <div className="lg:col-span-4 flex flex-col gap-3">
@@ -102,7 +102,12 @@ export default function Report() {
       return;
     }
     http.get(`/reports/${encodeURIComponent(id)}`)
-      .then(({ data }) => { if (data?.summary && data?.totals) { setR(data); setState("ok"); } else setState("missing"); })
+      .then(({ data }) => {
+        if (data?.summary && data?.totals) {
+          setR(data); setState("ok");
+          document.title = `${(data.company_name || "Your").slice(0, 30)} automation audit | Fieldwork`;
+        } else setState("missing");
+      })
       .catch(() => setState("missing"));
   }, [id, nav]);
 

@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend-only verification of the Zodiak to Gambarino headline font switch. All requested checks passed. Home, Pricing, Services, About, Audit, Try, Automations and ROI: every h1/h2/h3/.display element outside .type-sample computes to Gambarino at weight 400 with font-synthesis none. Em inside headlines is upright and vermilion (#BF3A1D on light, #E5482B on ink). Header wordmark is Gambarino 400. index.html preloads /fonts/gambarino-normal-400.woff2; fonts.css and index.html contain no Zodiak. The only font requests on the live site are the self-hosted gambarino, schibsted and plex woff2 files, with no Fontshare call. ?font=zodiak switches headlines to Zodiak 500, shows the preview bar and persists to /pricing. ?font=off goes back to Gambarino 400 with no bar. ?font=gambarino shows the bar (font-preview-live class) and keeps weight 400. /type: Gambarino says 'Live now', Zodiak/Boska/Clash say 'Option', Fraunces says 'Previous, for reference'. Sample weights stay their own (Zodiak 500, Boska 500, Clash 600, Fraunces 500, Gambarino 400) and all faces load. Sticky mini-nav sits at top:64 after scrolling and the anchor links work. Robots tag is noindex,nofollow. At 390px there is no horizontal overflow. /login, the client portal (/portal, /portal/billing) and admin (/admin, /admin/clients) headings are all Gambarino 400. All 8 OG PNGs return 200 at 1200x630 and the home image is visually rendered in Gambarino. og:image meta is in the initial HTML for /pricing. No em or en dashes on any public page tested or on /type.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal/Admin section headings (Ui.jsx line ~30)", "issues": ["Default n='·' renders as a tiny raised vermilion dot before section titles like 'Plan & billing' and 'Clients'. It looks like a stray mark. This was already there before the font switch (it shows the same way under Zodiak), so it is cosmetic only."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: consider removing or enlarging the default '·' prefix on portal/admin section headings"],
+  "critical_code_review_comments": ["The CSS rule :root:not(.font-preview) ... font-weight:400 !important also catches <p class='display'> elements such as admin client names and the footer tagline. That is intended and works.", "FontPreview's FONTS.gambarino still has css 'gambarino@400,400i', but it is never loaded because LIVE short-circuits. Harmless."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login route is /login (not /sign-in). Test with ?font=off to reset sessionStorage preview. Font checks are done through getComputedStyle on h1,h2,h3,.display, excluding .type-sample."
+}

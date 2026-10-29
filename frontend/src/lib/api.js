@@ -36,10 +36,10 @@ export function errText(e, fallback = "Something went wrong. Try again.") {
 
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 export const EMAIL_ERROR = "Enter a valid email so we can save your report";
-export const LLM_ERROR = "Your report is taking longer than usual — try again";
+export const LLM_ERROR = "Your report is taking longer than usual. Try again";
 
 export const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 export const money2 = (n) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const num = (n, d = 1) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: d });
-export const fmtDate = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "—");
+export const fmtDate = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "-");
 export const fmtMonth = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });

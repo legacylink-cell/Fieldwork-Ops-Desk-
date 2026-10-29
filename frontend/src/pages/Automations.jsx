@@ -19,7 +19,7 @@ export default function Automations() {
         title={<>The menu. <em className="font-normal">Pick one</em>, we build it.</>}
         intro="Fixed setup price, small monthly fee for hosting and upkeep, and an honest estimate of the hours it gives back. Request one and we'll scope it with you within a week." />
       <section className="wrap">
-        {items === null ? <p className="kicker">Loading the menu…</p> : <CatalogGrid items={items} />}
+        {items === null ? <p className="kicker min-h-[150vh]">Loading the menu…</p> : <CatalogGrid items={items} />}
       </section>
     </div>
   );

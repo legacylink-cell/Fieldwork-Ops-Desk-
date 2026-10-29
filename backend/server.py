@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel
+from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash
 from auth import router as auth_router, require_admin, ensure_auth_indexes
 from portal import router as portal_router, public as catalog_router
 from admin import router as admin_router
@@ -66,7 +66,7 @@ TASK_TYPES = {
 
 EMAIL_ERROR = "Enter a valid email so we can save your report"
 URL_NOTE = "We couldn't read your website, so this report is based on your answers."
-LLM_ERROR = "Your report is taking longer than usual — try again"
+LLM_ERROR = "Your report is taking longer than usual. Try again"
 AUDIT_DEADLINE = 55
 SITE_TEXT_LIMIT = 5000
 
@@ -280,13 +280,14 @@ async def read_website(raw_url: str):
 
 
 # ---------- LLM ----------
-SYSTEM_PROMPT = """You are a senior operations consultant at Fieldwork, a small firm that automates back-office work for owner-run businesses. You have twenty years of running and fixing operations: dispatch desks, accounts receivable, customer service teams. You write the way you talk to an owner across their own desk: plain, specific, a little dry, no hype.
+SYSTEM_PROMPT = f"""You are a senior operations consultant at Fieldwork, a small firm that automates back-office work for owner-run businesses. You have twenty years of running and fixing operations: dispatch desks, accounts receivable, customer service teams. You write the way you talk to an owner across their own desk: plain, specific, a little dry, no hype.
 
 Hard rules:
 - Never refer to yourself as an AI, a model, an assistant, a bot or software. Never say "As an AI", "language model" or anything similar. Never mention how this text was produced. Write as a person at Fieldwork ("we").
 - Never invent numbers. You may only quote figures that appear in COMPUTED FIGURES, exactly as given. Do not calculate new totals, percentages or prices.
 - No buzzwords: avoid "leverage", "synergy", "revolutionize", "unlock", "supercharge", "AI-powered", "game-changer", "seamless". No emoji. No exclamation marks.
 - Name concrete tools and steps (e.g. "a reminder sequence in QuickBooks", "a shared inbox rule") that fit the tools the business already uses.
+- {NO_DASH_RULE}
 - Reply with a single JSON object and nothing else."""
 
 
@@ -337,7 +338,7 @@ def _extract_json(text: str) -> dict:
 
 
 def scrub(text: Any) -> str:
-    text = str(text or "").strip()
+    text = undash(str(text or "").strip())
     if not BANNED_PATTERNS.search(text):
         return text
     sentences = re.split(r"(?<=[.!?])\s+", text)
@@ -434,6 +435,11 @@ async def root():
     return {"service": "fieldwork", "status": "ok"}
 
 
+@api.get("/seo/config")
+async def seo_config():
+    return {"public_base_url": os.environ["PUBLIC_BASE_URL"].rstrip("/")}
+
+
 @api.get("/health")
 async def health():
     return {"status": "ok"}
@@ -486,7 +492,7 @@ async def sample_report():
 
 @api.get("/reports/{report_id}", response_model=Report, response_model_by_alias=False)
 async def get_report(report_id: str):
-    report = Report.from_mongo(await db.reports.find_one({"_id": report_id}))
+    report = Report.from_mongo(deep_undash(await db.reports.find_one({"_id": report_id})))
     if not report:
         raise HTTPException(404, "Report not found")
     return report

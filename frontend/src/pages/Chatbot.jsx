@@ -8,7 +8,6 @@ import { ChatPanel } from "@/components/app/ChatPanel";
 import { PlanButtons } from "@/pages/Billing";
 import { MODELS } from "@/components/audit/Steps";
 
-const BACKEND = process.env.REACT_APP_BACKEND_URL;
 export const NO_PLAN = "Pick a plan to switch on your chatbot";
 const FAQ_FIELDS = [{ key: "question", label: "Question", wide: true }, { key: "answer", label: "Answer", type: "textarea", wide: true }];
 
@@ -44,7 +43,7 @@ const Knowledge = ({ s, setS }) => {
       {err && <p className="err" data-testid="chatbot-crawl-error">{err}</p>}
       {msg && <p className="mt-3 text-sm" data-testid="chatbot-crawl-result">{msg}</p>}
       <p className="mt-4 font-mono text-xs text-ink-2" data-testid="chatbot-pages-read">{s.bot.pages_read} page{s.bot.pages_read === 1 ? "" : "s"} in the bot's knowledge</p>
-      {s.bot.pages.length > 0 && <ul className="mt-2 text-sm text-ink-2 max-h-40 overflow-y-auto">{s.bot.pages.map((p) => <li key={p.url} className="truncate">— {p.title || p.url}</li>)}</ul>}
+      {s.bot.pages.length > 0 && <ul className="mt-2 text-sm text-ink-2 max-h-40 overflow-y-auto">{s.bot.pages.map((p) => <li key={p.url} className="truncate">{p.title || p.url}</li>)}</ul>}
     </Block>
   );
 };
@@ -128,7 +127,8 @@ const Domains = ({ s, setS }) => {
 };
 
 const Embed = ({ s }) => {
-  const snippet = `<script src="${BACKEND}/api/widget/${s.bot.public_id}.js" async></script>`;
+  const snippet = s.snippet;
+  const host = s.embed_origin ? new URL(s.embed_origin).hostname : "";
   const copy = async () => { try { await navigator.clipboard.writeText(snippet); toast("Snippet copied. Paste it before </body> on your site."); } catch { toast("Select the snippet and copy it manually."); } };
   return (
     <Block n="06" title="Embed" testid="chatbot-embed">
@@ -136,7 +136,7 @@ const Embed = ({ s }) => {
         <code className="flex-1 min-w-0 block bg-ink text-paper p-4 font-mono text-xs sm:text-sm break-all" data-testid="chatbot-snippet">{snippet}</code>
         <button onClick={copy} className="btn-accent" data-testid="chatbot-copy-snippet"><Copy size={15} /> Copy</button>
       </div>
-      <p className="mt-3 text-sm text-ink-2">One line, before the closing &lt;/body&gt; tag. <a href={`${BACKEND}/api/widget-test/${s.bot.public_id}`} target="_blank" rel="noreferrer" className="underline underline-offset-4" data-testid="chatbot-test-page-link">Open a test page</a> (add <span className="font-mono">{new URL(BACKEND).hostname}</span> as a domain first).</p>
+      <p className="mt-3 text-sm text-ink-2">One line, before the closing &lt;/body&gt; tag. <a href={s.test_page_url} target="_blank" rel="noreferrer" className="underline underline-offset-4" data-testid="chatbot-test-page-link">Open a test page</a> (add <span className="font-mono">{host}</span> as a domain first).</p>
     </Block>
   );
 };
@@ -172,7 +172,7 @@ const Stats = () => {
         <div><p className="kicker mb-3">Captured leads</p>
           {st.leads.length === 0 ? <Empty testid="chatbot-leads-empty">No leads captured yet.</Empty> : (
             <ul className="border-t border-rule">{st.leads.map((l) => (
-              <li key={l.id} className="py-3 border-b border-rule" data-testid={`chatbot-lead-${l.id}`}><p className="font-semibold">{l.name || "—"}</p>
+              <li key={l.id} className="py-3 border-b border-rule" data-testid={`chatbot-lead-${l.id}`}><p className="font-semibold">{l.name || "-"}</p>
                 <p className="text-sm text-ink-2 break-all">{l.email} · {fmtDate(l.created_at)} · {l.origin}</p></li>))}</ul>)}
         </div>
       </div>

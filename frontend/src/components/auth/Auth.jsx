@@ -1,13 +1,19 @@
 import { useEffect, useRef } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { http } from "@/lib/api";
+import { http, API } from "@/lib/api";
 import { useAuth, homeFor } from "@/context/AuthContext";
 
 export const GOOGLE_PENDING = "fw_google_pending";
 export const NEXT_KEY = "fw_next";
 
-export const startGoogle = (next) => {
+export const startGoogle = async (next) => {
   if (next) sessionStorage.setItem(NEXT_KEY, next); else sessionStorage.removeItem(NEXT_KEY);
+  const mode = await http.get("/auth/google/config").then(({ data }) => data.mode).catch(() => "managed");
+  if (mode === "direct") {
+    sessionStorage.removeItem(NEXT_KEY);
+    window.location.href = `${API}/auth/google/start${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+    return;
+  }
   sessionStorage.setItem(GOOGLE_PENDING, "1");
   // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
   const redirectUrl = window.location.origin + "/portal";

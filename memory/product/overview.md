@@ -43,6 +43,7 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 - Banned: purple/blue gradients, glassmorphism, glowing orbs, sparkle icons, robot/brain imagery, "AI-powered" badges, generic SaaS hero with a dashboard mockup, emoji.
 - Copy is written like a seasoned human operator wrote it: specific, concrete, a little wry. No reference to AI writing the copy or building the site.
 - Photography/illustration: human, documentary-style (workshops, desks, real teams), black & white or warm-toned.
+- NO em dashes (—) or en dashes (–) anywhere: site copy, UI messages, emails, widget, PDFs/print, meta tags or AI-generated output (prompts forbid them and output is post-processed). Use commas, periods, colons or parentheses instead. This supersedes the dash in every quoted copy string in phases 1–5 (e.g. "Checkout cancelled, you haven't been charged").
 - Fully responsive (desktop and mobile).
 - Remove the "Made with Emergent" badge from frontend/public/index.html. Page titles and meta use the Fieldwork brand only.
 

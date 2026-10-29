@@ -2,7 +2,7 @@ WIDGET_JS = r"""(function () {
   var s = document.currentScript;
   if (!s || window["__fieldworkChat___BOT__"]) return;
   window["__fieldworkChat___BOT__"] = 1;
-  var base = new URL(s.src).origin + "/api/widget/__BOT__";
+  var base = "__BASE__/api/widget/__BOT__";
   function vid() {
     try {
       var k = "fw_vid___BOT__", v = localStorage.getItem(k);
@@ -18,7 +18,7 @@ WIDGET_JS = r"""(function () {
       .catch(function () { /* not allowed here: render nothing */ });
   }
   function mount(cfg) {
-    var accent = /^#[0-9a-fA-F]{6}$/.test(cfg.accent) ? cfg.accent : "#E5482B";
+    var accent = /^#[0-9a-fA-F]{6}$/.test(cfg.accent) ? cfg.accent : "#BF3A1D";
     var host = document.createElement("div");
     host.id = "fieldwork-chat-widget";
     host.setAttribute("data-testid", "fieldwork-widget-host");
@@ -86,9 +86,9 @@ WIDGET_JS = r"""(function () {
             add(res.j.reply, "bot"); remember(res.j.reply, "bot"); send.disabled = false;
           } else if (res.status === 429) { rest(res.j.detail || cfg.resting_message); }
           else if (res.status === 503) { add(res.j.detail || "Sorry, try that again in a moment.", "note"); send.disabled = false; }
-          else { rest("This chat is unavailable right now — please use the contact details on this site"); }
+          else { rest("This chat is unavailable right now. Please use the contact details on this site"); }
         })
-        .catch(function () { wait.remove(); add("Connection problem — try again.", "note"); send.disabled = false; });
+        .catch(function () { wait.remove(); add("Connection problem. Try again.", "note"); send.disabled = false; });
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
@@ -97,6 +97,7 @@ WIDGET_JS = r"""(function () {
 
 TEST_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Widget test host</title>
 <style>
   * { box-sizing: border-box; } body { margin: 0; font-family: Georgia, serif; background: #eef3f7; color: #123; }
@@ -114,6 +115,6 @@ TEST_PAGE = """<!doctype html>
   <div class="card"><h2>Third card</h2><p>Widget id: <code>__BOT__</code></p></div>
 </main>
 <footer>Host footer</footer>
-<script src="/api/widget/__BOT__.js" async></script>
+<script src="__BASE__/api/widget/__BOT__.js" async></script>
 </body></html>
 """

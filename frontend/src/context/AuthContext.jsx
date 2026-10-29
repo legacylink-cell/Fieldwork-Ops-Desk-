@@ -10,7 +10,7 @@ export const AuthProvider = ({ children }) => {
   const check = useCallback(async () => {
     const v = version.current;
     let next;
-    try { next = (await http.get("/auth/me")).data; } catch { next = false; }
+    try { next = (await http.get("/auth/session")).data.user || false; } catch { next = false; }
     // A login/logout that happened meanwhile wins over this stale check.
     if (v === version.current) setUserState(next);
   }, []);

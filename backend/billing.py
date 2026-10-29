@@ -135,7 +135,7 @@ async def get_billing(user: User = Depends(require_client)):
 
 class CheckoutIn(BaseModel):
     plan: PlanKey
-    origin_url: str = Field(pattern=r"^https?://", max_length=300)
+    origin_url: Optional[str] = Field(default=None, max_length=300)
 
 
 async def change_plan(doc: dict, plan: str) -> dict:
@@ -173,7 +173,7 @@ async def checkout(body: CheckoutIn, user: User = Depends(require_client)):
                              metadata={"user_id": user.id})).id
         await db.users.update_one({"_id": user.id}, {"$set": {"stripe_customer_id": customer}})
     price = await price_for(body.plan)
-    origin = body.origin_url.rstrip("/")
+    origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
     meta = {"user_id": user.id, "plan": body.plan, "lookup_key": PLANS[body.plan]["lookup_key"]}
     session = await _create_session(dict(
         customer=customer, client_reference_id=user.id, mode="subscription",
@@ -226,7 +226,7 @@ async def payment_status(session_id: str):
 
 
 class PortalIn(BaseModel):
-    origin_url: str = Field(pattern=r"^https?://", max_length=300)
+    origin_url: Optional[str] = Field(default=None, max_length=300)
 
 
 @router.post("/portal")
@@ -235,7 +235,7 @@ async def billing_portal(body: PortalIn, user: User = Depends(require_client)):
     if not doc.get("stripe_customer_id"):
         raise HTTPException(409, "Subscribe to a plan first")
     s = await _s(stripe.billing_portal.Session.create, customer=doc["stripe_customer_id"],
-                 return_url=f"{body.origin_url.rstrip('/')}/portal/billing")
+                 return_url=f"{os.environ['PUBLIC_BASE_URL'].rstrip('/')}/portal/billing")
     return {"url": s.url}
 
 

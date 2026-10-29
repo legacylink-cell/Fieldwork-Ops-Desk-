@@ -115,6 +115,41 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str
         _assert_safe_email(subject, html)
     except ValueError as e:
         raise MailError(f"Blocked by safety check: {e}")
+    if os.environ.get("RESEND_API_KEY") and os.environ.get("EMAIL_FROM_ADDRESS"):
+        return await _send_resend(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key)
+    return await _send_managed(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key)
+
+
+async def _send_resend(*, to, subject, html, reply_to, idempotency_key) -> str:
+    payload = {"from": f"{EMAIL_FROM_NAME} <{os.environ['EMAIL_FROM_ADDRESS']}>", "to": [to], "subject": subject, "html": html}
+    if reply_to:
+        payload["reply_to"] = reply_to
+    headers = {"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"}
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key[:256]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as hc:
+            resp = await hc.post("https://api.resend.com/emails", headers=headers, json=payload)
+    except Exception as e:
+        logger.error("Resend error: %s", type(e).__name__)
+        raise MailError(f"Couldn't reach the email service: {type(e).__name__}", transient=True)
+    if resp.status_code < 400:
+        mid = resp.json().get("id")
+        if not mid:
+            raise MailError("Email service returned no message id")
+        return mid
+    status = resp.status_code
+    try:
+        msg = str(resp.json().get("message") or "")[:200]
+    except ValueError:
+        msg = resp.text[:200]
+    logger.error("Resend send failed: %s %s", status, msg)
+    if status == 429 or status >= 500:
+        raise MailError(f"Email service busy ({status})", transient=True)
+    raise MailError(f"Email service rejected the send ({status}): {msg}")
+
+
+async def _send_managed(*, to, subject, html, reply_to, idempotency_key) -> str:
     payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
     if reply_to:
         payload["contact_email"] = reply_to

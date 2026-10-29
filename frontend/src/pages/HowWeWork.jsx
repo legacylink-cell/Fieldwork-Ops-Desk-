@@ -31,9 +31,9 @@ export default function HowWeWork() {
 
       <section className="wrap mt-16 sm:mt-24">
         <div className="border border-ink overflow-hidden aspect-[16/9] sm:aspect-[21/9]">
-          <img src={IMG.team} alt="Team working through a process map" className="photo w-full h-full object-cover" />
+          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="Team working through a process map" className="photo w-full h-full object-cover" />
         </div>
-        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 2 — Week one. The whiteboard is where the real process shows up.</p>
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 2: Week one. The whiteboard is where the real process shows up.</p>
       </section>
 
       <section className="wrap mt-24" data-testid="how-principles">

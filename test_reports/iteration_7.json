@@ -1,0 +1,43 @@
+{
+  "summary": "Phase 5 SEO, OG and perf pass, plus full regression. Backend/no-JS: new tests/test_phase5_seo.py, 47/47 pass. All 10 public routes have a unique title (60 chars or fewer) and description (155 or fewer), each appearing once, with the default UA and with facebookexternalhit, Slackbot-LinkExpanding and WhatsApp UAs. Each also has the right canonical, og:title/description/url/image(1200x630, alt)/site_name Fieldwork, twitter summary_large_image, robots index,follow and JSON-LD: Organization+ProfessionalService and WebSite everywhere, BreadcrumbList on inner pages, an ItemList of 6 Services on /services. Twitterbot, empty Accept, trailing slash and query string also work; the canonical drops the slash and query. Private routes /portal, /portal/billing, /admin, /admin/clients, /login, /signup, /type, /unsubscribe/x and /report/* serve meta noindex,nofollow plus the X-Robots-Tag header, with no canonical or OG. /report/<real id> is titled 'Halden &amp; Sons Plumbing automation audit | Fieldwork'; an unknown id gets 'Your automation audit | Fieldwork'. The widget test page is noindex. robots.txt and sitemap.xml are correct (10 absolute PUBLIC_BASE_URL locs). All 8 OG PNGs are 1200x630 and under 300KB. The 6 favicon/icons return 200, site.webmanifest is valid (name Fieldwork, icons resolve) and /fonts/fonts.css and its font files load. GET /api/auth/session: anonymous 200 {user:null}, logged-in user returns no _id or hash, a refresh-cookie-only request re-issues the access cookie, and /api/auth/me is still 401 anonymous. test_phase5_whitelabel regression: 12/12 (send tests skipped to save email quota). Frontend regression all pass: 4 seeded password logins (admin to /admin), reload keeps the session, sign out, signup of a new account to /portal, and Google going to accounts.google.com via the managed flow. An anonymous page load makes 0 /api 4xx calls. Audit end to end (7 steps, Claude report) then the report; /report/sample redirects to the Halden report; contact form shows Received; the ROI slider updates. All 12 portal routes render through lazy chunks (overview, menu, requests, invoices, messages, audits, billing, chatbot with snippet/domains/test-page link, tools, email drafter, reviews, follow-ups). Widget on the test page gave a live correct reply ($85 hygiene). Email drafter and review reply generated output. Juniper follow-ups: sequence editor loads, lead added, 'Send test to me' sent with a Resend id. /try demo built from example.com and replied. All 6 admin routes render. At 390px nothing overflows (scrollWidth 390) on 12 public pages and the admin pages, with no broken images; WebP images have width plus loading=lazy below the fold. Client-side nav updates title, description and canonical between public routes. Two client-side head bugs found (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "frontend dev middleware (unknown routes)", "issue": "Unknown paths such as /nope and /Pricing return HTTP 200 with 'Page not found | Fieldwork' and noindex. That is a soft 404, acceptable for an SPA but not a real 404. Optional."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout.jsx head effect (public to private SPA nav)", "issue": "Navigating client-side from a public page to a private one (e.g. /how-we-work to /login, or into /portal) updates the title and robots but leaves the previous page's meta description and canonical (canonical still points to /how-we-work on /login). og:* tags are also never updated client-side. Fix: on private routes, remove link[rel=canonical] or reset it, and set the default description.", "selector": "link[rel=canonical], meta[name=description]", "priority": "LOW"},
+      {"component": "Layout.jsx head effect (private to public SPA nav)", "issue": "If the first page load is private (/login, /portal), its server HTML has no <link rel=canonical>. The effect only updates an existing canonical (`if (canonical)`), so after navigating to /pricing the page has no canonical at all. Fix: create the link element if it's missing (use the origin from REACT_APP or window.location / the seo config).", "selector": "link[rel=canonical]", "priority": "LOW"},
+      {"component": "Report page document.title", "issue": "The server HTML for /report/<id> is titled '<Company> automation audit | Fieldwork', but after hydration the Layout effect overwrites the browser tab title with 'Your automation audit | Fieldwork', including on /report/sample (Halden). The tab never shows the company name. Fix: have Report.jsx set document.title from report.company_name after load.", "selector": "document.title on /report/:id", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/try demo chat and widget-style headers on light backgrounds", "issues": ["The /try chat header ('Robin · Example Domain', about 15px semibold) and the user message bubble use the bright #E5482B with white text, about 3.9:1, which is below AA 4.5:1 for normal-size text. Consider the darker #BF3A1D accent here, since it sits on a light page."]},
+      {"screen": "Admin Messages / Portal Plan & billing section headings", "issues": ["The stray tiny dot in place of the section number before the 'Messages' heading is still there (same as the iteration_6 billing note)."]},
+      {"screen": "Lazy-loaded routes", "issues": ["The Suspense fallback is an empty min-h-[60vh] div, so on first navigation to a not-yet-loaded chunk the page is briefly blank (seen once on mobile /admin/messages about 2s after login, then fine). Consider a subtle loader or skeleton."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase5_seo.py", "/app/test_reports/pytest/phase5_seo.xml", "/app/backend/tests/test_phase5_whitelabel.py"],
+  "action_items": [
+    "Layout.jsx: on private routes, drop or reset the canonical and reset the description to the default (avoid a stale canonical pointing at the previous public page)",
+    "Layout.jsx: create link[rel=canonical] when it's missing, so the first landing on a private route followed by SPA nav to a public route still gets a canonical",
+    "Report.jsx: set document.title to '<company_name> automation audit | Fieldwork' after the report loads so it matches the server HTML",
+    "Optional: use the darker accent for the white-on-accent chat header and bubbles on light pages (/try) for AA contrast",
+    "Optional: give the Suspense fallback a visible loader"
+  ],
+  "critical_code_review_comments": [
+    "middleware.js: reportTitle() makes a backend fetch with no timeout on every /report/<id> HTML request. If the backend hangs, the HTML response hangs. Add an AbortSignal.timeout(2000).",
+    "middleware.js: publicBase() falls back to BACKEND on error and caches for only 10s. Fine. SKIP regex /^\\/(api|...|og|__)/ also matches any path starting with '/og' (e.g. '/ogre'). Harmless now, but anchor with (\\/|$).",
+    "head.js: the private-route fallback emits the home description. OK. og/twitter are intentionally omitted on private routes. Good.",
+    "auth.py /session: uses the refresh cookie to re-mint access. Verified it works, which preserves 'refresh keeps you signed in' past the 15-minute access TTL.",
+    "prerender.js: writes both /route/index.html and /route.html. Make sure the prod static server doesn't serve both as duplicate URLs; the canonical covers it anyway."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase5_seo.py"],
+  "success_rate": {"backend": "100% (47/47 SEO + 12/12 phase5 whitelabel)", "frontend": "~95% (all regression flows pass; 3 low-priority client-side head/title bugs)"},
+  "seed_data_creation": "None kept. Signup user test_p5seo_user@example.com deleted; the TEST Lead on Juniper's sequence (and its sends) was deleted. One Juniper 'Send test to me' plus one sequence step-1 email to delivered+testlead@resend.dev were sent. One audit report (Iau8w1cqwtcc, TEST SEO Dental Co) and one contact enquiry (TEST_seo_contact@example.com) may remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; pytest tests/test_phase5_seo.py -n 4 -p no:cacheprovider. Report id QBEIWhd6iSO1 is the Halden sample; widget public_id bot_KORfz9Qwe9HQdw (Northside) already has the preview host in its domains. The platform adds x-robots-tag noindex on all preview routes, so the public-route check only prints it. Sequence 'Test seq' on Juniper is On with a 0-minute step 1, so any lead added sends immediately."
+}

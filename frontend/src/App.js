@@ -11,19 +11,44 @@ import Pricing from "@/pages/Pricing";
 import About from "@/pages/About";
 import Contact from "@/pages/Contact";
 import Audit from "@/pages/Audit";
-import Report from "@/pages/Report";
+
 import RoiPage from "@/pages/RoiPage";
 import NotFound from "@/pages/NotFound";
 import Automations, { RequestAutomation } from "@/pages/Automations";
-import { Login, Signup } from "@/pages/AuthPages";
-import { PortalLayout, PortalOverview, PortalMenu, PortalRequests, PortalInvoices, PortalMessages, PortalAudits } from "@/pages/Portal";
-import { AdminLayout, AdminOverview, AdminLeads, AdminClients, AdminClientDetail, AdminRequests, AdminCatalog, AdminMessages } from "@/pages/Admin";
-import { PortalBilling } from "@/pages/Billing";
-import { PortalChatbot } from "@/pages/Chatbot";
 import TryIt from "@/pages/TryIt";
-import { ToolsLayout, ToolsHome, EmailDrafter, ReviewWriter } from "@/pages/Tools";
-import { FollowUps } from "@/pages/FollowUps";
-import Unsubscribe from "@/pages/Unsubscribe";
+
+import { lazy, Suspense } from "react";
+const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const Report = lazy(() => import("@/pages/Report"));
+const Login = named(() => import("@/pages/AuthPages"), "Login");
+const Signup = named(() => import("@/pages/AuthPages"), "Signup");
+const portal = () => import("@/pages/Portal");
+const PortalLayout = named(portal, "PortalLayout");
+const PortalOverview = named(portal, "PortalOverview");
+const PortalMenu = named(portal, "PortalMenu");
+const PortalRequests = named(portal, "PortalRequests");
+const PortalInvoices = named(portal, "PortalInvoices");
+const PortalMessages = named(portal, "PortalMessages");
+const PortalAudits = named(portal, "PortalAudits");
+const adminMod = () => import("@/pages/Admin");
+const AdminLayout = named(adminMod, "AdminLayout");
+const AdminOverview = named(adminMod, "AdminOverview");
+const AdminLeads = named(adminMod, "AdminLeads");
+const AdminClients = named(adminMod, "AdminClients");
+const AdminClientDetail = named(adminMod, "AdminClientDetail");
+const AdminRequests = named(adminMod, "AdminRequests");
+const AdminCatalog = named(adminMod, "AdminCatalog");
+const AdminMessages = named(adminMod, "AdminMessages");
+const PortalBilling = named(() => import("@/pages/Billing"), "PortalBilling");
+const PortalChatbot = named(() => import("@/pages/Chatbot"), "PortalChatbot");
+const tools = () => import("@/pages/Tools");
+const ToolsLayout = named(tools, "ToolsLayout");
+const ToolsHome = named(tools, "ToolsHome");
+const EmailDrafter = named(tools, "EmailDrafter");
+const ReviewWriter = named(tools, "ReviewWriter");
+const FollowUps = named(() => import("@/pages/FollowUps"), "FollowUps");
+const Unsubscribe = lazy(() => import("@/pages/Unsubscribe"));
+const TypeSpecimen = lazy(() => import("@/pages/TypeSpecimen"));
 
 const client = (el) => <RequireRole role="client">{el}</RequireRole>;
 const admin = (el) => <RequireRole role="admin">{el}</RequireRole>;
@@ -33,6 +58,7 @@ function AppRoutes() {
   // Process a returning Google session before any route renders.
   if (location.hash?.includes("session_id=")) return <AuthCallback />;
   return (
+    <Suspense fallback={<div className="min-h-screen" />}>
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
@@ -46,6 +72,7 @@ function AppRoutes() {
         <Route path="roi-calculator" element={<RoiPage />} />
         <Route path="automations" element={<Automations />} />
         <Route path="try" element={<TryIt />} />
+        <Route path="type" element={<TypeSpecimen />} />
         <Route path="unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="automations/:slug/request" element={client(<RequestAutomation />)} />
         <Route path="login" element={<Login />} />
@@ -78,6 +105,7 @@ function AppRoutes() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

@@ -28,7 +28,7 @@ export const AuditLoading = ({ answers }) => {
           </li>
         ))}
       </ol>
-      <p className="mt-6 text-sm text-ink-2">Usually 15–40 seconds. Keep this tab open.</p>
+      <p className="mt-6 text-sm text-ink-2">Usually 15 to 40 seconds. Keep this tab open.</p>
     </div>
   );
 };

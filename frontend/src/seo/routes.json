@@ -1,0 +1,108 @@
+{
+  "site": {
+    "name": "Fieldwork",
+    "domain": "fieldworkopsdesk.com",
+    "theme": "#F3EEE4",
+    "og_default": "/og/default.png"
+  },
+  "services": [
+    [
+      "Strategy",
+      "Know what to automate before you spend a dollar."
+    ],
+    [
+      "Automation",
+      "Wire the tools you already pay for so work moves itself."
+    ],
+    [
+      "Assistants & Agents",
+      "Answer the repeat questions. Draft the replies. Hand off the rest."
+    ],
+    [
+      "Process Optimization",
+      "Fix the process first. Automating a mess gets you a faster mess."
+    ],
+    [
+      "Content",
+      "Consistent, on-brand writing without the Sunday-night scramble."
+    ],
+    [
+      "CRM Integration",
+      "One clean customer record, not four half-right spreadsheets."
+    ]
+  ],
+  "routes": {
+    "/": {
+      "title": "Fieldwork: Operations automation for owner-run businesses",
+      "description": "Fieldwork finds the hours your team loses to copy-paste and re-keying, prices each one, then builds the fixes. Run the free automation audit.",
+      "og": "/og/home.png",
+      "og_alt": "Fieldwork: your best people are retyping invoices."
+    },
+    "/services": {
+      "title": "Services: strategy, automation and CRM | Fieldwork",
+      "description": "Six ways we take repeat work off your team: strategy, automation, assistants, process fixes, content and CRM integration, priced in hours saved.",
+      "og": "/og/services.png",
+      "og_alt": "Fieldwork services: six ways to take repeat work off your team.",
+      "crumb": "Services"
+    },
+    "/how-we-work": {
+      "title": "How we work: audit, spec, build, measure | Fieldwork",
+      "description": "Four steps from free audit to working automation: we watch the work, write a plain-English spec, build inside your tools, then report hours saved.",
+      "crumb": "How we work"
+    },
+    "/pricing": {
+      "title": "Pricing: plans from $49 a month | Fieldwork",
+      "description": "Self-serve plans at $49, $149 and $399 a month for website chat, reply drafting and lead follow-ups, plus done-for-you automation from $2,500.",
+      "og": "/og/pricing.png",
+      "og_alt": "Fieldwork pricing: plans from $49 a month.",
+      "crumb": "Pricing"
+    },
+    "/about": {
+      "title": "About us: operations people first | Fieldwork",
+      "description": "We're a small team of operations people who spent years running dispatch desks and receivables teams. Now we automate the work that buries them.",
+      "crumb": "About"
+    },
+    "/audit": {
+      "title": "Free automation audit with real numbers | Fieldwork",
+      "description": "Answer ten questions about your team's week. Get a ranked list of what to automate, hours and dollars saved per task, and a 90-day plan.",
+      "og": "/og/audit.png",
+      "og_alt": "The free Fieldwork automation audit: ten questions, real numbers.",
+      "crumb": "Free audit"
+    },
+    "/roi-calculator": {
+      "title": "Automation ROI calculator | Fieldwork",
+      "description": "Drag the sliders to see what repeat admin work costs you each year, and how many hours and dollars automation could give back.",
+      "og": "/og/roi-calculator.png",
+      "og_alt": "Fieldwork ROI calculator: what repeat admin work really costs.",
+      "crumb": "ROI calculator"
+    },
+    "/contact": {
+      "title": "Contact us or book a call | Fieldwork",
+      "description": "Tell us what's eating your team's week. A real person replies within one business day, and the first call is free.",
+      "crumb": "Contact"
+    },
+    "/automations": {
+      "title": "Automation menu: ready-made fixes | Fieldwork",
+      "description": "Browse ready-made automations for invoicing, scheduling, follow-ups and reporting, each with the hours it typically gives back.",
+      "og": "/og/automations.png",
+      "og_alt": "The Fieldwork automation menu.",
+      "crumb": "Automation menu"
+    },
+    "/try": {
+      "title": "Try a website chat assistant on your site | Fieldwork",
+      "description": "Paste your website address and chat with a temporary assistant that has read your pages. Free, no sign-up needed.",
+      "og": "/og/try.png",
+      "og_alt": "Try a Fieldwork website chat assistant on your own site.",
+      "crumb": "Try it"
+    }
+  },
+  "private": {
+    "/login": "Sign in | Fieldwork",
+    "/signup": "Create an account | Fieldwork",
+    "/type": "Type specimen | Fieldwork",
+    "/unsubscribe": "Email preferences | Fieldwork",
+    "/report": "Your automation audit | Fieldwork",
+    "/portal": "Client portal | Fieldwork",
+    "/admin": "Admin | Fieldwork"
+  }
+}

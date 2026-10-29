@@ -1,8 +1,9 @@
+export const IMG_SIZE = { workshop: [848, 1264], team: [1264, 848], desk: [1264, 848], dock: [848, 1264] };
 export const IMG = {
-  workshop: "https://static.prod-images.emergentagent.com/jobs/b0c2154b-a388-4d3c-aa80-24f66bc50781/images/6a60d1757281cdd9f8a8a0bbcfa63b4f9340e26735ba339f54716fc3990fb992.jpeg",
-  team: "https://static.prod-images.emergentagent.com/jobs/b0c2154b-a388-4d3c-aa80-24f66bc50781/images/13e260bd6e7e9f6302dbf7506151f3cb67622a676ad3f53d2075755c1b12e51f.jpeg",
-  desk: "https://static.prod-images.emergentagent.com/jobs/b0c2154b-a388-4d3c-aa80-24f66bc50781/images/cfa98a11063c39ceadd4319e2a01ca47665127e0e455466a71d810dc894c2734.jpeg",
-  dock: "https://static.prod-images.emergentagent.com/jobs/b0c2154b-a388-4d3c-aa80-24f66bc50781/images/7296eefd8f5ce39d64cb1f7d0163664e23db41e82fef4830844a2e847665e7e7.jpeg",
+  workshop: "/images/workshop.webp",
+  team: "/images/team.webp",
+  desk: "/images/desk.webp",
+  dock: "/images/dock.webp",
 };
 
 export const SERVICES = [
@@ -11,21 +12,21 @@ export const SERVICES = [
     line: "Know what to automate before you spend a dollar.",
     body: "We sit with each desk, time the work and rank every candidate by hours saved, cost and risk. You get a short list, not a 60-page deck.",
     gets: ["An operations walk-through of every role", "A ranked list with hours and dollars per item", "A 90-day plan anyone on your team can follow"],
-    result: "2–3 week engagement",
+    result: "2-3 week engagement",
   },
   {
     slug: "automation", name: "Automation",
     line: "Wire the tools you already pay for so work moves itself.",
     body: "Invoices that raise themselves from finished jobs. Orders that land in the warehouse sheet without someone retyping them. Alerts when something stalls for more than a day.",
     gets: ["Invoice and payment-reminder flows", "Order-to-fulfilment hand-offs", "Stall alerts and daily exception lists"],
-    result: "Usually live in 2–4 weeks",
+    result: "Usually live in 2-4 weeks",
   },
   {
     slug: "assistants", name: "Assistants & Agents",
     line: "Answer the repeat questions. Draft the replies. Hand off the rest.",
     body: "Website and inbox assistants trained on your own pages, prices and policies. They handle the fifth 'what are your hours?' of the day and pass anything unusual to a person, with the context attached.",
     gets: ["A website assistant that knows your business", "Draft replies for support and sales inboxes", "Clear rules for when a human takes over"],
-    result: "Most teams clear 40–60% of repeat email",
+    result: "Most teams clear 40-60% of repeat email",
   },
   {
     slug: "process", name: "Process Optimization",
@@ -53,7 +54,7 @@ export const SERVICES = [
 export const PHASES = [
   { n: "01", name: "Audit", when: "Week 1", body: "We start from your free audit, then interview the people doing the work and watch them do it. The numbers get tighter and the list gets honest." },
   { n: "02", name: "Spec", when: "Week 2", body: "A plain-English spec for each fix: what it does, which tools it touches, what it costs and how many hours it should give back. You sign off before we build." },
-  { n: "03", name: "Build", when: "Weeks 3–6", body: "We build inside your existing tools, test on real data, and train the team on a Tuesday afternoon rather than a 90-minute webinar." },
+  { n: "03", name: "Build", when: "Weeks 3-6", body: "We build inside your existing tools, test on real data, and train the team on a Tuesday afternoon rather than a 90-minute webinar." },
   { n: "04", name: "Measure", when: "Every month", body: "Hours and dollars saved, reported monthly. If an automation isn't paying for itself, we fix it or switch it off." },
 ];
 

@@ -1,0 +1,23 @@
+{
+  "iteration": 7,
+  "phase": "5",
+  "passed": 7,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [],
+  "retest_needed": false,
+  "notes": [
+    "The only 'emergent' strings in served HTML are the preview-host overlay script (exempt) plus canonical/OG URLs on the preview host (a known deviation). There are no emergent-main.js or PostHog network requests.",
+    "/type: all four fonts have FontFace entries with status loaded. document.fonts.check for 'Boska' at the default weight returned false, but its faces did load at the weights the page uses.",
+    "Google/Resend env not unset during the test. The Google config reports mode=managed, and the test send returned 200 or 429."
+  ],
+  "checks": [
+    {"criterion": "JRN-75 white-label, footer credit, no dashes (public + portal)", "name": "p5-whitelabel-footer-dashes", "lane": "browser", "status": "passed", "evidence": "Checked 9 public pages and the /portal page (Tom) on the preview URL. Each had 0 em/en dashes, no 'Emergent' text, the 'Designed by Mo Studio' link to mozeid.com with target=_blank, and no emergent-main/posthog requests."},
+    {"criterion": "JRN-80 /type specimen", "name": "p5-type-specimen", "lane": "browser", "status": "passed", "evidence": "Zodiak(2), Boska(2), Gambarino(1) and Clash Display(2) FontFaces loaded. Labels present. robots=noindex,nofollow. /type not in nav."},
+    {"criterion": "SEO + link previews (no JS)", "name": "curl-facebookexternalhit-seo", "lane": "backend", "status": "passed", "evidence": "/, /pricing, /audit and /try each return a unique title, description, canonical, og:title/description/url/image 1200x630 (/og/*.png 200 image/png), twitter:card summary_large_image and ld+json. robots.txt 200, sitemap.xml 200. /portal, /admin and /type are noindex."},
+    {"criterion": "JRN-76/77 PUBLIC_BASE_URL in snippet", "name": "test_tscheck_p5_whitelabel.py::test_snippet_origin_and_no_emergent_text", "lane": "backend", "status": "passed", "evidence": "GET /api/widget/{pid}.js contains PUBLIC_BASE_URL with no other 'emergent' text. POST widget chat returned 200 with no dashes."},
+    {"criterion": "JRN-77/79 email links + Send test", "name": "test_tscheck_p5_whitelabel.py::test_test_send_links_use_public_base", "lane": "backend", "status": "passed", "evidence": "POST /portal/sequences/{sid}/test returned 200 with last_test Sent. In sequences.py the unsubscribe URL is built from PUBLIC_BASE_URL."},
+    {"criterion": "No dashes in audit report + email draft", "name": "test_tscheck_p5_whitelabel.py::test_email_draft_and_audit_no_dashes", "lane": "backend", "status": "passed", "evidence": "POST /portal/tools/email/draft returned 200 and a new POST /audit returned 200/201. Neither had any em or en dash."},
+    {"criterion": "JRN-78/81 Google fallback + sign-in regression", "name": "test_tscheck_p5_whitelabel.py::test_google_managed_fallback_and_signin", "lane": "backend", "status": "passed", "evidence": "GET /auth/google/config returned {mode: managed}. POST /auth/login (Northside) returned 200."}
+  ]
+}

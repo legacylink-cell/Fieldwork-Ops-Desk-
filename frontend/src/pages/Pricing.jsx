@@ -49,12 +49,12 @@ export default function Pricing() {
         <div className="mt-12 grid grid-cols-1 md:grid-cols-12 gap-8 border-t border-rule pt-10">
           <div className="md:col-span-4">
             <p className="kicker">Typical builds</p>
-            <p className="figure text-4xl sm:text-5xl mt-3" data-testid="dfy-range">$2,500–$12,000</p>
+            <p className="figure text-4xl sm:text-5xl mt-3" data-testid="dfy-range">$2,500 to $12,000</p>
             <p className="text-sm text-ink-2 mt-2">one-time, depending on scope</p>
           </div>
           <ul className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-x-8">
             {["Fixed quote before any work starts", "Built in your accounts and tools", "Documented and handed over", "Monthly savings report included", "30 days of fixes after launch", "Pause or stop any time"].map((t) => (
-              <li key={t} className="py-3 border-b border-rule flex gap-3"><span className="text-vermilion font-mono">—</span>{t}</li>
+              <li key={t} className="py-3 border-b border-rule flex gap-3"><span className="text-vermilion font-mono">·</span>{t}</li>
             ))}
           </ul>
         </div>

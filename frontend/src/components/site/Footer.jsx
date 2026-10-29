@@ -34,6 +34,7 @@ export const Footer = () => (
       <div className="mt-16 pt-6 border-t border-paper/20 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.14em] text-paper/50">
         <span>© {new Date().getFullYear()} Fieldwork</span>
         <span>All savings figures are estimates. We show our math.</span>
+        <span className="print:hidden" data-testid="footer-credit">Designed by <a href="https://mozeid.com/" target="_blank" rel="noopener" className="link-u text-paper/80" data-testid="footer-credit-link">Mo Studio</a></span>
       </div>
     </div>
   </footer>
