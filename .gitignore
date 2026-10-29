@@ -89,3 +89,9 @@ mobile/.metro-cache/
 **/.emergent/recordings/
 
 /frontend/build
+.env
+.env.*
+*.env
+credentials.json
+*.key
+.credentials
