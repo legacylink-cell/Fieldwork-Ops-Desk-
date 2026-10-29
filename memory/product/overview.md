@@ -31,6 +31,8 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 | F-16 | Review reply writer (paste review → on-brand reply) | Client | 4 |
 | F-17 | Automated lead follow-up email sequences (chatbot/website leads → scheduled emails via Resend) | Client | 4 |
 | F-18 | Per-client model choice (Claude Sonnet 5.5 / GPT 5.5 / Gemini 3.1 Pro) for all self-serve tools | Client | 3 |
+| F-19 | Cal.com booking (https://cal.com/mo-zeid-v74v2w/20min), opened only from "Book a 20-minute discovery call" CTAs in a themed modal | Visitor | 6 |
+| F-20 | Privacy Policy + Terms of Service pages (standard, user-reviewed, business details as placeholders until provided) | Visitor | 6 |
 
 ## Phases
 - **Phase 1**: Public site + lead engine → F-1, F-2, F-3, F-4, F-5, F-6. [requirement](phase1/requirement.md) · [journeys](phase1/journeys.md)

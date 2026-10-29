@@ -77,8 +77,8 @@
       "crumb": "ROI calculator"
     },
     "/contact": {
-      "title": "Contact us or book a call | Fieldwork",
-      "description": "Tell us what's eating your team's week. A real person replies within one business day, and the first call is free.",
+      "title": "Contact us or book a 20-minute discovery call | Fieldwork",
+      "description": "Tell us what's eating your team's week. A real person replies within one business day, or book a free 20-minute discovery call.",
       "crumb": "Contact"
     },
     "/automations": {
@@ -94,6 +94,16 @@
       "og": "/og/try.png",
       "og_alt": "Try a Fieldwork website chat assistant on your own site.",
       "crumb": "Try it"
+    },
+    "/privacy": {
+      "title": "Privacy Policy | Fieldwork",
+      "description": "What Fieldwork collects through the audit, contact form, client portal, chat assistants and follow-up emails, how we use it, and your rights.",
+      "crumb": "Privacy Policy"
+    },
+    "/terms": {
+      "title": "Terms of Service | Fieldwork",
+      "description": "The plain-English terms for Fieldwork's free tools, subscriptions, billing and cancellation, acceptable use and done-for-you services.",
+      "crumb": "Terms of Service"
     }
   },
   "private": {

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BookCall } from "@/components/site/BookCall";
 import { PHASES, IMG } from "@/lib/content";
 import { PageHero, SectionHead } from "@/components/site/Bits";
 
@@ -48,7 +49,7 @@ export default function HowWeWork() {
         </div>
         <div className="mt-12 flex flex-col sm:flex-row gap-3">
           <Link to="/audit" className="btn-accent" data-testid="how-audit-cta">Start with the free audit</Link>
-          <Link to="/contact" className="btn-line" data-testid="how-contact-cta">Book a consultation</Link>
+          <BookCall className="btn-line" testid="how-contact-cta">Book a 20-minute discovery call</BookCall>
         </div>
       </section>
     </div>

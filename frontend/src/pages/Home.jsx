@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BookCall } from "@/components/site/BookCall";
 import { ArrowRight } from "lucide-react";
 import { IMG, SERVICES, PHASES } from "@/lib/content";
 import { SectionHead, PullQuote, SampleReportButton } from "@/components/site/Bits";
@@ -127,7 +128,7 @@ const Closing = () => (
         <p className="mt-6 text-ink-2 max-w-lg leading-relaxed">Tell us how your week actually goes. We'll show you which jobs are worth automating, what each one is worth, and the order we'd do them in.</p>
         <div className="mt-8 flex flex-col sm:flex-row gap-3">
           <Link to="/audit" className="btn-accent" data-testid="home-closing-audit-cta">Start the audit</Link>
-          <Link to="/contact" className="btn-line" data-testid="home-closing-contact-cta">Or talk to a person</Link>
+          <BookCall className="btn-line" testid="home-closing-contact-cta">Book a 20-minute discovery call</BookCall>
         </div>
       </div>
       <div className="lg:col-span-5 group overflow-hidden border-t lg:border-t-0 lg:border-l border-ink min-h-[260px]">

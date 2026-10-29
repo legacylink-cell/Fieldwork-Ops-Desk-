@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Link2, Printer } from "lucide-react";
 import { http, money, num } from "@/lib/api";
+import { BookCall } from "@/components/site/BookCall";
 import { PullQuote, SectionHead } from "@/components/site/Bits";
 import { BigFigures, OpportunityList, MathTable, Roadmap } from "@/components/report/ReportParts";
 
@@ -82,7 +83,7 @@ const ReportBody = ({ r }) => (
         <p className="display text-3xl sm:text-5xl mt-3 font-medium">Want us to tighten these numbers and quote the build?</p>
       </div>
       <div className="lg:col-span-4 flex flex-col gap-3">
-        <Link to="/contact" className="btn-accent" data-testid="report-book-consultation">Book a consultation</Link>
+        <BookCall fromAudit className="btn-accent" testid="report-book-discovery-call">Book a 20-minute discovery call</BookCall>
         <Link to="/audit" className="btn-line !border-paper !text-paper hover:!bg-paper hover:!text-ink" data-testid="report-new-audit">Run another audit</Link>
       </div>
     </section>

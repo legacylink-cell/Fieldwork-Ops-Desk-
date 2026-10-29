@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { http, EMAIL_RE } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
+import { BookCall } from "@/components/site/BookCall";
 
 const SUCCESS = "Thanks, a real person will reply within one business day.";
 const EMPTY = { name: "", email: "", company: "", phone: "", message: "" };
@@ -61,7 +62,7 @@ export default function Contact() {
   return (
     <div data-testid="contact-page">
       <PageHero n="06" label="Contact" testid="contact-hero"
-        title={<>Book a consultation. <em className="font-normal">Thirty minutes</em>, no slides.</>}
+        title={<>Book a 20-minute discovery call. <em className="font-normal">No slides.</em></>}
         intro="Tell us what's taking too long. We'll come back with questions, a rough number and whether we're the right people for it." />
       <section className="wrap grid grid-cols-1 lg:grid-cols-12 gap-12">
         <div className="lg:col-span-7">
@@ -92,6 +93,18 @@ export default function Contact() {
             ))}
           </ol>
         </aside>
+      </section>
+      <section className="wrap mt-20" data-testid="contact-book-section">
+        <div className="pt-6 rule-ink grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="lg:col-span-8">
+            <p className="kicker-accent">Rather talk it through?</p>
+            <h2 className="display text-4xl sm:text-5xl mt-2">Or pick a time that suits you.</h2>
+            <p className="mt-4 max-w-2xl text-ink-2">A 20-minute discovery call on video with the person who'd do the work. Bring one task that eats your week.</p>
+          </div>
+          <div className="lg:col-span-4 lg:justify-self-end">
+            <BookCall className="btn-accent" testid="contact-book-call-cta">Book a 20-minute discovery call</BookCall>
+          </div>
+        </div>
       </section>
     </div>
   );

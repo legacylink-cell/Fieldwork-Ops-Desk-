@@ -5,7 +5,7 @@ def test_crawl_real_and_bad():
     r = c.post("/portal/chatbot/crawl", json={"url": "https://example.com"}, timeout=90)
     assert r.status_code == 200, r.text; assert r.json()["bot"]["pages_read"] >= 1
     r = c.post("/portal/chatbot/crawl", json={"url": "https://tscheck-nope-zz9.invalid"}, timeout=90)
-    assert r.status_code == 422 and "add your FAQs below instead" in r.text
+    assert r.status_code == 422 and "add your faqs below instead" in r.text.lower()
 @pytest.mark.parametrize("model", ["Claude Sonnet 5.5", "GPT 5.5", "Gemini 3.1 Pro"])
 def test_preview_faq_each_model(model):
     c, _, _ = active_client_fixture("p3model", company="tscheck Lakeview Bakery")

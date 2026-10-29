@@ -98,6 +98,7 @@ export default function Audit() {
     try {
       const { data } = await http.post("/audit", buildPayload(next));
       localStorage.removeItem(DRAFT_KEY);
+      sessionStorage.setItem("fw-audit-contact", JSON.stringify({ name: next.name.trim(), email: next.email.trim() }));
       nav(data.url_path);
     } catch (err) {
       const detail = err.response?.data?.detail;

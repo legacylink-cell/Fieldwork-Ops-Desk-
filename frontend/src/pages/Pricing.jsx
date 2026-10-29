@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BookCall } from "@/components/site/BookCall";
 import { Check } from "lucide-react";
 import { PLANS } from "@/lib/content";
 import { PageHero, SectionHead } from "@/components/site/Bits";
@@ -60,7 +61,7 @@ export default function Pricing() {
         </div>
         <div className="mt-12 flex flex-col sm:flex-row gap-3">
           <Link to="/audit" className="btn-accent" data-testid="pricing-dfy-audit-cta">Get the free audit first</Link>
-          <Link to="/contact" className="btn-line" data-testid="pricing-dfy-contact-cta">Request a quote</Link>
+          <BookCall className="btn-line" testid="pricing-dfy-contact-cta">Book a 20-minute discovery call</BookCall>
         </div>
       </section>
     </div>

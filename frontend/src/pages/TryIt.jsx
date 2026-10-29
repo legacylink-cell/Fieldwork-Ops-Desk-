@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { http, errText } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
+import { BookCall } from "@/components/site/BookCall";
 import { ChatPanel } from "@/components/app/ChatPanel";
 
 export default function TryIt() {
@@ -32,7 +33,7 @@ export default function TryIt() {
           <input id="try-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" className="field" data-testid="try-url-input" />
           <button disabled={busy || !url.trim()} className="btn-accent mt-6 w-full sm:w-auto" data-testid="try-build-button">{busy ? "Reading the site…" : "Build my demo"}</button>
           {err && <div className="mt-5" data-testid="try-error"><p className="err" data-testid="try-error-message">{err}</p>
-            {err.includes("book a call") && <Link to="/contact" className="btn-ink mt-4" data-testid="try-book-call">Book a call</Link>}</div>}
+            {err.toLowerCase().includes("discovery call") && <BookCall className="btn-ink mt-4" testid="try-book-call">Book a 20-minute discovery call</BookCall>}</div>}
           {demo && <p className="mt-5 font-mono text-xs text-ink-2" data-testid="try-pages-read">Read {demo.pages_read} page{demo.pages_read === 1 ? "" : "s"} from {demo.company}.</p>}
         </form>
         <div className="lg:col-span-6 lg:col-start-7">

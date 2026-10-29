@@ -38,7 +38,7 @@ class TestDemoRateLimit:
                               headers={"X-Forwarded-For": "198.51.100.77"}, timeout=60)
             assert r.status_code == 429
             assert "You've hit the demo limit" in r.json()["detail"]
-            assert "book a call" in r.json()["detail"]
+            assert "discovery call" in r.json()["detail"].lower()
         finally:
             mongo("db.demo_runs.deleteMany({})")
 

@@ -8,7 +8,7 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
-PUBLIC = ["/", "/services", "/how-we-work", "/pricing", "/about", "/contact", "/audit", "/roi-calculator", "/automations", "/try"]
+PUBLIC = ["/", "/services", "/how-we-work", "/pricing", "/about", "/contact", "/audit", "/roi-calculator", "/automations", "/try", "/privacy", "/terms"]
 PRIVATE = ["/portal", "/portal/billing", "/admin", "/login", "/signup", "/type", "/unsubscribe/x", "/report/sample"]
 UAS = [None, "facebookexternalhit/1.1", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "WhatsApp/2.23.20.0"]
 

@@ -112,6 +112,7 @@ export function Signup() {
         <Field id="password" label="Password (8+ characters)" type="password" autoComplete="new-password" value={f.password} onChange={set("password")} error={errors.password} />
         {err && <p className="err" data-testid="signup-error">{err}</p>}
         <button type="submit" disabled={busy} className="btn-accent w-full" data-testid="signup-submit-button">{busy ? "Creating…" : "Create account"}</button>
+        <p className="text-sm text-ink-2" data-testid="signup-legal-note">By creating an account you agree to the <Link to="/terms" className="text-ink underline underline-offset-4" data-testid="signup-terms-link">Terms</Link> and <Link to="/privacy" className="text-ink underline underline-offset-4" data-testid="signup-privacy-link">Privacy Policy</Link>.</p>
         <div className="flex items-center gap-4 kicker"><span className="flex-1 hairline" />or<span className="flex-1 hairline" /></div>
         <GoogleButton next={next} />
       </form>

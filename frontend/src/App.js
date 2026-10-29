@@ -49,6 +49,8 @@ const ReviewWriter = named(tools, "ReviewWriter");
 const FollowUps = named(() => import("@/pages/FollowUps"), "FollowUps");
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe"));
 const TypeSpecimen = lazy(() => import("@/pages/TypeSpecimen"));
+const Privacy = named(() => import("@/pages/Legal"), "Privacy");
+const Terms = named(() => import("@/pages/Legal"), "Terms");
 
 const client = (el) => <RequireRole role="client">{el}</RequireRole>;
 const admin = (el) => <RequireRole role="admin">{el}</RequireRole>;
@@ -73,6 +75,8 @@ function AppRoutes() {
         <Route path="automations" element={<Automations />} />
         <Route path="try" element={<TryIt />} />
         <Route path="type" element={<TypeSpecimen />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="terms" element={<Terms />} />
         <Route path="unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="automations/:slug/request" element={client(<RequestAutomation />)} />
         <Route path="login" element={<Login />} />

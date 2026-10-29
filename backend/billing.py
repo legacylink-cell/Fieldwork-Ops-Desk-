@@ -146,16 +146,17 @@ async def change_plan(doc: dict, plan: str) -> dict:
     return await apply_subscription(doc["_id"], sub)
 
 
-async def _create_session(kwargs: dict):
+async def _create_session(kwargs: dict, legal: dict):
     try:
         return await _s(stripe.checkout.Session.create, **kwargs, managed_payments={"enabled": True})
     except stripe.error.InvalidRequestError as e:
         logger.info("Managed payments unavailable (%s); using Stripe Tax", e.user_message)
-    try:
-        return await _s(stripe.checkout.Session.create, **kwargs, automatic_tax={"enabled": True},
-                        billing_address_collection="required", customer_update={"address": "auto", "name": "auto"})
-    except stripe.error.InvalidRequestError as e:
-        logger.info("Stripe Tax unavailable (%s); plain checkout", e.user_message)
+    tax = dict(automatic_tax={"enabled": True}, billing_address_collection="required", customer_update={"address": "auto", "name": "auto"})
+    for extra in ({**tax, **legal}, tax, legal):
+        try:
+            return await _s(stripe.checkout.Session.create, **kwargs, **extra)
+        except stripe.error.InvalidRequestError as e:
+            logger.info("Checkout option unavailable (%s); trying a simpler checkout", e.user_message)
     return await _s(stripe.checkout.Session.create, **kwargs)
 
 
@@ -175,13 +176,16 @@ async def checkout(body: CheckoutIn, user: User = Depends(require_client)):
     price = await price_for(body.plan)
     origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
     meta = {"user_id": user.id, "plan": body.plan, "lookup_key": PLANS[body.plan]["lookup_key"]}
-    session = await _create_session(dict(
+    legal = f"By subscribing you agree to the [Terms]({origin}/terms) and [Privacy Policy]({origin}/privacy)."
+    base = dict(
         customer=customer, client_reference_id=user.id, mode="subscription",
         line_items=[{"price": price.id, "quantity": 1}],
         success_url=f"{origin}/portal/billing?session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{origin}/portal/billing?checkout=cancelled",
         metadata=meta, subscription_data={"metadata": meta},
-    ))
+    )
+    session = await _create_session(base, {"consent_collection": {"terms_of_service": "required"},
+                                           "custom_text": {"terms_of_service_acceptance": {"message": legal}}})
     await db.payment_transactions.insert_one({
         "session_id": session.id, "user_id": user.id, "lookup_key": meta["lookup_key"], "plan": body.plan,
         "amount": float(PLANS[body.plan]["price"]), "currency": "usd", "status": "initiated", "payment_status": "pending",

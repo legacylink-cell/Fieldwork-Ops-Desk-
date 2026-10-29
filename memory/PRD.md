@@ -61,6 +61,12 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Perf: code-split portal/admin/tools, lazy images with width/height, preloaded fonts, /api/auth/session (no 401 console noise).
 
 ## Backlog
-- P1: pick headline font from /type, then re-render OG images; connect fieldworkopsdesk.com
+- P1: fill LEGAL placeholders in frontend/src/lib/config.js; connect fieldworkopsdesk.com
 - P1: true SSR/prerendered body content for better mobile LCP
 - P2: Resend delivery events per step; per-client sending name
+
+## 2026-10-29 Gambarino live + Phase 6
+- Gambarino Regular live headline font (weight 400, font-synthesis none, upright vermilion emphasis since no italic exists); OG images re-rendered; /type marks Gambarino live.
+- Booking: CAL_LINK in frontend/src/lib/config.js; BookCall opens BookingModal (Radix dialog) with the Cal.com inline embed, loaded on first click, themed via Cal ui cssVarsPerTheme. Contact page has a CTA block only.
+- Legal: /privacy, /terms (copy in src/lib/legalText.js, placeholders in LEGAL in src/lib/config.js), footer + signup links, sitemap. Stripe checkout adds terms consent only on the non-managed-payments path.
+- Stripe: product descriptions + statement descriptor FIELDWORK, portal plan switching with fixed quantity (setup_stripe.py idempotent).

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { NAV } from "@/components/site/Header";
+import { BookCall } from "@/components/site/BookCall";
 
 export const Footer = () => (
   <footer className="bg-ink text-paper mt-24" data-testid="site-footer">
@@ -26,13 +27,13 @@ export const Footer = () => (
             <ul className="space-y-2.5">
               <li><Link to="/audit" className="link-u text-paper/90" data-testid="footer-nav-audit">Free audit</Link></li>
               <li><Link to="/roi-calculator" className="link-u text-paper/90" data-testid="footer-nav-roi">ROI calculator</Link></li>
-              <li><Link to="/contact" className="link-u text-paper/90" data-testid="footer-nav-book">Book a call</Link></li>
+              <li><BookCall className="link-u text-paper/90" testid="footer-nav-book">Book a 20-minute discovery call</BookCall></li>
             </ul>
           </div>
         </div>
       </div>
       <div className="mt-16 pt-6 border-t border-paper/20 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.14em] text-paper/50">
-        <span>© {new Date().getFullYear()} Fieldwork</span>
+        <span>© {new Date().getFullYear()} Fieldwork · <Link to="/privacy" className="link-u text-paper/80" data-testid="footer-privacy-link">Privacy</Link> · <Link to="/terms" className="link-u text-paper/80" data-testid="footer-terms-link">Terms</Link></span>
         <span>All savings figures are estimates. We show our math.</span>
         <span className="print:hidden" data-testid="footer-credit">Designed by <a href="https://mozeid.com/" target="_blank" rel="noopener" className="link-u text-paper/80" data-testid="footer-credit-link">Mo Studio</a></span>
       </div>

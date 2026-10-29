@@ -1,0 +1,34 @@
+{
+  "summary": "Phase 6 tested (backend + frontend). Calendly modal: all 5 testable CTAs (footer-nav-book, how-contact-cta, home-closing-contact-cta, pricing-dfy-contact-cta, contact-book-call-cta) plus report-book-consultation open our modal, the URL does not change, every href starts with https://calendly.com/design-mozeid/30min, and the iframe comes from calendly.com with embed_type=Inline and all params (hide_gdpr_banner, hide_landing_page_details, colours, utm_source). No calendly requests on load of /contact, /, /pricing, /how-we-work. Title 'Pick a time', subtext and footer are correct, the card is 700px tall on desktop, Esc and the close button both close it, focus stays inside after Tab, and at 390x844 the modal fills the viewport (0,0,390,844). The overlay really dims the page: pixel (241,236,227) becomes (86,83,81). Prefill works for the logged-in client (Tom Halden / tom@haldenandsons.co) and on the report page from sessionStorage fw-audit-contact. Legal: /privacy and /terms show the placeholders and 'Last updated: [Effective date]'. Footer privacy/terms links are present on public, portal and admin pages. The signup legal note and its links work. Contact form submit works. ?font=boska works. No em/en dashes found in visible text on the pages checked. Backend: checkout for a fresh client returns a checkout.stripe.com URL and a cs_ session id. Two issues: (1) the SEO head and sitemap for /privacy and /terms were stale until a frontend restart; (2) a case-sensitivity bug hid the try-book-call CTA. I fixed (2).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /privacy, /terms, /sitemap.xml (dev server SEO middleware)", "issue": "Before the restart, both pages served 'Page not found | Fieldwork' with noindex and the sitemap had no legal routes. Cause: frontend/plugins/seo/head.js loads src/seo/routes.json via require() once at dev-server start, and hot reload does not refresh that cache. After `supervisorctl restart frontend` everything is correct: title, index, follow, canonical, and sitemap entries. The production prerender is not affected because it runs fresh at build time."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TryIt.jsx rate-limit CTA", "issue": "The backend message is 'You've hit the demo limit. Book a call ...' (capital B), but the code checked err.includes('book a call'), so try-book-call never rendered. FIXED: now err.toLowerCase().includes('book a call').", "selector": "[data-testid=try-book-call]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Calendly modal", "issues": ["The card uses rounded-md (6px). At desktop size it reads as almost square; a slightly larger radius may match the 'rounded corners' spec better. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase6_calendly_legal.py", "/app/backend/tests/test_phase5_seo.py", "/app/test_reports/pytest/pytest_phase6.xml"],
+  "action_items": [
+    "Optional: make the SEO middleware re-read routes.json (e.g. fs.readFileSync per request in dev, or delete require.cache) so route additions do not need a frontend restart. Otherwise, remember to restart the frontend after editing routes.json.",
+    "Confirm the TryIt case-insensitive fix (already applied)."
+  ],
+  "critical_code_review_comments": [
+    "Every CTA keeps target=_blank plus preventDefault, so the no-JS fallback opens Calendly in a new tab. This is fine.",
+    "Each BookCall instance mounts its own lazy modal. Opening one CTA and then another leaves two Dialog roots mounted (only one open at a time). This is fine, but a single shared modal via context would be leaner.",
+    "_create_session: legal consent applies only on the non-managed path, as specified. Managed payments succeeded in this sandbox (no fallback was exercised)."
+  ],
+  "updated_files": ["/app/frontend/src/pages/TryIt.jsx", "/app/backend/tests/test_phase6_calendly_legal.py", "/app/backend/tests/test_phase5_seo.py (PUBLIC list now includes /privacy and /terms)"],
+  "success_rate": {"backend": "100% (53/53 after the frontend restart; 3 legal/sitemap tests failed before it)", "frontend": "100% of tested flows (1 bug fixed)"},
+  "seed_data_creation": "Created 3 test_p6_* client users plus their payment_transactions, then deleted them. One contact submission was made with email test_p6@example.com (not deleted; the collection name did not match /contact/). The Stripe test customers created by checkout still exist in the Stripe sandbox.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Calendly tests run in about 15s per CTA in Playwright. The iframe src is under [data-testid=calendly-card] iframe. If /privacy or /terms return 'Page not found' in curl, restart the frontend (require cache on routes.json). The JPEG screenshots from the browser tool show the overlay as undimmed, but the actual pixels are dimmed; check with a PNG pixel sample."
+}

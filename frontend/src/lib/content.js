@@ -82,4 +82,4 @@ export const TASK_COPY = {
   reporting: { q: "How many reports does someone pull together each week?", m: "Minutes per report", hint: "The Monday numbers, the weekly sales sheet, the board update." },
 };
 
-export const TOOLS = ["QuickBooks", "Xero", "Gmail", "Outlook", "Google Sheets", "Excel", "HubSpot", "Salesforce", "Pipedrive", "Shopify", "Calendly", "Slack", "Jobber", "ServiceTitan"];
+export const TOOLS = ["QuickBooks", "Xero", "Gmail", "Outlook", "Google Sheets", "Excel", "HubSpot", "Salesforce", "Pipedrive", "Shopify", "Slack", "Jobber", "ServiceTitan"];

@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the swap from Calendly to Cal.com end to end (backend + frontend). All 8 booking CTAs (footer on every page, contact, home closing, pricing DFY, how-we-work, report, try-it limit, plus the footer while logged in) show the exact label 'Book a 20-minute discovery call'. Every one opens the Radix modal without navigating. Each href starts with https://cal.com/mo-zeid-v74v2w/20min and includes utm_source=fieldwork-site. The iframe src is app.cal.com/mo-zeid-v74v2w/20min/embed?layout=month_view&theme=light&utm_source=fieldwork-site. No cal.com or calendly requests fire before a click on /, /contact, /pricing or /how-we-work. The calendar is paper-toned with a vermilion selected date (screenshots on desktop and mobile). Esc and the close button both close the modal, focus stays trapped (0 escapes in 25 Tabs), and reopening renders the calendar again. At 390x844 the modal is 390x844, booking-modal is the only scroll container (body overflow hidden), and the close button stays pinned at the top. Prefill works: logged-in Tom gives name=Tom+Halden&email=tom%40haldenandsons.co in the href and the iframe; on the report page, sessionStorage fw-audit-contact gives the name and email. No visible Calendly, 'Book a call', 'consultation', '30-minute' or em/en dash text on 14 public pages plus the report and portal. Contact hero and initial HTML title are correct. The backend demo limit message is correct. Regression passed: contact form, footer legal links, signup legal links, login, portal.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingModal", "issue": "When the modal closes, focus goes to BODY instead of back to the CTA that opened it (an accessibility gap). The modal uses D.Root with no D.Trigger, so Radix has no trigger to return focus to. Fix: keep a ref to the anchor in BookCall and pass onCloseAutoFocus={(e)=>{e.preventDefault(); ref.current?.focus();}} to D.Content, or wrap the anchor in D.Trigger asChild.", "selector": "[data-testid='booking-modal-close']", "priority": "LOW"},
+      {"component": "Report CTA testid", "issue": "The review request expects data-testid 'report-book-discovery-call', but Report.jsx:86 still uses 'report-book-consultation'. The label is correct. Rename the testid so it matches the spec and has no 'consultation' leftover.", "selector": "[data-testid='report-book-consultation']", "priority": "LOW"},
+      {"component": "Signup page (AuthPages.jsx:33)", "issue": "On /signup the card heading reads 'Sign in to Fieldwork' while the page says 'Open your client portal' and the button says 'Create account'. Probably pre-existing; the heading should change by mode.", "selector": "[data-testid='auth-card-heading']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Booking modal (Cal.com content)", "issues": ["The Cal.com event itself shows 'Intro Call' / 'Discovery Call' as its title. This is set in the Cal.com account, not in code. Consider renaming the event to '20-minute discovery call' so it matches the site copy."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase7_cal_booking.py", "/app/test_reports/pytest/pytest_phase7.xml"],
+  "action_items": [
+    "Return focus to the CTA when the booking modal closes (onCloseAutoFocus or D.Trigger asChild)",
+    "Rename the testid report-book-consultation to report-book-discovery-call in Report.jsx",
+    "Optional: fix the 'Sign in to Fieldwork' heading on /signup; optional: rename the Cal.com event title"
+  ],
+  "critical_code_review_comments": [
+    "cal.js: mountCal calls cal('inline') again on every open. Reopening works in testing, but if a user reopens many times the namespace queue grows; this is acceptable.",
+    "cal.js: if embed.js is already in the DOM from an earlier failed load, the 'ready' reset happens, but the snippet sets Cal.loaded=true, so a retry will not re-append the script. A retry after a network failure will stay on the error state until reload. Minor.",
+    "BookCall: usePrefill returns a new object on every render, and BookingModal's useCallback depends on prefill. Each parent re-render while the modal is open gives a new ref callback and can call mountCal again, which can remount the iframe. Not seen in testing; memoize prefill with useMemo."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase7_cal_booking.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "97% (all requested checks pass; 3 low-priority issues)"},
+  "seed_data_creation": "Contact leads named TEST_cal / TEST_cal ui were created; db.demo_runs was cleared after the limit test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The how-we-work route is /how-we-work, not /how-it-works. The Home sample report button testid is home-hero-sample-report. The report CTA testid is currently report-book-consultation. To trigger try-book-call, mock POST /api/demo to return 429 with the DEMO_LIMIT text, or fire 6 real posts and then clear db.demo_runs. Read document.title after a short wait on SPA navigation, because the title is set in a useEffect."
+}
