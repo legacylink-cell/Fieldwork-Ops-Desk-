@@ -21,6 +21,7 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash
 from auth import router as auth_router, require_admin, ensure_auth_indexes
+from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
@@ -527,6 +528,7 @@ async def list_leads(source: Optional[Literal["audit", "contact"]] = None, limit
 
 app.include_router(api)
 app.include_router(auth_router)
+app.include_router(reset_router)
 app.include_router(portal_router)
 app.include_router(catalog_router)
 app.include_router(admin_router)
@@ -590,6 +592,7 @@ async def on_startup():
     for coll in ("projects", "automations", "savings", "invoices", "messages", "requests"):
         await db[coll].create_index("client_id")
     await ensure_auth_indexes()
+    await ensure_reset_indexes()
     await ensure_chatbot_indexes()
     await ensure_tools_indexes()
     await ensure_sequence_indexes()

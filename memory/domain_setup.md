@@ -6,11 +6,8 @@
 - Everything derives from PUBLIC_BASE_URL: canonical URLs, og:url/og:image, sitemap.xml, robots.txt Sitemap line, JSON-LD urls, the widget embed snippet + widget API base + widget test page, unsubscribe links and all email links, Stripe Checkout success/cancel + billing-portal return URLs, and the direct Google OAuth redirect URI.
 - The SPA itself calls REACT_APP_BACKEND_URL (frontend env). For the custom domain, set it to https://fieldworkopsdesk.com as well.
 
-## Google OAuth (direct mode, optional)
-Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (backend env). Register in Google Cloud Console > APIs & Services > Credentials > OAuth client (Web application):
-- Authorized JavaScript origin: https://fieldworkopsdesk.com
-- Authorized redirect URI: https://fieldworkopsdesk.com/api/auth/google/callback
-Flow: GET /api/auth/google/start?next=/portal -> Google -> GET /api/auth/google/callback. Without both vars, the managed Google sign-in is used unchanged.
+## Sign-in
+Email + password only (JWT cookies). No Google sign-in or OAuth setup is needed for the custom domain.
 
 ## Resend (direct mode, optional)
 Set RESEND_API_KEY and EMAIL_FROM_ADDRESS (an address on a domain verified in Resend, e.g. hello@fieldworkopsdesk.com). Sends from "Fieldwork <EMAIL_FROM_ADDRESS>" with reply_to = the client's email. Same 5s throttle, 429/5xx backoff and Idempotency-Key. Without both vars, the managed proxy is used.

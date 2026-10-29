@@ -1,9 +1,9 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Layout } from "@/components/site/Layout";
 import { AuthProvider } from "@/context/AuthContext";
-import { AuthCallback, RequireRole } from "@/components/auth/Auth";
+import { RequireRole } from "@/components/auth/Auth";
 import Home from "@/pages/Home";
 import Services from "@/pages/Services";
 import HowWeWork from "@/pages/HowWeWork";
@@ -22,6 +22,8 @@ const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] 
 const Report = lazy(() => import("@/pages/Report"));
 const Login = named(() => import("@/pages/AuthPages"), "Login");
 const Signup = named(() => import("@/pages/AuthPages"), "Signup");
+const ForgotPassword = named(() => import("@/pages/PasswordReset"), "ForgotPassword");
+const ResetPassword = named(() => import("@/pages/PasswordReset"), "ResetPassword");
 const portal = () => import("@/pages/Portal");
 const PortalLayout = named(portal, "PortalLayout");
 const PortalOverview = named(portal, "PortalOverview");
@@ -56,9 +58,6 @@ const client = (el) => <RequireRole role="client">{el}</RequireRole>;
 const admin = (el) => <RequireRole role="admin">{el}</RequireRole>;
 
 function AppRoutes() {
-  const location = useLocation();
-  // Process a returning Google session before any route renders.
-  if (location.hash?.includes("session_id=")) return <AuthCallback />;
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
     <Routes>
@@ -81,6 +80,8 @@ function AppRoutes() {
         <Route path="automations/:slug/request" element={client(<RequestAutomation />)} />
         <Route path="login" element={<Login />} />
         <Route path="signup" element={<Signup />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
         <Route path="portal" element={client(<PortalLayout />)}>
           <Route index element={<PortalOverview />} />
           <Route path="automations" element={<PortalMenu />} />

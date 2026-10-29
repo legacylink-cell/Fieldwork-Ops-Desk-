@@ -43,7 +43,7 @@
     .wrap { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12; }
     .kicker { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-ink-2; }
     .kicker-accent { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-vermilion; }
-    .display { font-family: var(--font-headline, Gambarino, Georgia, serif); letter-spacing: -0.025em; line-height: 0.98; }
+    .display { font-family: var(--font-headline, Gambarino, Georgia, serif); letter-spacing: -0.025em; line-height: 1.12; }
     .hairline { @apply border-t border-rule; }
     .rule-ink { @apply border-t border-ink; }
     .figure { @apply font-mono tabular-nums tracking-tight; }
@@ -125,3 +125,8 @@ body::before {
 :root:not(.font-preview) :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *) :is(em, i, strong, b) { font-weight: 400 !important; font-style: normal; }
 :root:not(.font-preview) :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *) em { color: #BF3A1D; }
 :root:not(.font-preview) .bg-ink :is(h1, h2, h3, .display):not(.type-sample, .type-sample *) em { color: #E5482B; }
+
+
+/* Headline leading: keep descenders clear of the next line's ascenders at every size. */
+:root :is(h1, h2, h3, .display, .font-display):not(.type-sample, .type-sample *, .leading-none) { line-height: 1.12; }
+:root :is(h1, h2, h3, .display, .font-display):is(h1, [class*="text-6xl"], [class*="text-7xl"], [class*="text-8xl"], [class*="text-9xl"], [class*="text-[1"]):not(.type-sample, .type-sample *, .leading-none) { line-height: 1.07; }

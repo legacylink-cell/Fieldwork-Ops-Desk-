@@ -3,7 +3,7 @@ import axios from "axios";
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const http = axios.create({ baseURL: API, timeout: 95000, withCredentials: true });
 
-const NO_REFRESH = /\/auth\/(login|register|refresh|logout|google)/;
+const NO_REFRESH = /\/auth\/(login|register|refresh|logout|forgot|reset)/;
 let refreshing = null;
 http.interceptors.response.use(
   (r) => r,

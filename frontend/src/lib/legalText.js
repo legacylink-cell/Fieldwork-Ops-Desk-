@@ -10,7 +10,7 @@ export const PRIVACY = {
       [
         "Audit answers: your company name, industry, team size, hourly cost, the tools you use, the time your team spends on each task, your website address, and the name and email you give us to save the report.",
         "Contact and lead details: the name, email, company, phone number and message you send through our contact form or booking page.",
-        "Account data: your name, company, email, a securely hashed password or your sign-in provider's identifier, your plan and billing status. We never see or store full card numbers.",
+        "Account data: your name, company, email, a securely hashed password, your plan and billing status. We never see or store full card numbers.",
         "Chatbot conversations: messages exchanged with chat assistants on our site and on our clients' sites, plus any contact details a visitor chooses to share.",
         "Follow-up email recipients: names, emails and companies of the leads our clients enrol in follow-up sequences, with delivery, reply and unsubscribe status.",
         "Basic technical data: IP address, browser type and request logs, used for security and to keep the service working.",

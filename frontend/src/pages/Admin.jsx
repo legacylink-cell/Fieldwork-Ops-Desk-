@@ -8,6 +8,7 @@ import { Thread } from "@/components/app/Thread";
 import { CrudList } from "@/components/app/CrudList";
 import { AdminPlanTools } from "@/components/app/AdminPlanTools";
 import { StripeStatus } from "@/components/app/StripeStatus";
+import { TempPassword } from "@/components/app/TempPassword";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -158,6 +159,7 @@ export function AdminClientDetail() {
         <div className="pl-6"><Figure label="Dollars saved" value={money2(data.totals.dollars)} testid="admin-client-total-dollars" /></div>
       </div>
       <AdminPlanTools data={data} reload={reload} />
+      <TempPassword cid={cid} hasPassword={data.has_password} reload={reload} />
       {sections.map(([key, title, items], i) => (
         <Block key={key} n={String(i + 1).padStart(2, "0")} title={title} testid={`admin-client-${key}`}>
           <CrudList prefix={`admin-${key}`} basePath={`/admin/clients/${cid}/${key}`} items={items} fields={F[key]} renderRow={ROWS[key]}

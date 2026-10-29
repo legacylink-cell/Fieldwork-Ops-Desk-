@@ -1,0 +1,17 @@
+{
+  "summary": "Frontend-only verification of the site-wide headline line-height fix. Ran ?font=off first (Gambarino active). Automated scan of every visible h1/h2/h3/.display/.font-display that wraps onto 2+ lines, at 1440/1024/768/390, on 18 public routes (/, /services, /pricing, /how-we-work, /how-it-works, /about, /contact, /audit, /roi-calculator, /automations, /try, /report/sample, /privacy, /terms, /type, /login, /forgot-password, /reset-password?token=preview-only), 7 portal routes (Tom) and 6 admin routes (admin) at 1440 and 390. Every multi-line headline outside the /type specimens has a line-height/font-size ratio of 1.07 (h1/large) or 1.12 (others). None fall outside 1.06-1.15. Horizontal overflow was 0 on every page at every width. I looked at screenshots of the hero h1 on Services, Pricing, About, How We Work, Automations and Contact at 1024, and on Home, Audit, ROI, Try, Privacy, About and the sample report at 390. No descender touches the next line, including vermilion emphasis lines (busywork, retyping, doing the retyping, actually, No slides, Prove it, Pick one). The Cal.com modal heading 'Pick a time' is an H2 in Gambarino, 30px/33.6px (1.12). Both OG images (/og/home.png and /og/services.png) return 200 image/png, and the re-rendered services OG has clear line spacing. Regression: /forgot-password and the expired reset page render correctly. Login shows 'Forgot password?' and no Google button.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The selector [class*=\"text-[1\"] in the 1.07 rule also matches small arbitrary sizes such as text-[13px]-[19px] on h2/h3. No such multi-line case was found, but a narrower match (e.g. text-[1\\d\\dpx]) would be safer if small arbitrary-size headings are added.",
+    "With 1.07 leading on the last line of large h1s, the element box is slightly shorter than the glyph descenders. This is fine visually because there is no overflow:hidden on the parents, but adding overflow-hidden or line-clamp to a hero h1 would clip 'g'/'y'/'p' on its last line."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Headline leading lives in the last block of index.css. A quick check is to evaluate lineHeight/fontSize for wrapped headings (expected 1.07 or 1.12; /type specimens excluded). /how-it-works also renders (the canonical route is /how-we-work)."
+}

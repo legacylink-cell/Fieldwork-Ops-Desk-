@@ -58,12 +58,10 @@ def test_builder_snippet(maya):
     assert cfg.status_code == 200 and nodash(cfg.text)
 
 
-# JRN-78 Google fallback
-def test_google_config_managed():
-    r = requests.get(f"{API}/auth/google/config"); assert r.json() == {"mode": "managed"}
-    assert requests.get(f"{API}/auth/google/start", allow_redirects=False).status_code == 404
-    r = requests.get(f"{API}/auth/google/callback?code=x&state=bad", allow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == f"{PUB}/login?error=google"
+# JRN-83 Google routes removed
+def test_google_routes_removed():
+    for path in ("/auth/google/config", "/auth/google/start", "/auth/google/callback"):
+        assert requests.get(f"{API}{path}", allow_redirects=False).status_code == 404
 
 
 # JRN-77 email render

@@ -20,7 +20,7 @@ const Hero = () => (
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 mt-10 lg:mt-14">
       <div className="lg:col-span-7 flex flex-col">
-        <h1 className="display text-[52px] leading-[0.95] sm:text-7xl lg:text-[104px] font-medium rise d1" data-testid="home-hero-title">
+        <h1 className="display text-[52px] sm:text-7xl lg:text-[104px] font-medium rise d1" data-testid="home-hero-title">
           Your best people are <em className="font-normal">retyping</em> invoices<span className="text-vermilion">.</span>
         </h1>
         <p className="mt-8 max-w-xl text-lg sm:text-xl leading-relaxed text-ink-2 rise d2">

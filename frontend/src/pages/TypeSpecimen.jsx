@@ -41,7 +41,7 @@ const MiniHero = ({ f }) => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 px-4 sm:px-8 py-10 sm:py-14">
         <div className="lg:col-span-7 min-w-0">
           <p className="kicker"><span className="text-vermilion">Operations automation</span> · Owner-run businesses</p>
-          <h3 className="mt-4 text-[42px] leading-[0.98] sm:text-6xl xl:text-7xl break-words" style={h}>
+          <h3 className="mt-4 text-[42px] leading-[1.07] sm:text-6xl xl:text-7xl break-words" style={h}>
             Your best people are <em style={em}>retyping</em> invoices<span className="text-vermilion">.</span>
           </h3>
           <p className="mt-6 max-w-xl text-base sm:text-lg leading-relaxed text-ink-2">Fieldwork finds the hours your team loses to copy-paste, chasing and re-keying, puts a dollar figure on each one, then builds the fixes inside the tools you already use.</p>
@@ -79,7 +79,7 @@ const Option = ({ f, i }) => (
           <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-2">
             {f.live ? <b className="text-ink">Live now</b> : f.previous ? "Previous, for reference" : "Option"}
           </p>
-          <h2 className="type-sample text-4xl sm:text-5xl leading-none mt-1" style={{ fontFamily: f.family, fontWeight: f.weight }} data-testid={`type-label-${f.slug}`}>{f.name}</h2>
+          <h2 className="type-sample text-4xl sm:text-5xl leading-[1.1] mt-1" style={{ fontFamily: f.family, fontWeight: f.weight }} data-testid={`type-label-${f.slug}`}>{f.name}</h2>
         </div>
       </div>
       <div className="md:col-span-5">

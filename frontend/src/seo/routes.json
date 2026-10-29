@@ -109,6 +109,8 @@
   "private": {
     "/login": "Sign in | Fieldwork",
     "/signup": "Create an account | Fieldwork",
+    "/forgot-password": "Reset your password | Fieldwork",
+    "/reset-password": "Set a new password | Fieldwork",
     "/type": "Type specimen | Fieldwork",
     "/unsubscribe": "Email preferences | Fieldwork",
     "/report": "Your automation audit | Fieldwork",

@@ -15,8 +15,6 @@ export const AuthProvider = ({ children }) => {
     if (v === version.current) setUserState(next);
   }, []);
   useEffect(() => {
-    // Returning from Google: AuthCallback exchanges the session first.
-    if (window.location.hash?.includes("session_id=")) return;
     check();
   }, [check]);
   const logout = async () => {

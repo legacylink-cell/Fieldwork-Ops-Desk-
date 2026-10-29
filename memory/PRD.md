@@ -70,3 +70,8 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Booking: CAL_LINK in frontend/src/lib/config.js; BookCall opens BookingModal (Radix dialog) with the Cal.com inline embed, loaded on first click, themed via Cal ui cssVarsPerTheme. Contact page has a CTA block only.
 - Legal: /privacy, /terms (copy in src/lib/legalText.js, placeholders in LEGAL in src/lib/config.js), footer + signup links, sitemap. Stripe checkout adds terms consent only on the non-managed-payments path.
 - Stripe: product descriptions + statement descriptor FIELDWORK, portal plan switching with fixed quantity (stripe_bootstrap.py idempotent; BYOK via STRIPE_API_KEY, DIY tax, admin Stripe panel with Live/Test badge and re-sync).
+
+## 2026-10-29 Phase 7: email+password only, password reset, headline leading
+- Google sign-in removed (frontend button/callback, backend managed exchange + direct OAuth routes, env). 1 legacy Google-only account (design@mozeid.com) kept; admin client detail has "Set temporary password".
+- Forgot/reset password: backend/password_reset.py (hashed single-use 1h tokens, newer supersedes older, 5 per email/IP per 15 min, sessions revoked via token_version in JWT), pages /forgot-password and /reset-password (noindex), email "Reset your Fieldwork password" through mailer (managed service now; direct Resend when RESEND_API_KEY + EMAIL_FROM_ADDRESS set).
+- Headline line-height raised site-wide (1.07 large / 1.12 others), OG images re-rendered.

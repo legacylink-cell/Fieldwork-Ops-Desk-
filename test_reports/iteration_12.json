@@ -1,0 +1,35 @@
+{
+  "summary": "Phase 7 (JRN-82..90) tested end to end: Google sign-in removal, forgot/reset password (API + UI), throttle, admin temp password, noindex, auth regression. Backend pytest 16/17 pass. The only failure is a real bug: resetting the password does not clear the login lockout for emails containing '+' (regex not escaped). Frontend flows all pass at 1440 and 390.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/reset", "issue": "The login_attempts cleanup builds the regex f\":{email}$\" and only escapes '.'. Emails with regex metacharacters such as '+' (e.g. delivered+qa@resend.dev, which is common for Gmail aliases) never match, so a user who got locked out (429) and then reset their password stays locked out for up to 15 min. I confirmed it in Mongo: the pattern ':delivered+qa@resend\\.dev$' matches 0 docs for identifier '1.2.3.4:delivered+qa@resend.dev'. Fix: use re.escape(email), or better, an exact match on the identifier suffix."},
+      {"endpoint": "POST /api/auth/forgot", "issue": "asyncio.create_task(deliver(...)) keeps no reference to the task, so it can be garbage collected mid-retry. This is low risk, but you should keep the tasks in a module-level set."},
+      {"endpoint": "CORS (all /api)", "issue": "Responses send access-control-allow-origin: * together with allow-credentials: true. This may come from the ingress. If the backend sets it, use explicit origins."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/signup", "issues": ["The card heading reads 'Sign in to Fieldwork' above a 'Create account' form. This matches the spec, but it is a bit odd for a signup page. Consider 'Create your Fieldwork account' if the spec allows."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase7_password_reset.py", "/app/test_reports/pytest/pytest_phase7_reset.xml"],
+  "action_items": [
+    "Fix the regex escaping in password_reset.reset() login_attempts cleanup (use re.escape) so '+' emails are unlocked after a reset"
+  ],
+  "critical_code_review_comments": [
+    "password_reset.py:146 regex built from the raw email (only '.' escaped). See backend minor issue.",
+    "password_reset.py:111 fire-and-forget create_task with no stored reference.",
+    "admin.set_temp_password does not clear login_attempts. A locked-out user who gets a temp password still waits up to 15 min (consistency with reset).",
+    "Throttled forgot requests are still inserted into reset_requests, so a sustained attacker keeps the window extended. This is acceptable and matches the 'same generic message' spec."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase7_password_reset.py"],
+  "success_rate": {"backend": "94% (16/17, 1 real bug)", "frontend": "100%"},
+  "seed_data_creation": "Temporary delivered+qa*@resend.dev users were created and deleted. design@mozeid.com now has a password_hash (a random generated value that nobody knows, as requested) and its token_version was bumped. db.reset_requests was cleared.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest backend/tests/test_phase7_password_reset.py. It registers its own @resend.dev user and inserts password_resets docs directly (sha256 hex of the token). Forgot is throttled per IP too (5/15 min), so clear db.reset_requests before reruns. A UI forgot request supersedes any manually inserted token, so insert the token after any forgot call. Admin client detail is /admin/clients/{uid} (design@mozeid.com = user_83de8002e9ce).",
+  "rca of the issue": "Repro: register delivered+x@resend.dev, make 5 wrong logins (the 6th returns 429), reset the password with a valid token (200), then log in with the new password: still 429. Cause: Mongo $regex ':delivered+x@resend\\.dev$' treats '+' as a quantifier. Mitigation: re.escape(user['email'])."
+}

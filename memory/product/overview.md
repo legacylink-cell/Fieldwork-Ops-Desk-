@@ -19,7 +19,7 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 | F-4 | Shareable audit report page + email capture to view/save it | Visitor | 1 |
 | F-5 | Live ROI calculator (sliders: team size, hourly cost, task volume, minutes per task, automation %), showing hours/week, $/year and payback months | Visitor | 1 |
 | F-6 | Book a consultation / contact form → lead stored | Visitor | 1 |
-| F-7 | Accounts: email+password and Google sign-in | Client/Admin | 2 |
+| F-7 | Accounts: email+password only (Google sign-in removed at user request) | Client/Admin | 2 |
 | F-8 | Client portal: projects + status, active automations, hours/$ saved counter, invoices list, messages with team | Client | 2 |
 | F-9 | Done-for-you automation menu (catalog cards with setup + monthly price, expected savings, "Request this") | Client/Visitor | 2 |
 | F-10 | Admin panel: leads, audits, clients, projects, savings entries, automation requests, catalog editor, messages | Admin | 2 |

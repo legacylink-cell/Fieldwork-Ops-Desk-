@@ -1,5 +1,6 @@
 import re
 import asyncio
+import secrets
 from typing import List, Optional, Type, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -135,6 +136,7 @@ async def update_client(cid: str, body: ClientPatch):
 
 
 class ClientDetail(ClientRow):
+    has_password: bool = False
     project_list: List[Project]
     automation_list: List[Automation]
     savings_list: List[SavingsEntry]
@@ -150,7 +152,22 @@ async def client_detail(cid: str):
         owned("savings", SavingsEntry, cid, ("month", -1)), owned("invoices", Invoice, cid, ("date", -1)),
         owned("requests", AutomationRequest, cid))
     return ClientDetail(**row.model_dump(), project_list=projects, automation_list=automations, savings_list=savings,
-                        invoice_list=invoices, request_list=requests)
+                        invoice_list=invoices, request_list=requests,
+                        has_password=bool(await db.users.find_one({"_id": cid, "password_hash": {"$exists": True, "$ne": ""}}, {"_id": 1})))
+
+
+class TempPasswordIn(BaseModel):
+    password: str = Field(default="", max_length=200)
+
+
+@router.post("/clients/{cid}/password")
+async def set_temp_password(cid: str, body: TempPasswordIn):
+    await get_client(cid)
+    pw = body.password or secrets.token_urlsafe(9)
+    if len(pw) < 8:
+        raise HTTPException(422, "Use at least 8 characters")
+    await db.users.update_one({"_id": cid}, {"$set": {"password_hash": hash_password(pw)}, "$addToSet": {"providers": "password"}, "$inc": {"token_version": 1}})
+    return {"ok": True, "password": pw}
 
 
 def add_client_crud(path: str, model_in: Type[BaseModel], model: Type):

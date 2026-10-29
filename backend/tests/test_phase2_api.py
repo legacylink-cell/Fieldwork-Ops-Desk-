@@ -97,19 +97,9 @@ class TestAuth:
         s.post(f"{API}/auth/logout")
         assert s.get(f"{API}/auth/me").status_code == 401
 
-    def test_google_session_token(self):
-        out = mongo("""var uid='user_test'+Date.now(); var tok='test_session_'+Date.now();
-db.users.insertOne({_id: uid, email: 'test_p2_google_'+Date.now()+'@example.com', name:'G User', company:'', role:'client', providers:['google'], created_at: new Date().toISOString()});
-db.user_sessions.insertOne({user_id: uid, session_token: tok, expires_at: new Date(Date.now()+7*24*3600*1000), created_at: new Date()}); print(tok);""")
-        tok = out.splitlines()[-1]
-        r = requests.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {tok}"})
-        assert r.status_code == 200 and r.json()["providers"] == ["google"]
-        r2 = requests.get(f"{API}/portal/summary", cookies={"session_token": tok})
-        assert r2.status_code == 200
-
-    def test_google_bad_session(self):
+    def test_google_session_removed(self):
         r = requests.post(f"{API}/auth/google/session", json={"session_id": "bogus"})
-        assert r.status_code == 401
+        assert r.status_code in (404, 405)
 
 
 # ---------- portal ----------

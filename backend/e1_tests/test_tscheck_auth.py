@@ -10,6 +10,7 @@ def test_signup_dup_short_wrong():
     assert s.status_code >= 400 and "8 characters" in s.text, s.text
     w = httpx.post(BASE+"/auth/login", json={"email":email,"password":"wrongpass1"})
     assert w.status_code == 401 and "incorrect" in w.text, w.text
-def test_google_session_exists():
-    r = httpx.post(BASE+"/auth/google/session", json={"session_id":"tscheck-bogus"})
-    assert r.status_code in (400,401), r.status_code
+def test_google_routes_removed():
+    for m, path in (("post", "/auth/google/session"), ("get", "/auth/google/start"), ("get", "/auth/google/callback"), ("get", "/auth/google/config")):
+        assert getattr(httpx, m)(BASE + path).status_code in (404, 405), path
+    assert "/api/auth/google" not in httpx.get(BASE + "/openapi.json").text

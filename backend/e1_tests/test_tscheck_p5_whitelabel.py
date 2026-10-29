@@ -45,7 +45,6 @@ def test_email_draft_and_audit_no_dashes():
         assert not DASH.search(a.text), DASH.search(a.text) and a.text[max(0, DASH.search(a.text).start()-80):][:200]
 
 
-def test_google_managed_fallback_and_signin():
-    assert httpx.get(f"{BASE}/auth/google/config").json().get("mode") == "managed"
+def test_password_signin():
     r = httpx.post(f"{BASE}/auth/login", json={"email": NORTHSIDE[0], "password": NORTHSIDE[1]})
     assert r.status_code == 200
