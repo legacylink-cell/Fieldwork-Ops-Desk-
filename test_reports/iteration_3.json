@@ -1,0 +1,53 @@
+{
+  "summary": "Phase 3 tested end to end with backend pytest (30 phase-3 tests + 6 LLM tests) and Playwright UI runs, plus a Phase 1/2 regression run (42/42 passed). These journeys passed: JRN-34 to JRN-55 and the carry-over fixes. The Stripe checkout was a real payment with card 4242 on the Link/managed-payments page, and the redirect showed Starter/Active. Also verified: the cancelled-checkout notice text matches exactly; upgrading Starter to Growth updates limits right away (3,000 chats, 3 domains) on both the billing page and the builder; admin cancel takes 2 clicks, sets the client Inactive and the widget config returns 402. Crawling example.com works, and an unreadable URL shows the exact message. FAQ CRUD works, and settings (name, greeting, accent #2255AA, tone) are applied in the preview. All 3 models answer FAQ questions correctly: GPT 5.5 2.2-3.0s, Claude Sonnet 5.5 1.1-1.4s, Gemini 3.1 Pro 4.4-6.4s, all under 10s. Unknown questions get 'not sure' plus contact details. Persona answer is 'I'm Robin, the assistant for Northside Dental' with no mention of AI. The widget works on the test page with shadow DOM isolation (host layout unchanged). A foreign origin (page.route on example.com) gets config 403 and no widget; a direct API call from evil.example gets 403. Domain limit message works (Starter). Brightline shows the resting note with input disabled, and chat returns 429. Suspend gives 423 and no widget; unsuspend brings it back. Lead capture works through the widget and the lead shows in Northside stats; cross-client access is blocked. Stats, transcripts and leads display correctly. /try works at 390px: demo answers, counter goes 10 to 9, the 10-message cap gives 429, and the 6th build shows the demo-limit message with a Book a call link. Widget at 390px opens full screen with no horizontal overflow. /report/sample redirects to the real report; /report/garbage shows not-found. A hidden catalog item disappears immediately from /api/catalog (Cache-Control: no-store) and from /automations. Webhooks reach /api/stripe/webhook and return 200. Found and fixed 1 reflected XSS. Found 1 security issue that is reported only: the demo rate limit can be bypassed by spoofing X-Forwarded-For.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/widget-test/{public_id}", "issue": "Reflected XSS on the app origin: public_id was put into the HTML without checking it (e.g. /api/widget-test/<img src=x onerror=...> ran script). FIXED by testing agent: same ^bot_[A-Za-z0-9]+$ check as widget_script, returning 404 otherwise.", "priority": "HIGH"},
+      {"endpoint": "POST /api/demo", "issue": "The per-IP demo limit (5 per hour) can be bypassed. client_ip() trusts the FIRST X-Forwarded-For value, which the client controls. Reproduced: after the limit was hit (429), the same caller with header 'X-Forwarded-For: 9.9.9.9' got through (422 crawl, logged as ip 9.9.9.9). Use the right-most / ingress-appended hop (or request.client.host behind a trusted proxy), not the first entry.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "billing.py top", "issue": "stripe.api_key = os.environ.get('STRIPE_SECRET_KEY') or 'sk_test_emergent' is a hardcoded fallback default; config should fail fast instead."},
+      {"endpoint": "POST /api/demo/{id}/chat", "issue": "messages_used is incremented before the LLM call, so an LLM timeout (503) still uses up one of the 10 demo messages."},
+      {"endpoint": "POST /api/demo", "issue": "Failed crawls (422) count toward the 5-per-hour quota. Acceptable for abuse control, but a user who mistypes a URL loses a build."},
+      {"endpoint": "LLM prompt (build_prompts)", "issue": "Claude and Gemini sometimes ask for name and email after a plain FAQ question ('Do you do emergency callouts?') even though the visitor did not ask to book. Lead capture is a bit too eager."},
+      {"endpoint": "widget_chat / gate", "issue": "The chat-limit check (count, then insert) is not atomic, so parallel first messages can go slightly over the limit. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Portal header kicker", "issue": "After an in-app upgrade (Starter to Growth via billing-subscribe-growth), the portal header still reads 'CLIENT PORTAL · STARTER · ACTIVE' until a full reload or new login. The billing cards and the builder update correctly. The auth/me user context should be refreshed after a plan change, and after the session_id return.", "selector": "portal header kicker", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Plan switch while Active", "issue": "Clicking 'Switch to Growth/Pro' changes the Stripe subscription immediately with prorations. There is no confirmation step and no success notice/toast (the billing-notice stays empty). Add a confirm step and a 'You're now on Growth' notice.", "affected_selectors": ["billing-subscribe-growth", "billing-subscribe-pro", "billing-notice"]}
+    ],
+    "design_issues": [
+      {"screen": "Admin clients list", "issues": ["The plan column shows raw keys in lowercase ('growth · Active') while the client detail shows 'Growth'. Use the display names."]},
+      {"screen": "Widget", "issues": ["The conversation id is kept in sessionStorage, but after a page reload only the greeting shows. The earlier transcript is not re-rendered, although the bot remembers it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase3_chatbot_billing.py", "/app/backend/tests/test_phase3_llm.py", "/app/backend/tests/test_fieldwork_api.py", "/app/backend/tests/test_phase2_api.py", "/app/test_reports/pytest/phase3.xml", "/app/test_reports/pytest/regression_p12.xml"],
+  "action_items": [
+    "Fix demo rate-limit IP spoofing in chatbot.client_ip() (do not trust the first X-Forwarded-For entry)",
+    "Review the widget-test public_id validation added by the testing agent (chatbot.py widget_test_page)",
+    "Refresh the portal header/user context after a plan change and after the checkout success return",
+    "Add a confirmation step and a success notice for plan switches while Active",
+    "Remove the 'sk_test_emergent' fallback in billing.py",
+    "Update /app/memory/test_credentials.md with the Northside (maya@northsidedental.co / Northside-Demo-2026) and Brightline (sam@brightlinebikes.co / Brightline-Demo-2026) accounts. Currently it only lists admin and Tom.",
+    "Optional: only ask for lead details on booking intent; refund the demo message counter on LLM failure"
+  ],
+  "critical_code_review_comments": [
+    "chatbot.py widget_test_page had no input validation (XSS); now fixed",
+    "client_ip trusts a header the client controls, which breaks the 5-per-IP-per-hour guarantee in REQ for /try",
+    "gate(): the 403 domain check runs before the suspended/inactive checks. This is good (no state is leaked to foreign origins).",
+    "Origin/Referer checks only stop browser embedding; server-side callers can still spoof Origin. This is inherent, but worth noting in docs",
+    "chatbot.py is 612 lines, close to the 700-line split threshold"
+  ],
+  "updated_files": ["/app/backend/chatbot.py (widget_test_page public_id validation)", "/app/backend/tests/test_phase3_chatbot_billing.py", "/app/backend/tests/test_phase3_llm.py"],
+  "success_rate": {"backend": "98% (all 30+6+42 tests pass; 1 security issue in demo rate limit; 1 XSS fixed)", "frontend": "97% (all journeys pass; 1 stale header label, missing plan-switch confirmation)"},
+  "seed_data_creation": "Through the real Stripe test flow, Tom subscribed to Starter, upgraded to Growth, and was cancelled via admin. Tom was then RESET in the DB to no plan (plan/plan_status None, stripe_subscription_id removed, bot and FAQs deleted; stripe_customer_id kept). The Northside bot doc was restored from a backup after a crawl test. Northside now has 2 test leads (Jane Tester test_lead_*, Alex Widget alex.widget.ui@example.com) and about 6 conversations this month. Brightline has the app host as its single allowed domain, with limit override 2 still in place. Northside allowed domains include the app host. db.demo_runs was cleared.",
+  "test_credentials": "admin@fieldwork.co / Fieldwork-Admin-2026; tom@haldenandsons.co / Halden-Demo-2026; maya@northsidedental.co / Northside-Demo-2026; sam@brightlinebikes.co / Brightline-Demo-2026 (the last two are missing from test_credentials.md)",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Stripe Checkout uses managed payments (Link UI). To pay: click the Card radio by mouse coordinates left of #payment-method-label-card, then fill #cardNumber, #cardExpiry, #cardCvc, #billingName, #billingAddressLine1, #billingLocality, #billingPostalCode, select #billingAdministrativeArea=CA, uncheck #enableStripePass, click [data-testid=hosted-payment-submit-button]. The Stripe cancel link is a[data-testid=business-link]. Bot public ids: Northside bot_KORfz9Qwe9HQdw, Brightline bot_rPAafF8r3pe8rw (Tom's bot is recreated on next GET). Widget elements are in an open shadow root; Playwright locators pierce it. Run pytest with -n0 (pytest.ini enables xdist, and parallel runs break order-dependent widget tests). The admin clients list returns rows as {user:{...}, chats_used, chats_limit}.",
+  "rca of the issue": "XSS: TEST_PAGE.replace('__BOT__', public_id) on an HTMLResponse without validation; mitigated with a regex 404. Demo bypass: client_ip() returns X-Forwarded-For.split(',')[0]. The ingress appends the real IP, so the first entry is attacker-supplied. Reproduce: hit /api/demo 6 times (429), then send the header X-Forwarded-For: 1.2.3.4 and it is accepted again."
+}

@@ -1,0 +1,19 @@
+{
+  "iteration": 6,
+  "mode": "retest",
+  "passed": 2,
+  "failed": 0,
+  "summary": "I found no app bugs. The iteration_5 out-of-order bug is fixed: across all 35 lead step-pairs in the DB, the only 4 where step 2 went out before step 1 were all created before the sequences.py fix (mtime 16:31). Every lead created after the fix keeps step 2 in 'Waiting' until step 1 is Sent. Four pytest tests hit their fixed timeouts because the Emergent email proxy returned 429s for the whole run and the scheduler kept pausing for 60-120s. I then checked each of those tests' assertions on its own fixture rows, with longer waits, and they all held.",
+  "bugs": [],
+  "action_items": [
+    {"type": "environment_rate_limit", "severity": "low", "detail": "The email proxy returned 429 for the whole run (log: 'Email send failed: 429 ... email rate limit exceeded'; scheduler 'cooling down for 60s/120s'). The wait timeouts in test_cap (90s), test_unsubscribe_and_stop (120s) and the sent-lag check in test_off_rejects_and_two_steps_send (<120s) are shorter than the proxy backoff. Either lengthen them, or re-run when the proxy is quiet."}
+  ],
+  "retest_needed": true,
+  "checks": [
+    {"criterion": "Bug from iteration_5: steps never send out of order (cap override=1, two_step(0,0))", "name": "test_tscheck_p4_suspend_restart_cap.py::test_cap", "lane": "backend", "status": "flaky", "evidence": "pytest hit its 90s wait while both steps were Scheduled (proxy 429 backoff). DB showed step0 Scheduled and step1 Waiting, so step 2 was correctly held. Step 1 was Sent at 16:59:19. More than 100s later step 2 was still not Sent and email_log for the client was 1. GET /portal/sequences/{sid} -> limit_reached=True; POST /portal/sequences/{sid}/test -> 429 {\"detail\":\"You've reached this month's email limit\"}. Global DB scan: 0 out-of-order pairs after the fix; the 4 earlier ones were all created 15:48-16:01."},
+    {"criterion": "JRN-73 restart idempotency + JRN-71 suspend", "name": "test_tscheck_p4_suspend_restart_cap.py (test_restart_exactly_once, test_suspend_blocks_sends)", "lane": "backend", "status": "flaky", "evidence": "test_suspend_blocks_sends PASSED. test_restart_exactly_once hit its 300s wait on lead_8d9042fecea7f1ba (step1 'Retrying shortly' after a 429). Checked again later: all 3 restart leads (created 16:43:20) are Completed ['Sent','Sent'] with exactly 2 email_log rows each and no duplicates."},
+    {"criterion": "JRN-66/69/70 regression: manual lead step1 then step2; unsubscribe/Stop stops remaining including waiting", "name": "test_tscheck_p4_stop_paths.py + test_tscheck_p4_sequence_sends.py", "lane": "backend", "status": "flaky", "evidence": "test_test_send_and_dup and test_chatbot_auto_enroll PASSED. The p4send lead was Completed ['Sent','Sent'] with 2 log rows; the test only failed its <120s sent-lag check, which the 429 backoff breaks. The stop test hit its 120s wait before step 1 had sent. Ran its remaining steps on its own fixtures: POST /unsubscribe/{tok} -> 200 \"You're unsubscribed.\", steps ['Sent','Stopped']; Stop on l2 -> 200 ['Sent','Stopped']. A new lead with step 2 still Waiting, then Stop -> ['Stopped','Stopped']; after 150s it was still Stopped with 0 emails sent."},
+    {"criterion": "JRN-66 UI regression", "name": "p4-followups-build-send", "lane": "browser", "status": "passed", "evidence": "Re-ran the saved check: PASSED."},
+    {"criterion": "Sign-in copy", "name": "p4-signin-copy", "lane": "browser", "status": "passed", "evidence": "/login and /signup both show the heading 'Sign in to Fieldwork' and the 'Continue with Google' button."}
+  ]
+}

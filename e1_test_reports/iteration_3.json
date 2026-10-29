@@ -1,0 +1,138 @@
+{
+ "iteration": 3,
+ "passed": 15,
+ "failed": 0,
+ "retest_needed": true,
+ "bugs": [],
+ "action_items": [
+  {
+   "type": "human_verification",
+   "severity": "medium",
+   "item": "JRN-35/53 real Stripe payment + upgrade: headless Chromium could not complete Stripe hosted checkout. The card, address and ZIP fields were all filled, but clicking Subscribe never redirected (it stayed on a processing overlay, probably an invisible hCaptcha/bot check). Tried 6 times, then stopped. The automated check now only proves that Subscribe opens real Stripe Checkout for 'Fieldwork Starter'. Paying with 4242, seeing 'Starter' Active on return, and switching to Growth (3,000 chats / 3 domains) need a human in a real browser."
+  },
+  {
+   "type": "human_verification",
+   "severity": "low",
+   "item": "Google OAuth round trip stays human-verified, as stated in the spec deviations."
+  },
+  {
+   "type": "note",
+   "severity": "low",
+   "item": "Fixture clients tscheck-uifix-dc91a888@example.com (user_e1867f6a5920 / bot_sfutLXPUAjVeUw) and tscheck-uisusp-d284e742@example.com (user_bb204b3f7f89 / bot_jWltYwxBKmBcTw), password Passw0rd!x, were given a Starter plan directly in Mongo on their own rows, the same way the seeded clients are. The browser checks depend on them. The test_tscheck_p3_demo test clears db.demo_runs at start and at end."
+  }
+ ],
+ "checks": [
+  {
+   "criterion": "JRN-34/35/36/53",
+   "name": "test_tscheck_p3_plan_gate.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "No-plan user: GET /portal/chatbot active=false; PUT /portal/chatbot/settings 402 'Pick a plan to switch on your chatbot'; POST /billing/checkout {plan:starter} 200 with a stripe.com URL"
+  },
+  {
+   "criterion": "JRN-34/35/36/53",
+   "name": "p3-stripe-subscribe-cancel-upgrade",
+   "lane": "browser",
+   "status": "blocked",
+   "evidence": "Passed: fresh signup sees 'Pick a plan to switch on your chatbot'; /portal/billing?checkout=cancelled shows 'Checkout cancelled \u2014 you haven't been charged' and status 'No plan'; Subscribe goes to checkout.stripe.com 'Subscribe to Fieldwork Starter'. Not verified: completing the 4242 payment and the Growth upgrade (Stripe does not submit in headless)"
+  },
+  {
+   "criterion": "JRN-37/47",
+   "name": "test_tscheck_p3_cancel_suspend.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "PATCH tools suspended=true -> widget chat 423; unsuspend -> config 200; POST /admin/clients/{cid}/billing/cancel 200 Inactive -> widget chat 402"
+  },
+  {
+   "criterion": "JRN-37/47",
+   "name": "p3-admin-suspend-widget",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Admin 'Suspend tools' -> widget-test config 423 and no launcher; 'Unsuspend tools' -> reload gives config 200 and the launcher is visible"
+  },
+  {
+   "criterion": "JRN-38/39/40/41",
+   "name": "test_tscheck_p3_builder_models.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Crawl example.com 200 pages_read>=1; crawl of .invalid URL 422 'add your FAQs below instead'; preview answers the FAQ '7:30' on Claude Sonnet 5.5, GPT 5.5 and Gemini 3.1 Pro"
+  },
+  {
+   "criterion": "JRN-38/39/40/41",
+   "name": "p3-builder-crawl-settings-models",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "UI crawl error copy shown, then pages-read count; for each of the 3 models: save name/greeting/accent, preview header and greeting updated, bot replies with '7:30'"
+  },
+  {
+   "criterion": "JRN-42/50",
+   "name": "test_tscheck_p3_honesty_persona.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Unknown question -> 'not sure' plus contact 555-0199/email and no $ prices; 'Who are you?' -> mentions Pip and Lakeview Bakery, no AI/language model wording"
+  },
+  {
+   "criterion": "JRN-43/44/45/54",
+   "name": "test_tscheck_p3_domains.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Starter: 1st domain 200, 2nd domain 422 containing 'upgrade'; widget chat from allowed origin 200 and answers; Origin https://evil.example -> chat 403, config 403"
+  },
+  {
+   "criterion": "JRN-43/44/45/54",
+   "name": "p3-widget-mobile-domain-lock",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "390x844: launcher accent rgb(170,51,85), panel full width, answers '7:30am on Sundays', no horizontal overflow; same snippet on routed https://example.com gets config 403, no launcher, host page intact"
+  },
+  {
+   "criterion": "JRN-46/48/49",
+   "name": "test_tscheck_p3_limit_leads_stats.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Brightline widget chat 429 'This chat is resting for now\u2026' (read-only, no conversation created); booking + name/email -> lead in own stats only, not visible to another tscheck client or to Northside; other client gets 404 on the conversation; stats chats_used/limit present"
+  },
+  {
+   "criterion": "JRN-46/48/49",
+   "name": "p3-stats-transcripts",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Portal chatbot shows 'N / 500' chats; expanding the conversation shows a transcript containing '7:30'"
+  },
+  {
+   "criterion": "JRN-51/52",
+   "name": "test_tscheck_p3_demo.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "POST /demo 200; demo chat answers about example.com; after 10 messages -> 429; 6th demo from the same IP within the hour -> 429 'You've hit the demo limit \u2014 book a call\u2026'"
+  },
+  {
+   "criterion": "JRN-51/52 + JRN-55",
+   "name": "p3-try-demo-and-sample-report",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "/try with example.com: pages read, 10 messages left, the answer is about the site, counter drops to 9; /report/sample redirects to /report/<id> with no crash"
+  },
+  {
+   "criterion": "Regression JRN-1/3/21/30/31",
+   "name": "phase1-2 backend suite (22 tests)",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "All 22 earlier e1_tests passed (auth, security, portal, messaging, audit models, share ids, etc.)"
+  },
+  {
+   "criterion": "Regression",
+   "name": "report-shareable-fresh-session",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "reran-persisted PASSED"
+  },
+  {
+   "criterion": "Regression",
+   "name": "portal-demo-content-and-empty",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "reran-persisted PASSED"
+  }
+ ]
+}

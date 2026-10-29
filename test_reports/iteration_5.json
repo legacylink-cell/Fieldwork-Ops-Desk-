@@ -1,0 +1,44 @@
+{
+  "summary": "Phase 4 (JRN-56..74, REQ-78..105) tested end-to-end against real LLM + real Resend. Backend: new pytest suite of 20 tests (tools gating, voice, email/review drafts on 3 models, history, isolation, sequence validation, Off-gate, dup/invalid copy, cap override 429, suspension 423, unsubscribe, openapi), all passing. Long-running scheduler e2e (Juniper): 3 manual leads; step1 sent 10s after due with Resend id; backend restarted while step2 scheduled -> step2 sent exactly once (email_log=2 for lead, due = step1 sent_at + 120s exactly); unsubscribed lead and Stopped lead -> all steps Stopped, 0 sends; CVV body -> Failed with safety reason, retried once after 60s, attempts=2, stays Failed; suspension -> manual add 423, draft 423, scheduled step held 90s, sent ~10s after unsuspend. Chatbot widget lead (Origin = preview host) auto-enrolled with source 'chatbot'. Cap: admin override = used -> followups-limit-message + Send test 429 with exact copy, scheduled step held; cleared -> sent. UI: Starter locked cards + Upgrade -> /portal/billing; VoiceStrip; email drafter (empty-email copy, editable output, Copy to clipboard, Regenerate, history newest first, model label); reviews 1-star apologetic with phone/email, no refund, 5-star warm; model switching shows correct model on output; Write it for me keeps {first_name}; Save/Toggle On; Juniper Send test -> sent + id; lead add/dup/invalid copy; Stop; admin limit + suspend toggles; tools-suspended-notice; /unsubscribe/{token} at 390px; bad token copy. Regression suites (86 tests) pass after fixing test-data pollution (see below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/clients", "issue": "Returned 500 (pydantic ValidationError: User.plan literal) because 8 test users created by the e1_tests harness (tscheck-p3*@example.com, via test_tscheck_p3_builder_models.py set_plan writing plan='Starter') had capitalised plan values. One bad doc breaks the whole admin client list + admin client page. Data fixed by testing agent (lower-cased plan for tscheck-* users). Make the endpoint tolerant (skip/normalise invalid docs) and make the e1 test helper write lowercase plan keys."},
+      {"endpoint": "POST /api/portal/sequences/{sid}/test (Northside)", "issue": "Resend now rejects maya@northsidedental.co with 422 undeliverable_recipient ('We couldn't verify that ... can receive email'). UI correctly shows 'failed' + reason, but /app/memory/test_credentials.md claims it is accepted with an id. Update docs or change Northside's account email to an @example.com / delivered+ address. Sequence sends with Reply-To=maya@... still succeed."},
+      {"endpoint": "POST /api/portal/tools/email/draft", "issue": "Content accuracy (REQ no invented facts): one Regenerate output (Claude Sonnet 5.5) stated 'We're open Wednesday to Friday from 8am to 6pm' (description says Monday to Friday) and promised 'I'll hold your current Tuesday slot until we've got the new time sorted' (invented promise). Other drafts were accurate. Consider a stricter prompt line about not restating hours unless asked, or a post-check."},
+      {"endpoint": "POST /api/portal/tools/review/draft (Gemini 3.1 Pro)", "issue": "One Gemini draft took 12.4s, near the Q-21 15s budget (Claude ~2s, GPT ~3s)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Tools history (EmailDrafter/ReviewReplies)", "issue": "Clicking a history item loads that item's output into the editor but leaves the current input textarea unchanged, so the output and the pasted email can mismatch. Also the history row preview shows only the first line ('Hi Priya,'), which makes items hard to tell apart.", "selector": "[data-testid^=email-history-item-]", "priority": "LOW"},
+      {"component": "Tools pages while suspended", "issue": "tools-suspended-notice shows, but the email/review forms and Draft buttons stay enabled; clicking them only produces the 423 error. Consider disabling the inputs.", "selector": "[data-testid=email-draft-button]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/pricing (public)", "issues": ["Plan cards don't list the follow-up email counts. Growth only says 'Lead follow-up emails' and Pro says nothing, while the portal billing cards show '1,000 / 10,000 follow-up emails a month'. The review request says plan cards now list these counts."]},
+      {"screen": "Tools sub-nav at 390px", "issues": ["The 'Follow-ups' tab is off-screen in the horizontally scrolling sub-nav and there is no hint that it scrolls (no page overflow, scrollWidth=390)."]},
+      {"screen": "Voice & model", "issues": ["Tone uses a native <select> instead of the shadcn Select used elsewhere (minor consistency)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase4_tools_sequences.py", "/app/backend/tests/phase4_scheduler_e2e.py", "/app/test_reports/pytest/pytest_phase4.xml", "/app/test_reports/pytest/pytest_regression_iter5.xml"],
+  "action_items": [
+    "Make GET /api/admin/clients robust to malformed user docs, and fix the e1_tests set_plan helper so it writes lowercase plan keys ('starter', not 'Starter')",
+    "Update test_credentials (Northside test send is now rejected by Resend) or give Northside an address Resend accepts",
+    "Add follow-up email counts (1,000 Growth / 10,000 Pro) to the public /pricing plan cards",
+    "Optional: tighten the draft prompt against restating or altering business hours and making promises; make history-item clicks restore the input too; disable the tool forms while suspended"
+  ],
+  "critical_code_review_comments": [
+    "sequences.deliver: the success update ($set Sent) does not filter on claim, unlike the failure path. A stale re-claim (>5 min Sending) racing the original worker could overwrite. The idempotency key (send_id-attempts) mitigates duplicate sends at Resend, but add {'claim': send['claim']} for symmetry.",
+    "Scheduler.tick checks can_send (3 DB queries + count) before every single claim. That's fine at current volume but O(n) count_documents per email; consider caching per tick.",
+    "auto_enroll swallows every HTTPException, including invalid emails from the chatbot, with no log line. Add a debug log.",
+    "get_sequence/list_leads use require_client rather than tools_client, so Starter or suspended clients can still read their sequence by id (read-only). Acceptable, but inconsistent with the 402/423 gating elsewhere."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase4_tools_sequences.py", "/app/backend/tests/phase4_scheduler_e2e.py", "DB only: lower-cased users.plan for 8 tscheck-* test users"],
+  "success_rate": {"backend": "100% (20/20 phase4 + scheduler e2e 15/15 checks + 86 regression after data fix)", "frontend": "~95% (all journeys pass; minor UX/design items)"},
+  "seed_data_creation": "Juniper: leads delivered+t4a/t4b/t4c/t4d/t4e@resend.dev (Completed/Unsubscribed/Stopped/Failed/Completed); sequence restored to 'Test seq' On. Northside: sequence restored to the seeded 'New-patient follow-up' (Off), its seq_leads/seq_sends deleted; tool_history has new drafts; model restored to Claude Sonnet 5.5. No client left suspended; email_limit_override is null for both.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the phase4 pytest with REACT_APP_BACKEND_URL exported (older test files read it from env). phase4_scheduler_e2e.py takes ~8 min, restarts the backend, and uses the Juniper client. Northside's account email is now rejected by Resend for the test send, so use Juniper for real-delivery checks. Northside bot public_id bot_KORfz9Qwe9HQdw already allows the preview host.",
+  "rca of the issue": "Admin clients 500: the e1 harness file test_tscheck_p3_builder_models.py set_plan() writes the plan display name ('Starter') into users.plan. admin list builds User(**doc) with plan Literal['starter','growth','pro'], which raises ValidationError, so the whole list returns 500. Mitigation: normalise or skip bad docs and fix the helper. Data repaired."
+}

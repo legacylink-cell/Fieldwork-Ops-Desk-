@@ -1,0 +1,51 @@
+# Fieldwork — PRD
+
+## Original problem statement
+Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×6, How We Work, Pricing, About, Contact), Instant Automation Audit (stepped questionnaire + optional URL + model picker Claude Sonnet 5.5 / GPT 5.5 / Gemini 3.1 Pro → shareable report with random ID), live ROI calculator and contact form. All submissions are stored as leads in Mongo. Specs: /app/memory/product/overview.md, phase1/requirement.md, phase1/journeys.md.
+
+## Architecture
+- Backend: FastAPI (`/app/backend/server.py`), Motor/Mongo (collections: `leads`, `reports`), emergentintegrations LlmChat with EMERGENT_LLM_KEY. Models: anthropic/claude-sonnet-5-5, openai/gpt-5.5, gemini/gemini-3.1-pro-preview. OpenAPI at /api/openapi.json.
+- Math is deterministic (Decimal): minutes_saved = volume × minutes × benchmark %; h/wk = /60 (2dp); $/yr = minutes_saved/60 × 52 × cost (rounded). Totals = sum of the lines the model selected. The LLM only ranks and writes (JSON). The output is scrubbed of self-references. There is a 55s total deadline.
+- URL reader: httpx, 8s timeout, SSRF guard, bs4 text extraction truncated to 5,000 chars. On failure the report shows the REQ-13 note.
+- Frontend: React + Tailwind. Fonts: Fraunces, Schibsted Grotesk and IBM Plex Mono. Paper #F3EEE4, ink, vermilion #E5482B.
+
+## Implemented (2026-10-29)
+- All 9 routes, including /report/:id. Mobile menu; no overflow at 390px.
+- Audit: 7 steps, 10+ questions, draft saved in localStorage, idempotent lead upsert via attempt_id, error/retry panel.
+- Report: big figures labelled estimate, ranked opportunities with math, math table, 30/60/90 roadmap, model used, copy link and print.
+- ROI calculator with 5 live sliders. Payback assumes a $4,500 build plus the $149/mo plan.
+- Contact form with inline errors. Leads are readable at GET /api/leads.
+- Seeded sample report (sample:true), served via GET /api/reports/sample.
+- Emergent badge and meta removed; Fieldwork title and meta set.
+
+## Implemented — Phase 2 (2026-10-29)
+- Auth (auth.py): JWT email+password (bcrypt; access 15 min + refresh 7 days, httpOnly Secure Lax cookies, plus Bearer). Emergent Google session sign-in with a session_token cookie. Brute-force lockout: 5 failures → 15 min.
+- Roles client/admin. Admin seeded from env; demo client Halden & Sons with 2 projects, 3 automations, 6 savings entries, 3 invoices, messages and the sample audit linked. 10-item catalog seeded.
+- Portal (/portal, portal.py): summary, totals = Decimal sum of savings, monthly chart, invoices, messages, requests, audits matched by email, profile. Tenant-scoped by-ID routes return 404 across clients.
+- Public /automations menu + /automations/:slug/request (logged-out users go to login?next and return).
+- Admin (/admin, admin.py): overview, leads, clients (create/patch/detail), CRUD for projects/automations/savings/invoices, request status workflow, catalog CRUD/hide/delete, messages inbox and reply. Router-level require_admin (401/403). GET /api/leads is admin-only.
+
+## Implemented — Phase 3 (2026-10-29)
+- Stripe test sandbox (claimable). Products Starter $49 / Growth $149 / Pro $399 are monthly prices, set up by setup_stripe.py at startup. Checkout uses managed payments, falling back to Stripe Tax and then plain checkout. The webhook is POST /api/stripe/webhook. Status also syncs on every billing/chatbot load and on the checkout return. Manage billing opens the Stripe customer portal. Plan switches use prorations and need a confirm click. Admin can cancel or sync.
+- Chatbot (chatbot.py):
+  - Builder: crawl up to 15 pages, FAQ CRUD, settings, model picker (user.tools_model), preview, domains with plan limit, embed snippet, stats, transcripts and leads.
+  - Widget: backend-served JS in a shadow DOM. Every load and message checks domain, suspended, Active plan and chat limit. Test host page at /api/widget-test/{id}.
+- Try-it demo: 24h expiry, 10 messages, 5 per IP per hour. The client IP comes from XFF using TRUSTED_PROXY_HOPS.
+- Seeded comped clients: Northside Dental (Growth) and Brightline Bikes (Starter, at its chat limit).
+- Carry-over fixes: /report/sample redirects; API responses are Cache-Control: no-store.
+
+## Backlog
+- P1 (Phase 3): Stripe plans, embeddable chatbot, public demo, per-client model choice.
+- P2 (Phase 4): email drafter, review replies, lead follow-up sequences via Resend; lead notification emails.
+
+## Phase 4 — Email drafter, review replies, lead follow-ups (2026-10-29)
+- Portal → Tools (Growth/Pro; Starter/no plan locked with "Available on Growth and Pro" + Upgrade): brand voice (description, tone, sign-off, avoid list) + shared model picker.
+- Email reply drafter (4 intents) and review reply writer (1–5 stars, 4 platforms): editable output, Copy/Regenerate, last-20 history; prompts forbid AI self-reference/invented facts, avoid-list and sign-off enforced with a post-check retry.
+- Follow-up sequences: 1–4 steps, delays relative to previous send, "Write it for me", {first_name}/{company}, On/Off, manual + chatbot auto-enrol, dedupe/invalid copy, Send test to me, per-step status with Resend message id, unsubscribe page, Replied/Stop, pause on Off/Inactive/suspended, Failed + one retry, monthly caps (1,000/10,000) + admin override.
+- Persistent Mongo scheduler (15s poll, atomic claim, graceful shutdown, idempotency key) — verified exactly-once across restart.
+- Email via Emergent-managed Resend (from_name "Fieldwork", Reply-To = client email, safety gate on every send).
+- Seed: Northside voice + "New-patient follow-up" (Off); new Pro client Juniper & Fern (delivered+juniper@resend.dev).
+
+## Backlog
+- P1: delivery/bounce events from Resend shown per step; per-client sending name
+- P2: shadcn Select for tone; per-tick cap caching in scheduler

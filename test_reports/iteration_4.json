@@ -1,0 +1,23 @@
+{
+  "summary": "Focused retest of the iteration-3 fixes. Backend: 15/15 pytest pass (tests/test_iter4_retest.py). Spoofed X-Forwarded-For no longer gets around the demo limit: the backend records the real egress IP 34.170.12.145 whatever XFF the client sends, and the 6th call returns 429 with the demo-limit copy. Login lockout is keyed on IP+email: 5 wrong passwords give 429, and a spoofed XFF or the correct password is still blocked. /api/widget-test/<non bot_ id> returns 404. openapi.json, sample report, widget config 403 for evil.example and the Brightline resting 429 all still work. Frontend: fresh signup → Starter checkout (4242) → 'Payment confirmed' → Switch to Growth shows 'Confirm switch to Growth' on the first click and switches on the second. billing-notice text is correct, the kicker updates to CLIENT PORTAL · GROWTH · ACTIVE without a reload, and the page shows 0 / 3,000 and 3 domains. A second fresh signup through Pro checkout updated the kicker to 'Client portal · Pro · Active' with no reload. The admin clients list shows display names ('Growth · Active', 'Starter · Active'). Widget transcript comes back after a reload. The FAQ question 'Do you take walk-ins?' got no name/email request; 'I'd like to book a visit' asked for both. Tom's Stripe checkout opened and he still has no plan. 3 LLM calls used.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Widget transcript persistence", "issue": "Edge case: reloading while the very first reply is still pending loses the visitor's message. fw_log is saved, but convo is null until the first reply, so the saved list is never re-rendered (widget_assets.py line 70: if (convo) ...). The conversation itself still exists on the server. Low priority.", "affected_selectors": ["fieldwork-widget-visitor-message"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter4_retest.py", "/app/test_reports/pytest/iter4_results.xml"],
+  "action_items": ["Optional: in the widget, re-render the saved log even when convo is null, or persist convo before the reply, so a reload during the first pending reply doesn't drop the visitor message"],
+  "critical_code_review_comments": [
+    "core.client_ip: when the XFF chain has <= TRUSTED_PROXY_HOPS entries it falls back to parts[0] (client-controlled if the ingress ever adds fewer hops). That's fine on the current ingress, which always adds 2, but request.client.host or a fixed fallback would be safer.",
+    "create_demo inserts the demo_runs row before crawling, so failed crawls (422) also use up the hourly quota. That's probably intended as anti-abuse; just noting it."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter4_retest.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created 3 test_iter4*/test_iter4b* client accounts via UI signup (plus 2 abandoned during selector work). Two have active Stripe test-mode subscriptions (Growth and Pro). Tom still has no plan, and his open checkout session was left unpaid. db.demo_runs and db.login_attempts cleared.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Stripe checkout: after filling #billingAddressLine1, press Escape to close the Google address suggestions. Re-check #enableStripePass right before submit and uncheck it if it's ticked (it can turn itself back on, and then Link asks for a phone number and submit stalls). The portal kicker uses CSS uppercase, so check document.body.textContent rather than innerText. Run pytest with -n0. Demo limit test uses url 'zzz-nohost.invalid' (422, no LLM) to fill the quota cheaply."
+}

@@ -1,0 +1,28 @@
+{
+  "iteration": 4,
+  "phase": "4",
+  "passed": 10,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {"type": "environment_rate_limit", "severity": "medium", "detail": "The Emergent email proxy (integrations.emergentagent.com) returns 429 'email rate limit exceeded' after a burst of roughly 15 sends in a few minutes. It recovers within about 5 minutes. Every send test passed once the limit cleared. Because of this, the UI follow-ups check failed its 'Send test to me' assertion on rerun (the backend is healthy: the error text is shown correctly in followups-test-status)."},
+    {"type": "note", "severity": "low", "detail": "Resilience: a step that gets a 429 is retried only once, after 60s, and then stays Failed for good. In this run, real lead steps (for example lead_7230b15e467c392b step 2, plus the UI-created leads) were lost to a short proxy rate-limit window. Consider backing off for longer on 429s, or treating them as not counting toward the 2 attempts."},
+    {"type": "human_verify", "severity": "low", "detail": "Check the actual inbox content and the unsubscribe link rendering in the email. Stripe checkout and Google OAuth stay human-verified, as per spec_deviations."}
+  ],
+  "retest_needed": true,
+  "checks": [
+    {"criterion": "JRN-56/57 lock + brand voice", "name": "test_tscheck_p4_lock_voice.py", "lane": "backend", "status": "passed", "evidence": "Brightline GET /portal/tools access=false, message 'Available on Growth and Pro'; POST email/draft returns 402; PUT voice round-trips; Northside signoff Maya, avoid cheap"},
+    {"criterion": "JRN-56 locked UI", "name": "p4-starter-tools-locked", "lane": "browser", "status": "passed", "evidence": "tools-locked shows 'Available on Growth and Pro', 3 locked cards, 3 Upgrade buttons"},
+    {"criterion": "JRN-57/58/59/60 voice+email+review UI", "name": "p4-voice-email-review-ui", "lane": "browser", "status": "passed", "evidence": "voice saved (sign-off Maya shown on the email page); an empty draft shows 'Paste the email you want to reply to'; the draft contains Maya and no 'cheap'; the model shown is Claude Sonnet 5.5; Copy and Regenerate work; the 1-star review reply apologises with no refund or discount"},
+    {"criterion": "JRN-58/59/63 email drafter", "name": "test_tscheck_p4_email_drafter.py", "lane": "backend", "status": "passed", "evidence": "draft signed Maya, no 'cheap', no invented times; history?tool=email is newest first; blank input returns 422 'Paste the email you want to reply to'"},
+    {"criterion": "JRN-60/61 reviews", "name": "test_tscheck_p4_reviews.py", "lane": "backend", "status": "passed", "evidence": "1-star Google reply: apology, offers to take it offline, no refund or discount; 5-star Yelp reply: thank-you"},
+    {"criterion": "JRN-62 three models", "name": "test_tscheck_p4_models.py", "lane": "backend", "status": "passed", "evidence": "Claude Sonnet 5.5, GPT 5.5 and Gemini 3.1 Pro each work on email, review and write-for-me; the returned model matches; each call under 15s"},
+    {"criterion": "JRN-64/65/66/67 sequence build + sends", "name": "test_tscheck_p4_sequence_sends.py", "lane": "backend", "status": "flaky", "evidence": "First run: step 2 Failed with 429 rate limit (proxy). On rerun both steps were Sent within 120s of due, with message_ids logged in email_log; test send Sent; duplicate and invalid emails return 422 'That email is invalid or already enrolled'; sequence Off returns 409"},
+    {"criterion": "JRN-64/65/66/67 follow-ups UI", "name": "p4-followups-build-send", "lane": "browser", "status": "flaky", "evidence": "First run passed: 2 steps in minutes, Write it for me filled step 1, turned On, test 'sent' with id 01a18840-26fb..., lead added, duplicate and invalid show the error. Rerun at 15:37 failed only because the test send got the proxy 429 (shown correctly in the UI)"},
+    {"criterion": "JRN-68/69/70 chatbot enrol + stop paths", "name": "test_tscheck_p4_stop_paths.py", "lane": "backend", "status": "passed", "evidence": "chatbot lead enrolled with source=chatbot; POST /unsubscribe/{token} returns 'You're unsubscribed.' and steps become [Sent, Stopped]; Stop sets step 2 to Stopped"},
+    {"criterion": "JRN-69 unsubscribe page", "name": "p4-unsubscribe-page", "lane": "browser", "status": "passed", "evidence": "/unsubscribe/<token> shows 'You're unsubscribed.'; DB lead status Unsubscribed"},
+    {"criterion": "JRN-71/73/74 suspend, restart, cap", "name": "test_tscheck_p4_suspend_restart_cap.py", "lane": "backend", "status": "flaky", "evidence": "suspend: nothing sent in 100s. cap: first run hit the proxy 429; on rerun, with override 1, only step 1 was Sent, limit_reached=true, the test send returned 429 'You've reached this month's email limit', and email_log count was 1. restart: 3 leads after supervisorctl restart, each email logged exactly 2 times"},
+    {"criterion": "JRN-72 isolation", "name": "test_tscheck_p4_isolation.py", "lane": "backend", "status": "passed", "evidence": "client A gets 404 on 9 routes for B's sequence, leads, lead, status, test and history; B's sequence is unchanged. The first run's TypeError was in my own fixture (uppercase slug), fixed"},
+    {"criterion": "Regression JRN-3/21/30/31/43/44", "name": "e1_tests (phase 1-3 files)", "lane": "backend", "status": "passed", "evidence": "full suite: 43 passed, and the 3 failures were the p4 rate-limit or fixture issues above, all passing on rerun"}
+  ]
+}

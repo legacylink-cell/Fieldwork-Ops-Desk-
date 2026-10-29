@@ -1,0 +1,57 @@
+{
+  "summary": "Phase 2 full test run (backend + frontend) plus a Phase 1 regression. Backend: 26/26 Phase 2 pytest pass (auth with JWT, cookies, refresh, logout and lockout; Google session via a seeded user_sessions token over Bearer and cookie; portal summary/totals/audits; request workflow; catalog CRUD/hide/delete; admin client CRUD; messages; RBAC 401/403 on every /api/admin/* route enumerated from openapi plus /api/leads; IDOR 404s; Q-10 timing). Phase 1 regression 14/14 pass with 1 real LLM audit run (Claude). The Phase 1 test file was updated to send an admin Bearer token for GET /api/leads, which is now admin-only. Frontend: JRN-15..33 were exercised in the browser. Everything passed except JRN-18: sign out lands on /login?next=%2Fportal instead of the home page.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/admin/messages", "issue": "The inbox lists threads for client_ids whose user no longer exists, shown with a blank name. This was only reachable by deleting users directly in the DB, since there is no client delete endpoint. Consider filtering out groups with no matching user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AppShell sign-out (and Header signOut)", "issue": "JRN-18 FAIL: after clicking sign-out-button on /portal (and /admin), the URL becomes /login?next=%2Fportal, not home ('/'). The header does correctly show 'Sign in'. RCA: logout() calls setUser(false) first. RequireRole re-renders with <Navigate to=/login?next=...> and that wins over the later nav('/'). Fix: call nav('/', {replace:true}) before await logout(), or navigate and then clear the user.", "selector": "[data-testid='sign-out-button']", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Login race (possible, seen once)", "issue": "In one automated run the admin logged in within about 200ms of the /login page loading. The first tab click then bounced to /login. Likely cause: AuthProvider's initial check() (/auth/me 401, then /auth/refresh 401, then setUser(false)) finished after login's setUser(admin) and overwrote it. It did not reproduce with a 1.5s delay before typing. It could hit fast password-manager autofill+submit. Fix: ignore the check() result if setUser was called in the meantime (use a request counter or ref).", "affected_selectors": ["[data-testid='login-submit-button']"]}
+    ],
+    "design_issues": [
+      {"screen": "Admin client detail CrudList forms", "issues": ["Date fields (project due_date, automation started_on, invoice date) use the native browser date picker instead of the shadcn Calendar. This is minor and consistent with the editorial style, but it was flagged per guidelines."]}
+    ]
+  },
+  "passed_flows": [
+    "JRN-15 signup -> /portal with portal-company-name; header shows 'Portal'; signup->portal in 0.85s",
+    "JRN-16 duplicate email message; JRN-17 'Use at least 8 characters' and no account created (verified in DB); wrong password 'Email or password is incorrect'",
+    "JRN-19 auth-google-button -> auth.emergentagent.com -> accounts.google.com; a seeded session_token cookie opens /portal; Bearer session works on /api/auth/me",
+    "JRN-20 audit lead with the same email -> listed in /portal/audits (API) and the demo 'Your audits' tab has a report link",
+    "JRN-21 demo: 2 projects, 3 automations with h/wk, 251 h / $8,534 = sum of savings entries, chart bars render (after animation), 3 invoices Paid/Due",
+    "JRN-22 client message -> admin inbox (unread badge) -> admin reply -> client thread shows the reply",
+    "JRN-23/24 logged out 'Request this' -> /login?next=/automations/invoice-chaser/request -> request page -> submit -> /portal/requests Requested -> visible in /admin/requests",
+    "JRN-25 admin select Quoted -> client portal shows Quoted",
+    "JRN-26/27 admin savings 10h/$300 -> totals 261 / $8,834 (exact +10/+300); project, automation and invoice appear in the portal",
+    "JRN-28 catalog create, edit price (55), hide checkbox -> gone from /api/catalog and /automations; two-click Delete -> 'Confirm delete' -> removed",
+    "JRN-29 admin leads list audit + contact; report links /report/<id>",
+    "JRN-30 every admin route: anon 401, client 403; JRN-31 cross-client IDs return 404 for projects/invoices/messages/automations/requests",
+    "JRN-32 empty states incl. 'No projects yet — request an automation to get started' + menu link",
+    "JRN-33 no horizontal overflow at 390px on all 6 portal and 7 admin pages; tabs scroll and are clickable",
+    "Q-10 login->portal rendered in 0.85s",
+    "Security: bcrypt $2b$, HttpOnly+Secure cookies, unique index on users.email, lockout 429 on 6th attempt, seed_admin only inserts if missing",
+    "Regression: all Phase 1 pages load, no AI wording, no Emergent badge, /api/openapi.json OK, 1 real LLM audit OK"
+  ],
+  "test_report_links": ["/app/backend/tests/test_phase2_api.py", "/app/backend/tests/test_fieldwork_api.py", "/app/test_reports/pytest/pytest_phase2.xml", "/app/test_reports/pytest/pytest_phase1_regression.xml"],
+  "action_items": [
+    "Fix sign-out redirect (JRN-18): navigate to '/' before clearing the auth user in AppShell.jsx and Header.jsx so RequireRole's Navigate to /login?next= doesn't win",
+    "Guard AuthProvider initial check() so a late 401 can't overwrite a user set by login/register",
+    "Optional: filter orphan threads in /api/admin/messages"
+  ],
+  "critical_code_review_comments": [
+    "CORS_ORIGINS='*' with allow_credentials=True: Starlette echoes the origin when cookies are present, so any origin can make credentialed requests. Set explicit origins in production (SameSite=Lax limits the risk).",
+    "Login lockout counts per IP+email using X-Forwarded-For's first value, which a client can spoof. Acceptable for an MVP.",
+    "Logout does not revoke JWTs server-side: the access token stays valid for up to 15 minutes and refresh for 7 days if copied. Acceptable for an MVP."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase2_api.py (new)", "/app/backend/tests/test_fieldwork_api.py (GET /api/leads now uses an admin Bearer token)"],
+  "success_rate": {"backend": "100% (40/40 incl. Phase 1 regression)", "frontend": "95% (1 failing journey step: JRN-18 sign-out destination)"},
+  "test_credentials": "From /app/memory/test_credentials.md: admin admin@fieldwork.co / Fieldwork-Admin-2026; demo tom@haldenandsons.co / Halden-Demo-2026 (both valid)",
+  "seed_data_creation": "Temporary test_p2_* users, test_session_* sessions and TEST catalog items/demo rows were created and then deleted. The demo client is back to 6 savings entries (251 h / $8,534).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/test_phase2_api.py (self-cleaning; clears login_attempts). For the Phase 1 regression use -k 'not (GPT or Gemini)' to limit LLM runs. Remaining item to retest: sign-out-button should land on '/'. Status pills are CSS-uppercased, so inner_text shows 'QUOTED'/'REQUESTED'. The recharts chart animates, so wait about 2s before measuring bars."
+}

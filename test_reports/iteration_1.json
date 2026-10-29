@@ -1,0 +1,40 @@
+{
+  "summary": "Phase 1 Fieldwork tested end-to-end. Backend: 16 pytest cases (health, openapi, config benchmarks, sample report, 404, email/model/no-task 422 validation, contact create+list, empty contact 422 with no lead persisted, and 3 real LLM audits: Claude+example.com, GPT+unreachable URL, Gemini+no URL, with full deterministic math recompute, totals = sum of selected lines, not_prioritised disjoint, zero-volume task excluded, no AI self-references, 12-char IDs, audit lead linked to report_id). 15/16 passed. The one failure: example.com gets marked 'unreadable' (see issues). UI: all header nav pages load, title is the Fieldwork brand, no #emergent-badge, no AI-authorship copy, the 6 service lines are present, ROI live math is correct (10/50/100/6/50 -> 50 h/wk, $130,000, 0.4 mo; 'Not yet' when savings are below plan cost), contact empty-submit inline errors with 0 requests sent and success message exact, full 7-step audit in the UI with https://www.python.org + GPT 5.5 -> /report/:id in 14.9s, empty/invalid email blocked with exact message, draft saved to localStorage and cleared on success, report shows Model used, totals, math table labelled estimate, 30/60/90 roadmap, and opens in a new browser context. Mobile 390px: no document overflow on any page (report math table scrolls inside its own container), hamburger menu works, slider tap works. Sample report link works from the home hero. Total LLM audit runs: 4.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/audit (read_website)", "issue": "Reachable sites with little text are treated as unreadable. read_website raises 'too little text' when extracted text is < 200 chars, so https://example.com (200 OK, ~130 chars) shows \"We couldn't read your website...\". That is inaccurate, and the review request names example.com as the real-URL case. Lower the threshold, or still mark the site as read and pass the title and description."},
+      {"endpoint": "POST /api/audit", "issue": "The worst-case response can exceed Q-1's 60s. LLM_TIMEOUT is 52s per attempt, and a retry is allowed if attempt 1 fails within 25s, so the total can reach about 77s. The frontend axios timeout is 95s."},
+      {"endpoint": "GET /api/leads", "issue": "Unauthenticated, and returns every lead's PII (email, phone, message) to anyone. Acceptable for a phase-1 spec check, but it must be protected before launch."},
+      {"endpoint": "scrub() BANNED_PATTERNS", "issue": "The pattern includes 'claude|gemini|gpt|openai'. Any narrative sentence that names those words is silently dropped. Harmless now, but if a customer's tools list contains ChatGPT, sentences that name their tool get removed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Report header ref", "issue": "The report ID is shown uppercased via CSS (e.g. 'VY98KOL6VVTQ' for the real ID 'VY98koL6vvTq'). IDs are case-sensitive, so a user who types or copies the displayed ref gets a 404. Use normal-case or a non-uppercase class for the ID span.", "selector": "[data-testid='report-id']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Contact success", "issue": "The success panel says 'If it's urgent, reply to the confirmation from your own inbox...', but no confirmation email is ever sent (Mongo only, per spec). The copy is misleading.", "affected_selectors": ["[data-testid='contact-success']"]},
+      {"flow": "Contact validation", "issue": "The frontend requires Company, but the backend does not, so the UI and API rules are inconsistent. Align them per spec.", "affected_selectors": ["[data-testid='contact-company-error']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_fieldwork_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix read_website so that reachable short pages like example.com are not reported as unreadable (the 200-char threshold).",
+    "Remove the 'reply to the confirmation from your own inbox' line from the contact success panel, because no email is sent.",
+    "Show the report ID in its true case (no uppercase transform on [data-testid=report-id]).",
+    "Optional: cap total LLM time, including the retry, under 60s; align the contact 'company' required rule between frontend and backend."
+  ],
+  "critical_code_review_comments": [
+    "The math in compute_line is correct: Decimal arithmetic, half-up rounding, and annual taken from unrounded minutes. It was verified against 4 live reports.",
+    "REQ-14 (code review): the ErrorPanel shows the LLM_ERROR text for any non-422 failure; the draft stays in localStorage 'fieldwork-audit-draft' and is removed only on success. Retry reuses attempt_id, so the lead upsert is idempotent. OK.",
+    "/api/leads has no auth (PII exposure)."
+  ],
+  "updated_files": ["/app/backend/tests/test_fieldwork_api.py"],
+  "success_rate": {"backend": "94% (15/16)", "frontend": "~95% (all journeys pass; 3 minor copy/display issues)"},
+  "seed_data_creation": "TEST_-prefixed leads (audit + contact) and 4 reports were created: 3 via pytest plus VY98koL6vvTq via the UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/test_fieldwork_api.py -n 3 (about 80s, makes 3 real LLM calls). The example.com case expects website.note == None; it currently fails because of the 200-char threshold. Sample report id was QBEIWhd6iSO1. Mobile report math table uses an inner horizontal scroll (min-w-640), and the document has no overflow."
+}

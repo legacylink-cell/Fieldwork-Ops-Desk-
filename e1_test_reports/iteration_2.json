@@ -1,0 +1,38 @@
+{
+  "iteration": 2,
+  "phase": "2",
+  "passed": 18,
+  "failed": 0,
+  "flaky_count": 1,
+  "retest_needed": true,
+  "bugs": [],
+  "notes": [
+    {"severity": "low", "type": "note", "title": "/report/sample URL crashes the Report page", "evidence": "Opening /report/sample gives the runtime error \"Cannot read properties of undefined (reading 'split')\" at Report.jsx:56 (r.summary.split). GET /api/reports/sample returns {report_id, url_path}, not a report, and the page renders that as a report. The app never links to this URL (SampleReportButton looks up the id first), so users only hit it by typing it in. Suggest guarding against a missing summary or showing not-found."},
+    {"severity": "low", "type": "note", "title": "Phase-1 browser checks saved against localhost:3000 hit a CORS error", "evidence": "The frontend now sends credentialed XHR to REACT_APP_BACKEND_URL. From origin localhost:3000 the browser blocks it because of 'Access-Control-Allow-Origin: *'. This only affects the test harness origin; on the preview URL it works. report-shareable-fresh-session was pointed at the preview URL and passes."},
+    {"severity": "info", "type": "note", "title": "Catalog hide check flaked once", "evidence": "On the first run the hidden tscheck item still showed on /automations right after saving. The API was correct on cross-check (anon GET /api/catalog left it out; admin catalog showed hidden=True). A rerun passed. Possibly a short race between the save and the public list fetch."}
+  ],
+  "action_items": [
+    {"type": "human_verification", "item": "JRN-19 Google OAuth full round trip needs a human. Automated: the redirect to auth.emergentagent.com?redirect=... starts, and POST /api/auth/google/session exists (rejects a bogus session_id)."},
+    {"type": "flaky", "item": "admin-catalog-crud-and-leads failed on the hidden-item assertion once and passed on rerun. Watch it in the next run."}
+  ],
+  "checks": [
+    {"criterion": "JRN-15/16/17/18 auth", "name": "test_tscheck_auth.py", "lane": "backend", "status": "passed", "evidence": "POST /auth/register 200; duplicate -> 409 'already exists'; 5-char -> 4xx '8 characters'; wrong pw -> 401 'incorrect'; POST /auth/google/session bogus -> 4xx"},
+    {"criterion": "JRN-15/16/17/18 auth", "name": "auth-signup-dup-short-signout", "lane": "browser", "status": "passed", "evidence": "Short pw shows 'Use at least 8 characters'; signup opens portal with company name; sign out -> / with 'Sign in'; duplicate message shown; wrong pw 'Email or password is incorrect'; Google redirect starts. First run failed because of a race in my test (form swap), fixed with a wait"},
+    {"criterion": "JRN-20/21/32 portal content", "name": "test_tscheck_portal.py", "lane": "backend", "status": "passed", "evidence": "Demo totals equal the sum of savings entries; 2 Paid + 1 Due; audits >=1; new client empty; audit run with email X shows up in X's /portal/audits after signup"},
+    {"criterion": "JRN-20/21/32 portal content", "name": "portal-demo-content-and-empty", "lane": "browser", "status": "passed", "evidence": "251 h / $8,534, chart, 2 projects, 3 automations, 3 invoices (2 Paid/1 Due), audit link; new client sees empty states on every tab"},
+    {"criterion": "JRN-22 messaging", "name": "test_tscheck_messaging.py", "lane": "backend", "status": "passed", "evidence": "client POST /portal/messages shows up in GET /admin/messages; admin reply shows up in GET /portal/messages"},
+    {"criterion": "JRN-22 messaging", "name": "messaging-client-admin-roundtrip", "lane": "browser", "status": "passed", "evidence": "Client message appears in admin inbox thread; admin reply visible in client thread"},
+    {"criterion": "JRN-23/24/25 request flow", "name": "test_tscheck_requests.py", "lane": "backend", "status": "passed", "evidence": "POST /portal/requests status Requested; PATCH /admin/requests/{id} Quoted 200; client GET shows Quoted"},
+    {"criterion": "JRN-23/24/25 request flow", "name": "request-flow-requested-to-quoted", "lane": "browser", "status": "passed", "evidence": "Logged-out 'Request this' on Invoice Chaser -> login -> signup -> back on the request page; Requested in portal and admin; admin sets Quoted; client sees Quoted"},
+    {"criterion": "JRN-26/27 admin edits", "name": "test_tscheck_admin_edits.py", "lane": "backend", "status": "passed", "evidence": "Savings +10h/$300 raises totals by exactly that; project/automation/invoice show up in /portal/summary"},
+    {"criterion": "JRN-26/27 admin edits", "name": "admin-edits-reflect-in-portal", "lane": "browser", "status": "passed", "evidence": "Admin UI adds savings/project/automation/invoice; client portal shows 10 h / $300 and the new rows"},
+    {"criterion": "JRN-28/29 catalog + leads", "name": "test_tscheck_catalog.py", "lane": "backend", "status": "passed", "evidence": "create; patch price 777 public; hidden -> not in /catalog and /catalog/{slug} 404; delete removes; leads have source/created_at and report_id links"},
+    {"criterion": "JRN-28/29 catalog + leads", "name": "admin-catalog-crud-and-leads", "lane": "browser", "status": "flaky", "evidence": "Leads list shows report links; edited price $4,321 appears on /automations; delete removes the row. The hidden assertion failed once (item still on the public grid) and passed on rerun; the API was correct on cross-check"},
+    {"criterion": "JRN-30/31 security", "name": "test_tscheck_security.py", "lane": "backend", "status": "passed", "evidence": "/leads, /admin/* -> 401 anon, 403 client; client B GET /portal/{projects,automations,invoices,savings}/{A's id} -> 404"},
+    {"criterion": "JRN-33 + phase-1 regression", "name": "portal-admin-no-overflow-390", "lane": "browser", "status": "passed", "evidence": "scrollWidth <= viewport at 390px on all portal tabs and all admin tabs"},
+    {"criterion": "JRN-33 + phase-1 regression", "name": "nav-pages-design-services", "lane": "browser", "status": "passed", "evidence": "Phase-1 check rerun passed"},
+    {"criterion": "JRN-33 + phase-1 regression", "name": "roi-live-update", "lane": "browser", "status": "passed", "evidence": "Phase-1 ROI check rerun passed"},
+    {"criterion": "JRN-33 + phase-1 regression", "name": "report-shareable-fresh-session", "lane": "browser", "status": "passed", "evidence": "Passed after pointing it at the preview URL (on localhost:3000 it hit the CORS error)"},
+    {"criterion": "JRN-33 + phase-1 regression", "name": "phase-1 backend suite (audit models, contact, email validation, math, share ids, unreachable url)", "lane": "backend", "status": "passed", "evidence": "All passed. test_tscheck_contact updated to read /leads as admin, since it now returns 401 anon by design"}
+  ]
+}

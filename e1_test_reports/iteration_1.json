@@ -1,0 +1,101 @@
+{
+ "passed": 13,
+ "failed": 0,
+ "bugs": [],
+ "action_items": [],
+ "retest_needed": false,
+ "notes": "8 criteria. Console errors were only dev-server websocket (ws://localhost:443) noise. Check nav-pages-design-services ran through the preview ingress URL. Real-model audits took about 17s in the UI and under 60s per model in the API.",
+ "checks": [
+  {
+   "criterion": "JRN-1/2/14 pages, design, services",
+   "name": "nav-pages-design-services",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "All 8 pages load from the nav on the preview URL; Fraunces serif; 0 gradient backgrounds; no Emergent badge and no AI self-reference; all 6 services present"
+  },
+  {
+   "criterion": "JRN-3/4 audit on all three models",
+   "name": "test_tscheck_audit_models.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "POST /api/audit returned 200 for Claude Sonnet 5.5, GPT 5.5 and Gemini 3.1 Pro; each returned a 12-char id and was under 60s; the report has model_label, opportunities and roadmap"
+  },
+  {
+   "criterion": "JRN-3/4 + JRN-6/7 (UI)",
+   "name": "audit-unreachable-url-report",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "UI wizard (Gemini) went to /report/lkl_9vnMEOXs in 17.6s; showed the model name, math table, roadmap and estimate label; showed the exact 'We couldn't read your website...' note"
+  },
+  {
+   "criterion": "JRN-5 math correctness",
+   "name": "test_tscheck_math.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Each line item = vol\u00d7min\u00d7pct (\u00d752\u00d7rate annual); totals equal the sum of the included items"
+  },
+  {
+   "criterion": "JRN-6/7 unreachable / no URL",
+   "name": "test_tscheck_unreachable_url.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Unreachable URL and null URL both returned 200 with opportunities"
+  },
+  {
+   "criterion": "JRN-8 invalid email",
+   "name": "test_tscheck_email_validation.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "POST /api/audit with empty email or 'notanemail' was rejected with 4xx"
+  },
+  {
+   "criterion": "JRN-8 invalid email",
+   "name": "audit-email-validation",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Empty and invalid email both showed 'Enter a valid email so we can save your report'; no loading state started"
+  },
+  {
+   "criterion": "JRN-9 shareable report",
+   "name": "test_tscheck_share_ids.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "Two new ids were distinct and 12 chars long; an unknown id returned 404"
+  },
+  {
+   "criterion": "JRN-9 shareable report",
+   "name": "report-shareable-fresh-session",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "/report/QBEIWhd6iSO1 rendered in a fresh context with company, opportunities, roadmap and model"
+  },
+  {
+   "criterion": "JRN-10 ROI calculator",
+   "name": "roi-live-update",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Defaults showed 24 h; moving the team slider +1 gave 28 h, $55,328/yr and payback 1 mo, matching the formula; the $4,500 assumption is disclosed"
+  },
+  {
+   "criterion": "JRN-11/12 contact form",
+   "name": "test_tscheck_contact.py",
+   "lane": "backend",
+   "status": "passed",
+   "evidence": "POST /api/contact returned 2xx and the lead is in GET /api/leads; empty body returned 4xx"
+  },
+  {
+   "criterion": "JRN-11/12/13 contact + mobile",
+   "name": "contact-submit-and-errors",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Empty submit showed inline errors; valid submit showed the 'real person will reply within one business day' message; lead stored"
+  },
+  {
+   "criterion": "JRN-13 mobile 390px",
+   "name": "mobile-no-overflow-nav",
+   "lane": "browser",
+   "status": "passed",
+   "evidence": "Desktop nav hidden and menu toggle works; scrollWidth <= 390 on all 9 routes"
+  }
+ ]
+}

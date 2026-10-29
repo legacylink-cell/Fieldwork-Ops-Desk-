@@ -1,0 +1,113 @@
+{
+  "project_name": "Fieldwork - Operations Automation for SMBs",
+  "design_archetype": "Cutting-edge Editorial / Magazine Style",
+  "theme": {
+    "mode": "light",
+    "background_color": "#F3EEE4",
+    "surface_color": "#EAE3D5",
+    "card_background": "#FBF8F3",
+    "ink_text_primary": "#141312",
+    "ink_text_secondary": "#5C564E",
+    "ink_text_muted": "#8C8377",
+    "border_hairline": "#D4CBC0",
+    "border_dark": "#141312",
+    "accent_vermilion": "#E5482B",
+    "accent_vermilion_hover": "#C83B20"
+  },
+  "typography": {
+    "heading_font": "Instrument Serif, Cormorant Garamond, Fraunces, serif",
+    "body_font": "Work Sans, Satoshi, system-ui, sans-serif",
+    "mono_font": "JetBrains Mono, Space Mono, monospace",
+    "hierarchy": {
+      "display_hero": "font-serif text-5xl md:text-6xl lg:text-7xl leading-[1.05] tracking-tight font-normal text-[#141312]",
+      "h1": "font-serif text-4xl md:text-5xl font-normal text-[#141312] leading-tight",
+      "h2": "font-serif text-2xl md:text-3xl lg:text-4xl font-normal text-[#141312]",
+      "h3": "font-sans text-xl md:text-2xl font-medium text-[#141312]",
+      "h4_card": "font-sans text-lg md:text-xl font-semibold text-[#141312]",
+      "body": "font-sans text-base leading-relaxed text-[#5C564E]",
+      "body_small": "font-sans text-sm leading-normal text-[#5C564E]",
+      "mono_data": "font-mono text-base md:text-lg tracking-wider text-[#141312]",
+      "pull_quote": "font-serif italic text-2xl md:text-3xl text-[#141312] border-l-2 border-[#E5482B] pl-6 py-2",
+      "section_number": "font-mono text-sm uppercase tracking-widest text-[#E5482B]"
+    }
+  },
+  "banned_elements": [
+    "gradients",
+    "glassmorphism",
+    "glow",
+    "sparkles",
+    "robot/brain imagery",
+    "emoji characters",
+    "AI-powered badges",
+    "generic SaaS dashboard heroes",
+    "pure white digital backgrounds",
+    "Inter or default sans-serif for main display titles",
+    "transparent header backgrounds over text"
+  ],
+  "layout_and_grid": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "asymmetric_bento": "grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8",
+    "hairline_divider": "border-t border-[#D4CBC0] my-8 md:my-12",
+    "hairline_grid_border": "border border-[#D4CBC0]",
+    "section_padding": "py-16 md:py-24"
+  },
+  "voice_and_copywriting": {
+    "tone": "Seasoned human operator, concrete, specific, plain-spoken, slightly wry",
+    "prohibited_phrases": ["built by AI", "written by AI", "magic AI engine", "AI-powered supercharge"],
+    "example_hero_title": "Stop paying human beings to copy-paste spreadsheet cells.",
+    "example_tagline": "Fieldwork fixes messy back-office operations for real businesses."
+  },
+  "navigation": {
+    "desktop": "Sticky header with warm paper background `#F3EEE4`, solid bottom hairline border `#D4CBC0`, logo 'FIELDWORK' in bold monospace/serif, nav links (Services, How We Work, Pricing, ROI Calculator, Audit, About, Contact), CTA button in Vermilion `#E5482B`.",
+    "mobile": "Collapsible sheet/hamburger menu at 390px, zero horizontal overflow, quick access to Audit CTA."
+  },
+  "components_and_pages": {
+    "home_page": "Hero editorial statement + key stat callouts + 6 services grid + Live ROI Calculator preview + Documentary team photo + Step-by-step methodology teaser + Testimonial pull quote + Lead audit CTA.",
+    "services_page": "Detailed 6 service lines breakdown: 1. Strategy, 2. Automation, 3. Assistants & Agents, 4. Process Optimization, 5. Content Systems, 6. CRM Integration. Numbered editorial layout with scope & outcomes.",
+    "how_we_work_page": "4-phase methodology: 01 Operational Audit, 02 Architecture & Specs, 03 Build & Deploy, 04 Monitoring & Hand-off. Numbered with clear timelines.",
+    "pricing_page": "3 tiers: Starter ($49/mo), Growth ($149/mo), Pro ($399/mo) + Done-For-You Custom Engineering section. Clear comparison grid + audit/contact CTAs.",
+    "about_page": "Documentary story of operators turned automation engineers. Photos of real workshops, desks, human operators.",
+    "instant_audit_flow": {
+      "route": "/audit",
+      "steps": "8-10 targeted operational questions (Company size, Core bottleneck, Hours spent per week on manual work, Primary tools used, Immediate automation goal, Optional website URL, Model picker [Claude Sonnet 5.5 / GPT 5.5 / Gemini 3.1 Pro], Contact email)",
+      "output": "Generates report via FastAPI backend and redirects to /report/:id"
+    },
+    "audit_report_page": {
+      "route": "/report/:id",
+      "elements": "Shareable editorial report, large mono figures (hours saved/week, annual $ savings estimate), detailed math breakdown table labeled 'estimate', 30/60/90-day execution roadmap, model used badge, PDF export/print button, book consultation CTA."
+    },
+    "live_roi_calculator": {
+      "sliders": [
+        "Team size (1 - 50 people)",
+        "Avg hourly cost per team member ($20 - $200)",
+        "Weekly task volume per person (10 - 500 tasks)",
+        "Avg minutes spent per task (5 - 120 mins)",
+        "Estimated automation target (10% - 90%)"
+      ],
+      "outputs": [
+        "Hours saved per week (mono large display)",
+        "Estimated annual cost savings ($/year)",
+        "Payback period in months"
+      ]
+    },
+    "contact_and_consultation_form": "Full name, company name, email, phone, operational issue notes. Real-time validation, Vermilion submit button, toast feedback using Sonner."
+  },
+  "image_urls": {
+    "hero_documentary_desk": "https://images.unsplash.com/photo-1758520145132-b0ecdb967295?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzB8MHwxfHNlYXJjaHwyfHxkb2N1bWVudGFyeSUyMHdvcmtwbGFjZSUyMGRlc2slMjB0ZWFtJTIwYmxhY2slMjBhbmQlMjB3aGl0ZXxlbnwwfHx8fDE3OTMyNzc3MjF8MA&ixlib=rb-4.1.0&q=85",
+    "workshop_team_working": "https://images.unsplash.com/photo-1677078610072-7f11ebc4d4d7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwzfHx3b3Jrc2hvcCUyMG9mZmljZSUyMHJlYWwlMjBwZW9wbGUlMjB3b3JraW5nJTIwd2FybSUyMHRvbmV8ZW58MHx8fHwxNzkzMjc3NzIyfDA&ixlib=rb-4.1.0&q=85",
+    "real_operators_desk": "https://images.unsplash.com/photo-1559310451-19481b3c7ec8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwxfHx3b3Jrc2hvcCUyMG9mZmljZSUyMHJlYWwlMjBwZW9wbGUlMjB3b3JraW5nJTIwd2FybSUyMHRvbmV8ZW58MHx8fHwxNzkzMjc3NzIyfDA&ixlib=rb-4.1.0&q=85",
+    "office_workspace_imac": "https://images.unsplash.com/photo-1593392611307-50f10585f1f2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzB8MHwxfHNlYXJjaHw0fHxkb2N1bWVudGFyeSUyMHdvcmtwbGFjZSUyMGRlc2slMjB0ZWFtJTIwYmxhY2slMjBhbmQlMjB3aGl0ZXxlbnwwfHx8fDE3OTMyNzc3MjJ8MA&ixlib=rb-4.1.0&q=85"
+  },
+  "testing_requirements": {
+    "data_testid_rule": "ALL interactive components, form inputs, sliders, buttons, navigation links, and calculated data displays MUST have descriptive data-testid attributes (e.g. data-testid='roi-slider-team-size', data-testid='audit-submit-button', data-testid='report-total-hours-saved')."
+  },
+  "instructions_to_main_agent": [
+    "Load Google Fonts 'Instrument Serif', 'Work Sans', and 'JetBrains Mono' into index.html.",
+    "Configure custom colors in tailwind.config.js for background (#F3EEE4), ink (#141312), surface (#EAE3D5), border (#D4CBC0), and vermilion (#E5482B).",
+    "Use pure HTML + Tailwind layout for marketing sections (asymmetric grid, 1px rules, numbered headers).",
+    "Ensure 100% responsiveness at 390px viewport width.",
+    "Use Radix/Shadcn UI controls for sliders and dialogs but styled to match the editorial paper aesthetic.",
+    "Implement FastAPI endpoints for Audit submission and retrieval at /report/:id.",
+    "Never add AI badges, gradients, or glassmorphism effects."
+  ]
+}

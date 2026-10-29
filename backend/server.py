@@ -1,0 +1,599 @@
+import os
+import re
+import json
+import time
+import uuid
+import socket
+import secrets
+import asyncio
+import logging
+import ipaddress
+from decimal import Decimal, ROUND_HALF_UP
+from typing import List, Optional, Literal, Dict, Any
+from urllib.parse import urlparse
+
+import httpx
+from bs4 import BeautifulSoup
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends
+from pydantic import BaseModel, Field
+from starlette.middleware.cors import CORSMiddleware
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel
+from auth import router as auth_router, require_admin, ensure_auth_indexes
+from portal import router as portal_router, public as catalog_router
+from admin import router as admin_router
+from billing import router as billing_router, public as billing_public, admin as billing_admin
+from chatbot import router as chatbot_router, widget as widget_router, demo as demo_router, ensure_chatbot_indexes
+from tools import router as tools_router, ensure_tools_indexes
+from sequences import router as sequences_router, leads as seq_leads_router, public as seq_public, scheduler, ensure_sequence_indexes
+from seed import run_seeds, link_demo_audit
+from setup_stripe import setup_stripe
+
+EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger("fieldwork")
+logging.getLogger("stripe").setLevel(logging.WARNING)
+
+app = FastAPI(title="Fieldwork API", version="3.0.0", openapi_url="/api/openapi.json", docs_url="/api/docs", redoc_url=None)
+api = APIRouter(prefix="/api")
+
+
+@app.middleware("http")
+async def no_store_api(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/api/") and "cache-control" not in resp.headers:
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------- constants ----------
+TASK_TYPES = {
+    "leads": {"label": "Lead follow-up", "unit": "new leads", "pct": "0.60",
+              "basis": "First reply, qualification questions and follow-up nudges can be sent automatically; calls and closing stay human."},
+    "invoices": {"label": "Invoicing & payment chasing", "unit": "invoices", "pct": "0.70",
+                 "basis": "Invoice creation from jobs/orders and reminder sequences are rules-based; disputes stay human."},
+    "support_emails": {"label": "Support email triage & replies", "unit": "support emails", "pct": "0.50",
+                       "basis": "Sorting, routing and drafting replies to repeat questions; a person approves anything unusual."},
+    "scheduling": {"label": "Scheduling & reminders", "unit": "bookings", "pct": "0.75",
+                   "basis": "Self-serve booking, confirmations and reminders replace most back-and-forth."},
+    "data_entry": {"label": "Data entry & re-keying", "unit": "records", "pct": "0.80",
+                   "basis": "Copying data between forms, inboxes, spreadsheets and the CRM is the most automatable work there is."},
+    "reporting": {"label": "Weekly reporting", "unit": "reports", "pct": "0.65",
+                  "basis": "Pulling numbers together and formatting them is automated; reading them and deciding stays with you."},
+}
+
+EMAIL_ERROR = "Enter a valid email so we can save your report"
+URL_NOTE = "We couldn't read your website, so this report is based on your answers."
+LLM_ERROR = "Your report is taking longer than usual — try again"
+AUDIT_DEADLINE = 55
+SITE_TEXT_LIMIT = 5000
+
+BANNED_PATTERNS = re.compile(
+    r"\b(as an ai|as a language model|language model|i am an ai|i'm an ai|i am a bot|as an assistant|ai assistant|"
+    r"i cannot browse|i don't have access|i do not have access|my training|large language model)\b",
+    re.IGNORECASE,
+)
+
+
+# ---------- models ----------
+class TaskInput(BaseModel):
+    volume: int = Field(ge=0, le=100000, description="Tasks per week")
+    minutes: float = Field(ge=0, le=600, description="Minutes per task")
+
+
+class AuditRequest(BaseModel):
+    email: str = ""
+    name: str = Field(default="", max_length=120)
+    company_name: str = Field(default="", max_length=160)
+    industry: str = Field(default="", max_length=160)
+    website_url: Optional[str] = Field(default=None, max_length=500)
+    team_size: int = Field(ge=1, le=100000)
+    hourly_cost: float = Field(ge=1, le=2000)
+    tools: List[str] = Field(default_factory=list, max_length=30)
+    tasks: Dict[str, TaskInput]
+    model: ModelLabel
+    attempt_id: Optional[str] = Field(default=None, max_length=64)
+
+
+class Opportunity(BaseModel):
+    rank: int
+    task_key: str
+    label: str
+    title: str
+    rationale: str
+    approach: str
+    volume: int
+    minutes: float
+    automation_pct: float
+    hourly_cost: float
+    minutes_saved_week: float
+    hours_week: float
+    annual_usd: int
+    math: str
+    benchmark_basis: str
+
+
+class RoadmapItem(BaseModel):
+    title: str
+    detail: str
+
+
+class Roadmap(BaseModel):
+    day_30: List[RoadmapItem]
+    day_60: List[RoadmapItem]
+    day_90: List[RoadmapItem]
+
+
+class Website(BaseModel):
+    url: Optional[str] = None
+    read: bool = False
+    title: Optional[str] = None
+    note: Optional[str] = None
+
+
+class Totals(BaseModel):
+    hours_week: float
+    annual_usd: int
+    hours_year: float
+    formula: str
+
+
+class Report(BaseDocument):
+    created_at: str
+    sample: bool = False
+    model_label: str
+    model_id: str
+    company_name: str
+    industry: str
+    team_size: int
+    hourly_cost: float
+    tools: List[str]
+    inputs: Dict[str, TaskInput]
+    website: Website
+    headline: str
+    summary: str
+    pull_quote: str
+    opportunities: List[Opportunity]
+    not_prioritised: List[Dict[str, Any]] = Field(default_factory=list)
+    totals: Totals
+    roadmap: Roadmap
+    generation_seconds: float
+
+
+class Lead(BaseDocument):
+    name: str = ""
+    email: str
+    company: str = ""
+    phone: str = ""
+    message: str = ""
+    source: Literal["audit", "contact"]
+    report_id: Optional[str] = None
+    attempt_id: Optional[str] = None
+    status: str = "new"
+    created_at: str
+
+
+class ContactRequest(BaseModel):
+    name: str = ""
+    email: str = ""
+    company: str = ""
+    phone: str = ""
+    message: str = ""
+
+
+class AuditResponse(BaseModel):
+    report_id: str
+    url_path: str
+
+
+# ---------- math ----------
+def D(v) -> Decimal:
+    return Decimal(str(v))
+
+
+def compute_line(key: str, t: TaskInput, hourly_cost: float) -> dict:
+    pct = D(TASK_TYPES[key]["pct"])
+    minutes_saved = D(t.volume) * D(t.minutes) * pct
+    hours = (minutes_saved / 60).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    annual = (minutes_saved * 52 * D(hourly_cost) / 60).quantize(Decimal("1"), ROUND_HALF_UP)
+    pct_i = int(pct * 100)
+    ms = float(minutes_saved.normalize())
+    return {
+        "task_key": key,
+        "label": TASK_TYPES[key]["label"],
+        "volume": t.volume,
+        "minutes": t.minutes,
+        "automation_pct": float(pct),
+        "hourly_cost": hourly_cost,
+        "minutes_saved_week": ms,
+        "hours_week": float(hours),
+        "annual_usd": int(annual),
+        "math": f"{t.volume} × {t.minutes:g} min × {pct_i}% = {ms:g} min/wk ({float(hours):g} h/wk); "
+                f"{ms:g} min ÷ 60 × 52 wks × ${hourly_cost:g}/h = ${int(annual):,}/yr",
+        "benchmark_basis": TASK_TYPES[key]["basis"],
+    }
+
+
+def compute_lines(req: AuditRequest) -> List[dict]:
+    lines = [compute_line(k, t, req.hourly_cost) for k, t in req.tasks.items() if k in TASK_TYPES]
+    return [ln for ln in lines if ln["minutes_saved_week"] > 0]
+
+
+def totals_for(opps: List[dict]) -> Totals:
+    hours = sum((D(o["hours_week"]) for o in opps), Decimal("0"))
+    annual = sum(o["annual_usd"] for o in opps)
+    return Totals(
+        hours_week=float(hours),
+        annual_usd=annual,
+        hours_year=float(hours * 52),
+        formula="Each line: tasks/week × minutes/task × automation % = minutes saved/week; ÷ 60 × 52 weeks × hourly cost = $/year. Totals are the sum of the lines above.",
+    )
+
+
+# ---------- website reading ----------
+def _host_is_public(host: str) -> bool:
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    return True
+
+
+async def read_website(raw_url: str):
+    url = raw_url.strip()
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        url = "https://" + url
+    site = Website(url=url)
+    text_out = ""
+    try:
+        host = urlparse(url).hostname
+        if not host or not await asyncio.to_thread(_host_is_public, host):
+            raise ValueError("unresolvable or non-public host")
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0), follow_redirects=True, max_redirects=4,
+                                     headers={"User-Agent": "Mozilla/5.0 (compatible; FieldworkAudit/1.0)"}) as hc:
+            r = await hc.get(url)
+        if r.status_code >= 400 or "html" not in r.headers.get("content-type", "html"):
+            raise ValueError(f"status {r.status_code}")
+        soup = BeautifulSoup(r.text[:2_000_000], "lxml")
+        for tag in soup(["script", "style", "noscript", "svg", "iframe", "template"]):
+            tag.decompose()
+        title = (soup.title.string or "").strip() if soup.title else ""
+        desc_tag = soup.find("meta", attrs={"name": "description"})
+        desc = desc_tag.get("content", "").strip() if desc_tag else ""
+        text = re.sub(r"\s+", " ", soup.get_text(" ")).strip()
+        if len(f"{title} {desc} {text}".strip()) < 60:
+            raise ValueError("too little text")
+        site.read = True
+        site.title = title[:160] or None
+        text_out = f"{title}\n{desc}\n{text}"[:SITE_TEXT_LIMIT]
+    except Exception as e:
+        logger.info("website read failed for %s: %s", url, e)
+        site.read = False
+        site.note = URL_NOTE
+    return site, text_out
+
+
+# ---------- LLM ----------
+SYSTEM_PROMPT = """You are a senior operations consultant at Fieldwork, a small firm that automates back-office work for owner-run businesses. You have twenty years of running and fixing operations: dispatch desks, accounts receivable, customer service teams. You write the way you talk to an owner across their own desk: plain, specific, a little dry, no hype.
+
+Hard rules:
+- Never refer to yourself as an AI, a model, an assistant, a bot or software. Never say "As an AI", "language model" or anything similar. Never mention how this text was produced. Write as a person at Fieldwork ("we").
+- Never invent numbers. You may only quote figures that appear in COMPUTED FIGURES, exactly as given. Do not calculate new totals, percentages or prices.
+- No buzzwords: avoid "leverage", "synergy", "revolutionize", "unlock", "supercharge", "AI-powered", "game-changer", "seamless". No emoji. No exclamation marks.
+- Name concrete tools and steps (e.g. "a reminder sequence in QuickBooks", "a shared inbox rule") that fit the tools the business already uses.
+- Reply with a single JSON object and nothing else."""
+
+
+def build_prompt(req: AuditRequest, lines: List[dict], site: Website, site_text: str) -> str:
+    fig = "\n".join(
+        f"- task_key={ln['task_key']} | {ln['label']} | {ln['volume']}/wk × {ln['minutes']:g} min × {int(ln['automation_pct']*100)}% "
+        f"=> {ln['hours_week']:g} h/wk, ${ln['annual_usd']:,}/yr" for ln in lines
+    )
+    site_block = f"WEBSITE TEXT (from {site.url}, truncated):\n{site_text}" if site.read else "WEBSITE: not available. Base everything on the answers."
+    return f"""Write an automation audit for this business.
+
+BUSINESS: {req.company_name or 'unnamed business'}
+INDUSTRY / WHAT THEY DO: {req.industry or 'not stated'}
+TEAM SIZE: {req.team_size}
+LOADED HOURLY COST: ${req.hourly_cost:g}/h
+TOOLS THEY USE: {', '.join(req.tools) or 'not stated'}
+
+COMPUTED FIGURES (fixed, calculated by us; do not change):
+{fig}
+
+{site_block}
+
+Return JSON with exactly this shape:
+{{
+  "headline": "one plain sentence, max 14 words, specific to this business",
+  "summary": "two short paragraphs, max 110 words total, separated by \\n\\n. What you'd fix first and why, referencing what they do.",
+  "pull_quote": "one memorable sentence, max 22 words, an operator's observation about their week",
+  "opportunities": [
+    {{"task_key": "one of the task_keys above", "title": "max 8 words", "rationale": "max 40 words: why this is worth doing for them", "approach": "max 40 words: how we'd build it with their tools"}}
+  ],
+  "roadmap": {{
+    "day_30": [{{"title": "max 8 words", "detail": "max 30 words"}}],
+    "day_60": [{{"title": "...", "detail": "..."}}],
+    "day_90": [{{"title": "...", "detail": "..."}}]
+  }}
+}}
+
+Rules for opportunities: choose which task_keys are worth automating and rank them, best first (weigh savings, ease and risk). Use only task_keys listed above, each at most once. Skip a task only if it is genuinely a poor fit. Roadmap: 2 or 3 items per stage, in the order you'd actually do them, referring to this business by name or trade."""
+
+
+def _extract_json(text: str) -> dict:
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end == -1:
+        raise ValueError("no JSON in model output")
+    return json.loads(text[start:end + 1])
+
+
+def scrub(text: Any) -> str:
+    text = str(text or "").strip()
+    if not BANNED_PATTERNS.search(text):
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(s for s in sentences if not BANNED_PATTERNS.search(s)).strip()
+
+
+async def call_model(label: str, system: str, prompt: str, timeout: float) -> dict:
+    provider, model_id = MODELS[label]
+    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"audit-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
+    raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout)
+    return _extract_json(raw if isinstance(raw, str) else str(raw))
+
+
+def merge_opportunities(data: dict, lines: List[dict]):
+    by_key = {ln["task_key"]: ln for ln in lines}
+    chosen, seen = [], set()
+    for item in data.get("opportunities") or []:
+        key = str(item.get("task_key", "")).strip()
+        if key in by_key and key not in seen:
+            seen.add(key)
+            chosen.append({**by_key[key], "title": scrub(item.get("title")) or by_key[key]["label"],
+                           "rationale": scrub(item.get("rationale")), "approach": scrub(item.get("approach"))})
+    if not chosen:
+        raise ValueError("model selected no valid opportunities")
+    for i, o in enumerate(chosen, 1):
+        o["rank"] = i
+    rest = [{k: ln[k] for k in ("task_key", "label", "hours_week", "annual_usd")} for k2, ln in by_key.items() if k2 not in seen]
+    return chosen, rest
+
+
+def clean_roadmap(rm: dict) -> Roadmap:
+    out = {}
+    for stage in ("day_30", "day_60", "day_90"):
+        items = [RoadmapItem(title=scrub(i.get("title")), detail=scrub(i.get("detail")))
+                 for i in (rm or {}).get(stage, []) if isinstance(i, dict)]
+        items = [i for i in items if i.title]
+        if not items:
+            raise ValueError(f"roadmap stage {stage} empty")
+        out[stage] = items[:4]
+    return Roadmap(**out)
+
+
+async def generate_report(req: AuditRequest, sample: bool = False) -> Report:
+    started = time.monotonic()
+    lines = compute_lines(req)
+    if not lines:
+        raise HTTPException(422, "Add at least one task with a weekly volume and minutes per task.")
+    site, site_text = Website(), ""
+    if req.website_url and req.website_url.strip():
+        site, site_text = await read_website(req.website_url)
+    prompt = build_prompt(req, lines, site, site_text)
+    data = None
+    for attempt in range(2):
+        try:
+            remaining = AUDIT_DEADLINE - (time.monotonic() - started)
+            data = await call_model(req.model, SYSTEM_PROMPT, prompt, remaining)
+            opps, rest = merge_opportunities(data, lines)
+            roadmap = clean_roadmap(data.get("roadmap"))
+            break
+        except asyncio.TimeoutError:
+            logger.warning("LLM timeout (%s)", req.model)
+            raise HTTPException(503, LLM_ERROR)
+        except Exception as e:
+            logger.warning("LLM attempt %s failed (%s): %s", attempt + 1, req.model, e)
+            if attempt == 1 or AUDIT_DEADLINE - (time.monotonic() - started) < 20:
+                raise HTTPException(503, LLM_ERROR)
+    return Report(
+        _id=secrets.token_urlsafe(9),
+        created_at=now_iso(),
+        sample=sample,
+        model_label=req.model,
+        model_id=MODELS[req.model][1],
+        company_name=req.company_name,
+        industry=req.industry,
+        team_size=req.team_size,
+        hourly_cost=req.hourly_cost,
+        tools=req.tools,
+        inputs={k: v for k, v in req.tasks.items() if k in TASK_TYPES},
+        website=site,
+        headline=scrub(data.get("headline")) or f"Where {req.company_name or 'your team'}'s week is going",
+        summary=scrub(data.get("summary")),
+        pull_quote=scrub(data.get("pull_quote")),
+        opportunities=[Opportunity(**o) for o in opps],
+        not_prioritised=rest,
+        totals=totals_for(opps),
+        roadmap=roadmap,
+        generation_seconds=round(time.monotonic() - started, 1),
+    )
+
+
+# ---------- routes ----------
+@api.get("/")
+async def root():
+    return {"service": "fieldwork", "status": "ok"}
+
+
+@api.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
+@api.get("/audit/config")
+async def audit_config():
+    return {
+        "models": list(MODELS.keys()),
+        "task_types": [{"key": k, "label": v["label"], "unit": v["unit"], "automation_pct": float(v["pct"]), "basis": v["basis"]}
+                       for k, v in TASK_TYPES.items()],
+        "messages": {"email_error": EMAIL_ERROR, "url_note": URL_NOTE, "llm_error": LLM_ERROR},
+    }
+
+
+async def upsert_audit_lead(req: AuditRequest, report_id: Optional[str] = None) -> None:
+    lead = Lead(name=req.name.strip(), email=req.email.strip().lower(), company=req.company_name.strip(),
+                source="audit", attempt_id=req.attempt_id, report_id=report_id, created_at=now_iso())
+    doc = lead.to_mongo()
+    if req.attempt_id:
+        created = doc.pop("created_at")
+        if report_id is None:
+            doc.pop("report_id")
+        await db.leads.update_one({"attempt_id": req.attempt_id, "source": "audit"},
+                                  {"$set": doc, "$setOnInsert": {"created_at": created}}, upsert=True)
+    else:
+        await db.leads.insert_one(doc)
+
+
+@api.post("/audit", response_model=AuditResponse)
+async def create_audit(req: AuditRequest):
+    if not EMAIL_RE.match(req.email.strip()):
+        raise HTTPException(422, EMAIL_ERROR)
+    if not req.attempt_id:
+        req.attempt_id = str(uuid.uuid4())
+    await upsert_audit_lead(req)
+    report = await generate_report(req)
+    await db.reports.insert_one(report.to_mongo())
+    await upsert_audit_lead(req, report.id)
+    return AuditResponse(report_id=report.id, url_path=f"/report/{report.id}")
+
+
+@api.get("/reports/sample", response_model=AuditResponse)
+async def sample_report():
+    doc = await db.reports.find_one({"sample": True}, {"_id": 1}, sort=[("created_at", -1)])
+    if not doc:
+        raise HTTPException(404, "Sample report is still being prepared.")
+    return AuditResponse(report_id=doc["_id"], url_path=f"/report/{doc['_id']}")
+
+
+@api.get("/reports/{report_id}", response_model=Report, response_model_by_alias=False)
+async def get_report(report_id: str):
+    report = Report.from_mongo(await db.reports.find_one({"_id": report_id}))
+    if not report:
+        raise HTTPException(404, "Report not found")
+    return report
+
+
+@api.post("/contact", response_model=Lead, response_model_by_alias=False, status_code=201)
+async def create_contact(req: ContactRequest):
+    errors = {}
+    if not req.name.strip():
+        errors["name"] = "Tell us your name."
+    if not EMAIL_RE.match(req.email.strip()):
+        errors["email"] = "Enter a valid email address."
+    if not req.company.strip():
+        errors["company"] = "Which business is this for?"
+    if not req.message.strip():
+        errors["message"] = "Tell us a little about what's eating your week."
+    if errors:
+        raise HTTPException(422, {"errors": errors})
+    lead = Lead(name=req.name.strip()[:120], email=req.email.strip().lower(), company=req.company.strip()[:160],
+                phone=req.phone.strip()[:40], message=req.message.strip()[:5000], source="contact", created_at=now_iso())
+    res = await db.leads.insert_one(lead.to_mongo())
+    lead.id = str(res.inserted_id)
+    return lead
+
+
+@api.get("/leads", response_model=List[Lead], response_model_by_alias=False, dependencies=[Depends(require_admin)])
+async def list_leads(source: Optional[Literal["audit", "contact"]] = None, limit: int = Query(100, ge=1, le=500)):
+    q = {"source": source} if source else {}
+    docs = await db.leads.find(q).sort("created_at", -1).to_list(limit)
+    return [Lead.from_mongo(d) for d in docs]
+
+
+app.include_router(api)
+app.include_router(auth_router)
+app.include_router(portal_router)
+app.include_router(catalog_router)
+app.include_router(admin_router)
+app.include_router(billing_router)
+app.include_router(billing_public)
+app.include_router(billing_admin)
+app.include_router(chatbot_router)
+app.include_router(widget_router)
+app.include_router(demo_router)
+app.include_router(tools_router)
+app.include_router(sequences_router)
+app.include_router(seq_leads_router)
+app.include_router(seq_public)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+SAMPLE_REQUEST = AuditRequest(
+    email="sample@fieldwork.example",
+    company_name="Halden & Sons Plumbing",
+    industry="Residential plumbing and boiler servicing, 3 vans, mostly repeat customers and landlord contracts",
+    team_size=9,
+    hourly_cost=34,
+    tools=["QuickBooks", "Gmail", "Google Sheets", "Google Calendar"],
+    tasks={
+        "leads": TaskInput(volume=35, minutes=12),
+        "invoices": TaskInput(volume=60, minutes=9),
+        "support_emails": TaskInput(volume=80, minutes=6),
+        "scheduling": TaskInput(volume=45, minutes=8),
+        "data_entry": TaskInput(volume=120, minutes=4),
+        "reporting": TaskInput(volume=2, minutes=90),
+    },
+    model="Claude Sonnet 5.5",
+)
+
+
+async def seed_sample_report():
+    try:
+        doc = await db.reports.find_one({"sample": True}, {"_id": 1})
+        if not doc:
+            report = await generate_report(SAMPLE_REQUEST, sample=True)
+            await db.reports.insert_one(report.to_mongo())
+            logger.info("Seeded sample report %s", report.id)
+            doc = {"_id": report.id}
+        await link_demo_audit(doc["_id"])
+    except Exception as e:
+        logger.error("Sample report seed failed: %s", e)
+
+
+@app.on_event("startup")
+async def on_startup():
+    await db.leads.create_index("created_at")
+    await db.leads.create_index("attempt_id", sparse=True)
+    await db.leads.create_index("email")
+    await db.reports.create_index("sample")
+    for coll in ("projects", "automations", "savings", "invoices", "messages", "requests"):
+        await db[coll].create_index("client_id")
+    await ensure_auth_indexes()
+    await ensure_chatbot_indexes()
+    await ensure_tools_indexes()
+    await ensure_sequence_indexes()
+    await run_seeds()
+    scheduler.start()
+    asyncio.create_task(seed_sample_report())
+    asyncio.create_task(asyncio.to_thread(setup_stripe))
+
+
+@app.on_event("shutdown")
+async def shutdown_db_client():
+    await scheduler.stop()
+    client.close()

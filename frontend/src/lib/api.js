@@ -1,0 +1,45 @@
+import axios from "axios";
+
+export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+export const http = axios.create({ baseURL: API, timeout: 95000, withCredentials: true });
+
+const NO_REFRESH = /\/auth\/(login|register|refresh|logout|google)/;
+let refreshing = null;
+http.interceptors.response.use(
+  (r) => r,
+  async (err) => {
+    const cfg = err.config;
+    if (err.response?.status === 401 && cfg && !cfg._retry && !NO_REFRESH.test(cfg.url || "")) {
+      cfg._retry = true;
+      try {
+        refreshing = refreshing || http.post("/auth/refresh");
+        await refreshing;
+      } catch {
+        refreshing = null;
+        return Promise.reject(err);
+      }
+      refreshing = null;
+      return http(cfg);
+    }
+    return Promise.reject(err);
+  },
+);
+
+export function errText(e, fallback = "Something went wrong. Try again.") {
+  const d = e?.response?.data?.detail;
+  if (!d) return fallback;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x) => x?.msg || "").filter(Boolean).join(" ") || fallback;
+  if (d.errors) return Object.values(d.errors).join(" ");
+  return d.msg || fallback;
+}
+
+export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
+export const EMAIL_ERROR = "Enter a valid email so we can save your report";
+export const LLM_ERROR = "Your report is taking longer than usual — try again";
+
+export const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+export const money2 = (n) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+export const num = (n, d = 1) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: d });
+export const fmtDate = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "—");
+export const fmtMonth = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
