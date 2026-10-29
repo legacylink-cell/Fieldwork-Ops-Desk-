@@ -7,6 +7,7 @@ import { Pill, Empty, Block, Figure } from "@/components/app/Ui";
 import { Thread } from "@/components/app/Thread";
 import { CrudList } from "@/components/app/CrudList";
 import { AdminPlanTools } from "@/components/app/AdminPlanTools";
+import { StripeStatus } from "@/components/app/StripeStatus";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -29,6 +30,7 @@ export function AdminOverview() {
   const cells = [["Leads", overview.leads, "/admin/leads", "leads"], ["Clients", overview.clients, "/admin/clients", "clients"],
     ["Open requests", overview.open_requests, "/admin/requests", "open-requests"], ["Unread messages", overview.unread_messages, "/admin/messages", "unread"]];
   return (
+    <>
     <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 border-t border-l border-ink" data-testid="admin-overview">
       {cells.map(([l, v, to, id]) => (
         <Link key={id} to={to} className="p-5 sm:p-7 border-b border-r border-ink bg-sheet hover:bg-paper transition-colors" data-testid={`admin-overview-${id}`}>
@@ -36,6 +38,8 @@ export function AdminOverview() {
         </Link>
       ))}
     </div>
+    <StripeStatus />
+    </>
   );
 }
 

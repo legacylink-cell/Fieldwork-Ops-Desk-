@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field
 from core import db, now_iso, current_month
 from auth import require_client, require_admin
 from models import User
+from stripe_bootstrap import STATUS as STRIPE_STATUS, active_key, bootstrap, webhook_secrets
 
 logger = logging.getLogger("fieldwork.billing")
-stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
+stripe.api_key = active_key()[0] or None
 
 PLANS = {
     "starter": {"name": "Starter", "price": 49.0, "chats": 500, "domains": 1, "emails": 0, "lookup_key": "fw_starter_monthly",
@@ -147,16 +148,11 @@ async def change_plan(doc: dict, plan: str) -> dict:
 
 
 async def _create_session(kwargs: dict, legal: dict):
+    # DIY tax mode: Stripe only processes the payment (no managed payments, no automatic tax).
     try:
-        return await _s(stripe.checkout.Session.create, **kwargs, managed_payments={"enabled": True})
+        return await _s(stripe.checkout.Session.create, **kwargs, **legal)
     except stripe.error.InvalidRequestError as e:
-        logger.info("Managed payments unavailable (%s); using Stripe Tax", e.user_message)
-    tax = dict(automatic_tax={"enabled": True}, billing_address_collection="required", customer_update={"address": "auto", "name": "auto"})
-    for extra in ({**tax, **legal}, tax, legal):
-        try:
-            return await _s(stripe.checkout.Session.create, **kwargs, **extra)
-        except stripe.error.InvalidRequestError as e:
-            logger.info("Checkout option unavailable (%s); trying a simpler checkout", e.user_message)
+        logger.info("Terms consent unavailable (%s); plain checkout", e.user_message)
     return await _s(stripe.checkout.Session.create, **kwargs)
 
 
@@ -246,9 +242,15 @@ async def billing_portal(body: PortalIn, user: User = Depends(require_client)):
 @public.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
     payload = await request.body()
-    try:
-        event = stripe.Webhook.construct_event(payload, request.headers.get("stripe-signature", ""), os.environ.get("STRIPE_WEBHOOK_SECRET", ""))
-    except (stripe.error.SignatureVerificationError, ValueError):
+    sig = request.headers.get("stripe-signature", "")
+    event = None
+    for secret in webhook_secrets():
+        try:
+            event = stripe.Webhook.construct_event(payload, sig, secret)
+            break
+        except (stripe.error.SignatureVerificationError, ValueError):
+            continue
+    if event is None:
         raise HTTPException(400, "Invalid signature")
     obj, t = event["data"]["object"], event["type"]
     try:
@@ -278,6 +280,16 @@ async def _client_doc(cid: str) -> dict:
     if not doc:
         raise HTTPException(404, "Client not found")
     return doc
+
+
+@admin.get("/stripe/status")
+async def stripe_status():
+    return dict(STRIPE_STATUS) if STRIPE_STATUS else await bootstrap()
+
+
+@admin.post("/stripe/resync")
+async def stripe_resync():
+    return await bootstrap()
 
 
 @admin.post("/clients/{cid}/billing/sync", response_model=BillingOut)

@@ -1,0 +1,20 @@
+{
+  "summary": "Stripe BYOK switch + idempotent bootstrap verified end to end. Backend: 15/15 pytest pass (admin status, auth gating, double resync with direct Stripe API duplicate checks, checkout session props, webhook signature, secrets not in logs, regression). Frontend: admin Overview Stripe panel (Test badge, Account …hIKe, 8 items ok, webhook secret env, key var STRIPE_SECRET_KEY), Re-sync button (Syncing… state, then toast 'Stripe setup is in sync.'), admin clients list, portal billing page, Subscribe to Growth goes to Stripe Checkout with the required Terms/Privacy consent checkbox, Tools gate for Tom with no plan. Nothing paid; all open checkout sessions expired; 0 active subscriptions.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_stripe_byok.py", "/app/test_reports/pytest/stripe_byok.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "_create_session falls back to a checkout with no Terms consent on ANY InvalidRequestError, not only consent errors. It's only logged at info level. Consider checking the error param/code, or logging a warning.",
+    "_ensure_product only lists active products. If a fieldwork_plan product is archived, a duplicate is created instead of being reactivated.",
+    "_ensure_webhook in stored-secret (BYOK) mode deletes every endpoint with the same URL when the stored doc is missing, including endpoints the owner made by hand. That's acceptable, but worth documenting.",
+    "Bootstrap sets the global stripe.api_key, and it can run at the same time as startup and an admin resync. Two resyncs at once could both create objects. There's no lock (low risk).",
+    "Checkout creates a Stripe customer and saves it before price_for(). After that, Tom's billing shows 'Manage billing' even with no plan (can_manage = has customer id). This is existing behaviour."
+  ],
+  "updated_files": ["/app/backend/tests/test_stripe_byok.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Tom got a Stripe customer + a few expired checkout sessions (payment_transactions status initiated). No subscriptions created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest backend/tests/test_stripe_byok.py (it uses STRIPE_SECRET_KEY from backend/.env to inspect Stripe directly and expires the session it creates). The portal config products field needs expand=['features.subscription_update.products']. Admin badge text is 'Test' (shown uppercase by CSS)."
+}

@@ -28,7 +28,7 @@ from chatbot import router as chatbot_router, widget as widget_router, demo as d
 from tools import router as tools_router, ensure_tools_indexes
 from sequences import router as sequences_router, leads as seq_leads_router, public as seq_public, scheduler, ensure_sequence_indexes
 from seed import run_seeds, link_demo_audit
-from setup_stripe import setup_stripe
+from stripe_bootstrap import bootstrap as stripe_bootstrap
 
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
 
@@ -596,7 +596,7 @@ async def on_startup():
     await run_seeds()
     scheduler.start()
     asyncio.create_task(seed_sample_report())
-    asyncio.create_task(asyncio.to_thread(setup_stripe))
+    asyncio.create_task(stripe_bootstrap())
 
 
 @app.on_event("shutdown")
