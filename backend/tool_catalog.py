@@ -92,14 +92,30 @@ def trial_running(doc: dict) -> bool:
     return t.get("status") == "running" and (t.get("ends_at") or "") > datetime.now(timezone.utc).isoformat()
 
 
+def free_access(doc: dict, slug: str):
+    """Admin-granted free access ({"until": "YYYY-MM-DD" or None}) if it hasn't ended. Legacy comped tools count as lifetime."""
+    f = ((doc or {}).get("free_access") or {}).get(slug)
+    if f:
+        u = f.get("until")
+        return f if not u or u >= datetime.now(timezone.utc).date().isoformat() else None
+    e = entitlement(doc, slug)
+    return {"until": None, "legacy": True} if e.get("source") == "comp" and e.get("status") == "active" else None
+
+
+def paid_by_client(doc: dict, slug: str) -> bool:
+    e = entitlement(doc, slug)
+    return e.get("source") == "stripe" and e.get("status") in PAID
+
+
 def in_trial(doc: dict, slug: str) -> bool:
-    """One shared clock on the user: every built tool not already paid for (tools shipped later join automatically)."""
-    return BY_SLUG[slug]["built"] and trial_running(doc) and entitlement(doc, slug).get("status") not in PAID + ("payment_issue",)
+    """One shared clock on the user: every built tool not already paid for or free (tools shipped later join automatically)."""
+    return (BY_SLUG[slug]["built"] and trial_running(doc) and entitlement(doc, slug).get("status") not in PAID + ("payment_issue",)
+            and not free_access(doc, slug))
 
 
 def tool_active(doc: dict, slug: str) -> bool:
-    """Single gate for every tool: active, cancelling inside the paid period, or an unexpired trial."""
-    return entitlement(doc, slug).get("status") in PAID or in_trial(doc, slug)
+    """Single gate for every tool: paid (incl. cancelling inside the period), free access, or an unexpired trial."""
+    return entitlement(doc, slug).get("status") in PAID or bool(free_access(doc, slug)) or in_trial(doc, slug)
 
 
 def tool_limit(doc: dict, slug: str, key: str):

@@ -1,0 +1,24 @@
+{
+  "summary": "Phase 15 checkout-error fix verified end-to-end in preview (Stripe TEST). Backend: new tests/test_p15_checkout_api.py (12 live API tests) + test_p15_errors.py (4 unit tests) = 16/16 passed; Phase 14 FAQ regression 9/9 passed. Fresh verified trial user: POST /api/billing/checkout 200 with checkout.stripe.com URL + cs_test_ session for website-chatbot, quote-generator, support-triage, crm-data-entry, review-replies; payment_transactions rows written; stale stripe_customer_id (cus_doesnotexist123) is replaced by a new customer; unknown tool 404. Admin checkout-check: mode test, ok true, 22 price steps + customer create/delete + session create/expire with and without bundle coupon. stripe/status includes last_checkout_error. Non-admin and anonymous get 401/403. CORS preflight OK for own origin, evil origin rejected. UI: /portal/automations for a trial user shows 'Open the tool' on all 11 cards with correct hrefs (all 11 tool pages load, no page errors), 'Buy it now' -> /portal/billing?tool=slug (card highlighted), 'Included in your free trial' note. Billing shows 'Buy now' on all 11 during trial; clicking Invoice Chaser lands on Stripe Sandbox checkout ($1,500 setup + $59/mo, Terms consent present). Logged-out /automations shows 'Get started' x11, no Buy links. Admin 'Run checkout check' button shows 'test mode: all steps passed' + step list + toast; seeded last_checkout_error displays on the Stripe card. /faq and /pricing load.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/portal/automations (trial)", "issues": ["Intro copy still says 'Request one and we'll scope it with you; nothing is charged until you approve a quote.', which no longer fits the 'Open the tool' / 'Buy it now' self-serve buttons."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_p15_checkout_api.py", "/app/backend/tests/test_p15_errors.py", "/app/backend/tests/p15_trial_user.py", "/app/test_reports/pytest/p15.xml"],
+  "action_items": ["Optional: update the Automation menu intro copy for the trial/self-serve case"],
+  "critical_code_review_comments": [
+    "server.py unhandled_error: Starlette runs the Exception handler in ServerErrorMiddleware (outside CORSMiddleware), so 500 JSON responses carry no CORS headers. Same-origin SPA is fine, but a cross-origin caller (e.g. www twin before the redirect runs) sees a network error and gets NET_FAIL text instead of the ref message.",
+    "_customer only recreates on InvalidRequestError resource_missing; that covers a test-mode id under a live key. Other errors bubble up to the checkout handler correctly (logged + 502/503).",
+    "Admin client count is 311: earlier test runs left many test users behind. Worth a cleanup."
+  ],
+  "updated_files": ["/app/backend/tests/test_p15_checkout_api.py", "/app/backend/tests/p15_trial_user.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Made temporary trial users delivered+p15*@resend.dev and a temporary last_checkout_error doc. Deleted all of them afterwards (users, trial_claims, payment_transactions, tool_history, email_verifications, stripe_config last_checkout_error). Stripe test checkout sessions were opened but none were paid.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use tests/p15_trial_user.py create|cleanup to make a verified trial user (password Test-P15-Pass-2026). test_phase14_faq.py needs REACT_APP_BACKEND_URL exported in the shell (it doesn't load frontend/.env). Trial claims are keyed by normalised email (_id delivered@resend.dev), so delete by user_id."
+}

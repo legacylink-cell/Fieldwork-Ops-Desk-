@@ -592,7 +592,13 @@ app.include_router(seq_public)
 def cors_origins() -> list:
     out = {o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"}
     out |= {os.environ[k].rstrip("/") for k in ("PUBLIC_BASE_URL", "APP_PUBLIC_URL") if os.environ.get(k)}
-    return sorted(out)
+    # The www and bare-domain versions of a site both serve the app, so accept both.
+    twins = set()
+    for o in out:
+        scheme, _, host = o.partition("://")
+        if host and "." in host and not host.endswith(("preview.emergentagent.com", "emergent.host")) and not host.startswith("localhost"):
+            twins.add(f"{scheme}://{host[4:]}" if host.startswith("www.") else f"{scheme}://www.{host}")
+    return sorted(out | twins)
 
 
 app.add_middleware(
@@ -602,6 +608,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception):
+    ref = uuid.uuid4().hex[:8]
+    logger.exception("Unhandled error %s on %s %s", ref, request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": f"Something on our side failed (ref {ref}). Try again in a minute. If it keeps happening, email hello@fieldworkopsdesk.com with that reference.", "ref": ref})
+
 
 TEST_ONLY = re.compile(r"^/api/(test-feeds|widget-test/|admin/triage/(inject|digest/)|admin/clients/[^/]+/(ops-report/run|trial/ends-at))")
 

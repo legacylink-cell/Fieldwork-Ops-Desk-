@@ -1,0 +1,32 @@
+{
+  "summary": "Phase 15 admin free access tested on both backend and UI. Backend: the existing tests (test_phase15_free_access.py + test_p15_errors.py, 7 tests) pass, the new deep suite test_p15_free_access_deep.py (10 tests) passes, and test_p15_checkout_api.py passes as a regression check (12 tests). UI covered: the admin Free access block (11 rows, toggles, end date, Paid by client badge and warning, All tools confirm and cancel, change log, 390px layout), the client Tools & billing page, the Automation menu, and the tool pages. Found and fixed one CRITICAL frontend bug: ToolGate did not treat the 'included' status as unlocked, so every ToolGate page (Quotes, Invoice chaser, Onboarding, Appointments, CRM, Weekly report, Triage) stayed locked for free-access clients. Unverified clients saw the Verify gate there, and verified non-trial clients saw an empty locked card with no button. After the fix, all of these pages open.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ToolGate.jsx", "issue": "ON list was ['active','canceling','trial'] and left out 'included', so free-access tools stayed locked on their tool pages (JRN-230 broken). FIXED by adding 'included'.", "selector": "[data-testid='quote-generator-verify-gate'], [data-testid='quote-generator-locked']", "priority": "CRITICAL (fixed)"},
+      {"component": "Portal.jsx header", "issue": "'N tools active' kicker counts only tools.status active/canceling. Free-access tools are ignored, so a client with 1 paid and 4 free tools sees '1 TOOL ACTIVE'. Use freeOf(user, slug) as well.", "selector": "portal header kicker", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin client Free access (390px)", "issues": ["The 'Paid by client' badge wraps onto 2 lines next to the status text ('PAID BY / CLIENT'). Add whitespace-nowrap or put it on its own line.", "The end date uses the browser's native <input type=date> instead of the shadcn calendar/popover."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase15_free_access.py", "/app/backend/tests/test_p15_errors.py", "/app/backend/tests/test_p15_free_access_deep.py", "/app/backend/tests/p15_ui_user.py", "/app/test_reports/pytest/p15_free_access.xml", "/app/test_reports/pytest/p15_deep.xml"],
+  "action_items": [
+    "Keep the ToolGate fix ('included' added to ON in frontend/src/components/app/ToolGate.jsx) and check for other client-side status lists that need 'included'",
+    "Portal header active-tool count should include free-access tools",
+    "Optional: nowrap for the Paid by client badge on mobile; use the shadcn date picker for free-access-until-input"
+  ],
+  "critical_code_review_comments": [
+    "The GET /admin/clients/{cid}/free-access handler has no explicit Depends(require_admin), but the router-level dependency covers it (verified: client gets 403, anonymous gets 401).",
+    "PUT with a past 'until' is accepted in preview (test hook) and rejected only when IS_PROD. This is fine and matches the spec.",
+    "With All tools on, a Stripe-paid tool also gets a free_access record. The admin view shows 'Included, no end date' plus 'Paid by client'. The billing page correctly keeps the status 'active' (paid wins), and Stripe is not touched.",
+    "Expiry is checked lazily by date compare (until >= today UTC), so no cron is needed. The frontend freeOf uses toISOString() (UTC), which is consistent."
+  ],
+  "updated_files": ["/app/frontend/src/components/app/ToolGate.jsx", "/app/backend/tests/test_p15_free_access_deep.py", "/app/backend/tests/p15_ui_user.py"],
+  "success_rate": {"backend": "100% (29/29)", "frontend": "~95% after the ToolGate fix (1 critical bug fixed, 1 low and 2 design issues left)"},
+  "seed_data_creation": "None kept. The throwaway users (test_p15ui*, test_p15deep*, delivered+p15ui*) were deleted, along with all docs keyed by user_id/client_id/owner_id (including free_access_log and trial_claims). Seeded demo clients were not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Free access lives in users.free_access.<slug> = {until, by, at}. Admin API: GET/PUT /api/admin/clients/{cid}/free-access[/<slug>], POST .../free-access/all with {on, until}. Billing status 'included' plus free_until. Use tests/p15_ui_user.py create|paid|unpaid|clean for a throwaway UI client and tests/p15_trial_user.py for a verified trial user. Registered users are unverified by default, so tool pages show the Verify gate unless the tool is active, trial or included."
+}

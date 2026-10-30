@@ -6,12 +6,13 @@ import { Shell, AppHead, useLoader } from "@/components/app/AppShell";
 import { Pill, Empty, Block, Figure } from "@/components/app/Ui";
 import { Thread } from "@/components/app/Thread";
 import { CrudList } from "@/components/app/CrudList";
-import { AdminPlanTools } from "@/components/app/AdminPlanTools";
+import { AdminPlanTools, activeToolCount } from "@/components/app/AdminPlanTools";
 import { StripeStatus } from "@/components/app/StripeStatus";
 import { MailerStatus } from "@/components/app/MailerStatus";
 import { ProdCleanup } from "@/components/app/ProdCleanup";
 import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
+import { FreeAccess } from "@/components/app/FreeAccess";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -100,7 +101,7 @@ export function AdminClients() {
             <Link to={`/admin/clients/${r.user.id}`} className="group grid grid-cols-12 gap-3 items-baseline" data-testid={`admin-client-link-${r.user.id}`}>
               <div className="col-span-12 sm:col-span-6 min-w-0"><p className="display text-2xl font-medium group-hover:text-vermilion transition-colors">{r.user.company || r.user.name || r.user.email}</p>
                 <p className="text-sm text-ink-2 break-all">{r.user.name} · {r.user.email}</p></div>
-              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{(() => { const n = Object.values(r.user.tools || {}).filter((e) => ["active", "canceling"].includes(e?.status)).length; return n ? `${n} tool${n > 1 ? "s" : ""} active` : r.user.trial?.status === "running" && r.user.trial.ends_at > new Date().toISOString() ? `Trial · ends ${fmtDate(r.user.trial.ends_at)}` : "No tools"; })()}{r.user.suspended ? " · suspended" : ""}<br />{r.chats_used} chats</p>
+              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{(() => { const n = activeToolCount(r.user); return n ? `${n} tool${n > 1 ? "s" : ""} active` : r.user.trial?.status === "running" && r.user.trial.ends_at > new Date().toISOString() ? `Trial · ends ${fmtDate(r.user.trial.ends_at)}` : "No tools"; })()}{r.user.suspended ? " · suspended" : ""}<br />{r.chats_used} chats</p>
               <p className="col-span-4 sm:col-span-2 figure">{num(r.totals.hours, 2)} h</p>
               <p className="col-span-4 sm:col-span-2 figure text-right">{money(r.totals.dollars)}</p>
             </Link>
@@ -166,6 +167,7 @@ export function AdminClientDetail() {
         <div className="pl-6"><Figure label="Dollars saved" value={money2(data.totals.dollars)} testid="admin-client-total-dollars" /></div>
       </div>
       <AdminPlanTools data={data} reload={reload} />
+      <FreeAccess uid={cid} reload={reload} />
       <TempPassword cid={cid} hasPassword={data.has_password} reload={reload} />
       {sections.map(([key, title, items], i) => (
         <Block key={key} n={String(i + 1).padStart(2, "0")} title={title} testid={`admin-client-${key}`}>

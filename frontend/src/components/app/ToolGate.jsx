@@ -3,7 +3,7 @@ import { http } from "@/lib/api";
 import { ToolCard } from "@/pages/Billing";
 import { VerifyGate, useUnverified } from "@/components/app/Trial";
 
-const ON = ["active", "canceling", "trial"];
+const ON = ["active", "canceling", "trial", "included"];
 
 export const ToolGate = ({ slug, children }) => {
   const [b, setB] = useState(null);

@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { Check } from "lucide-react";
 import { http, errText, num, fmtDate } from "@/lib/api";
 import { Block, Pill } from "@/components/app/Ui";
+import { dayLabel } from "@/components/app/FreeAccess";
 
 export const CANCELLED = "Checkout cancelled, you haven't been charged.";
-const STATUS = { active: ["Live", "Active"], canceling: ["Ending", "Ends at period end"], payment_issue: ["Paused", "Payment issue"], trial: ["Trial", "Free trial"], inactive: [null, "Not active"] };
+const STATUS = { active: ["Live", "Active"], canceling: ["Ending", "Ends at period end"], payment_issue: ["Paused", "Payment issue"], trial: ["Trial", "Free trial"], included: ["Included", "Included"], inactive: [null, "Not active"] };
 
 export const startCheckout = async (tool) => {
   const { data } = await http.post("/billing/checkout", { tool });
@@ -14,16 +15,16 @@ export const startCheckout = async (tool) => {
   return data;
 };
 
-export const GetStarted = ({ slug, testid, className = "btn-accent" }) => {
+export const GetStarted = ({ slug, testid, className = "btn-accent", label = "Get started" }) => {
   const [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); try { await startCheckout(slug); } catch (e) { toast(errText(e)); setBusy(false); } };
-  return <button onClick={go} disabled={busy} className={className} data-testid={testid}>{busy ? "Opening checkout…" : "Get started"}</button>;
+  return <button onClick={go} disabled={busy} className={className} data-testid={testid}>{busy ? "Opening checkout…" : label}</button>;
 };
 
 export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
   const [confirm, setConfirm] = useState(false);
   const [pill, label] = STATUS[t.status] || STATUS.inactive;
-  const on = t.status === "active" || t.status === "canceling";
+  const on = t.status === "active" || t.status === "canceling" || t.status === "included";
   return (
     <article className={`p-6 sm:p-7 flex flex-col border-b border-r border-ink ${highlight ? "bg-paper" : "bg-sheet"}`} data-testid={`billing-tool-${t.slug}`}>
       <div className="flex items-center justify-between gap-3">
@@ -36,13 +37,13 @@ export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
         ${num(t.setup, 0)} setup + {t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month
       </p>
       <p className="mt-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2" data-testid={`billing-tool-${t.slug}-status`}>
-        {t.source === "comp" && on ? "Included by Fieldwork" : label}{t.period_end && on ? ` · ${t.status === "canceling" ? "until" : "renews"} ${fmtDate(new Date(t.period_end * 1000).toISOString())}` : ""}
+        {t.status === "included" ? (t.free_until ? `Included until ${dayLabel(t.free_until)}` : "Included, no end date") : label}{t.period_end && on && t.status !== "included" ? ` · ${t.status === "canceling" ? "until" : "renews"} ${fmtDate(new Date(t.period_end * 1000).toISOString())}` : ""}
       </p>
       {t.message && <p className="mt-3 border-l-2 border-vermilion pl-3 text-sm" data-testid={`billing-tool-${t.slug}-message`}>{t.message}</p>}
       {t.trial_note && <p className="mt-3 border-l-2 border-ink pl-3 text-sm" data-testid={`billing-tool-${t.slug}-trial-note`}>{t.trial_note}</p>}
       <a href={`/faq#tool-${t.slug}`} target="_blank" rel="noopener" className="mt-3 self-start link-u text-sm text-ink-2" data-testid={`billing-tool-${t.slug}-faq`}>How it connects</a>
       <div className="mt-5">
-        {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} testid={`billing-get-started-${t.slug}`} />}
+        {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} testid={`billing-get-started-${t.slug}`} label={t.status === "trial" ? "Buy now" : "Get started"} />}
         {t.status === "active" && t.source === "stripe" && onCancel && (
           <button onClick={() => (confirm ? onCancel(t.slug) : setConfirm(true))} className={confirm ? "btn-accent" : "btn-line"} data-testid={`billing-cancel-${t.slug}`}>
             {confirm ? "Confirm: cancel at period end" : "Cancel this tool"}

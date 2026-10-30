@@ -26,10 +26,17 @@ http.interceptors.response.use(
 );
 
 export const SEND_FAIL = "We couldn't send the email right now. Try again in a minute.";
+export const NET_FAIL = "We couldn't reach Fieldwork. Check your connection and try again. If it keeps happening, email hello@fieldworkopsdesk.com.";
 
 export function errText(e, fallback = "Something went wrong. Try again.") {
+  if (e && !e.response && (e.request || e.code === "ERR_NETWORK" || e.code === "ECONNABORTED")) return NET_FAIL;
   const d = e?.response?.data?.detail;
-  if (!d) return e?.response?.status === 429 ? SEND_FAIL : fallback;
+  const st = e?.response?.status;
+  if (!d) {
+    if (st === 429) return SEND_FAIL;
+    if (st >= 500) return `Something on our side failed (error ${st}). Try again in a minute. If it keeps happening, email hello@fieldworkopsdesk.com.`;
+    return fallback;
+  }
   if (typeof d === "string") return d;
   if (Array.isArray(d)) return d.map((x) => x?.msg || "").filter(Boolean).join(" ") || fallback;
   if (d.errors) return Object.values(d.errors).join(" ");

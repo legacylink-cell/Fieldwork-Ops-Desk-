@@ -20,6 +20,7 @@ class User(BaseDocument):
     picture: Optional[str] = None
     providers: List[str] = Field(default_factory=list)
     tools: dict = Field(default_factory=dict)
+    free_access: dict = Field(default_factory=dict)
     email_verified: Optional[bool] = None
     trial: Optional[dict] = None
     suspended: bool = False

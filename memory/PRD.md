@@ -114,3 +114,14 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Links: header/footer nav, footer FAQ line, pricing note + per-tool "How it connects", portal Billing tool cards, "Questions first? Read the FAQ" beside every BookCall and in booking modal footer.
 - Pricing route meta description/title no longer quotes old $49/$149/$399 plans.
 - Backlog: /og/pricing.png still shows old plan prices; Pricing RULES copy hardcodes 15%.
+
+## Live checkout incident (2026-10-30)
+- www.fieldworkopsdesk.com served the app but CORS rejected it: CORS now accepts www/bare twins; frontend redirects www to the API host.
+- Stripe errors in checkout no longer 500: logged with Stripe's reason + request id, stored as last_checkout_error (admin Stripe card), client gets a specific message. Global JSON 500 handler with ref id. Missing/foreign-mode Stripe customer is recreated.
+- Admin "Run checkout check" (POST /api/admin/stripe/checkout-check): dry-run of prices, customer, session (+coupon), then expire/delete. Nothing charged.
+- Automation menu during trial: "Open the tool" + "Buy it now"; billing card button reads "Buy now" during trial.
+
+## Phase 15: Admin free access (2026-10-30)
+- user.free_access {slug: {until|null, by, at}}; tool_active/in_trial honour it (paid limits, no trial caps); legacy comp counted as lifetime.
+- Admin endpoints GET/PUT/POST /api/admin/clients/{cid}/free-access[/slug|/all]; free_access_log audit; Stripe never touched; data kept when off.
+- Client billing status "included" with "Included, no end date"/"Included until {date}", no button; ToolGate, Automation menu and active-tool counts include free access.

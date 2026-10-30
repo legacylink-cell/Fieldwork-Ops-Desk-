@@ -1,6 +1,7 @@
 import os
 import asyncio
 import logging
+from datetime import date, datetime, timezone
 from typing import Optional, List
 
 import stripe
@@ -10,8 +11,8 @@ from pydantic import BaseModel, Field
 from core import db, now_iso, current_month, IS_PROD
 from auth import require_client, require_admin
 from models import User
-from stripe_bootstrap import STATUS as STRIPE_STATUS, active_key, bootstrap, webhook_secrets
-from tool_catalog import (BY_SLUG, BUILT, BUNDLE_COUPON, BUNDLE_MIN, BUNDLE_PERCENT, entitlement, tool_active, active_count, in_trial, tool_limit, TRIAL_CAPS, TRIAL_UNITS,
+from stripe_bootstrap import STATUS as STRIPE_STATUS, active_key, bootstrap, webhook_secrets, permission_message, key_mode
+from tool_catalog import (free_access, paid_by_client, BY_SLUG, BUILT, BUNDLE_COUPON, BUNDLE_MIN, BUNDLE_PERCENT, entitlement, tool_active, active_count, in_trial, tool_limit, TRIAL_CAPS, TRIAL_UNITS,
                           monthly_lookup, setup_lookup)
 
 logger = logging.getLogger("fieldwork.billing")
@@ -181,6 +182,7 @@ class ToolBill(BaseModel):
     period_end: Optional[int] = None
     message: Optional[str] = None
     trial_note: Optional[str] = None
+    free_until: Optional[str] = None
 
 
 class BillingOut(BaseModel):
@@ -211,10 +213,14 @@ async def billing_state(doc: dict) -> BillingOut:
     for t in BUILT:
         e = entitlement(doc, t["slug"])
         st = "trial" if in_trial(doc, t["slug"]) else (e.get("status") or "inactive")
+        fa = free_access(doc, t["slug"])
+        if fa and not paid_by_client(doc, t["slug"]):
+            st = "included"
         rows.append(ToolBill(slug=t["slug"], name=t["name"], summary=t["summary"], points=t["points"], setup=t["setup"], monthly=t["monthly"],
                              monthly_effective=round(t["monthly"] * (1 - BUNDLE_PERCENT / 100), 2) if discount and st in ("active", "canceling") and e.get("source") == "stripe" else t["monthly"],
                              status=st, source=e.get("source"), period_end=e.get("period_end"),
-                             message=MSG_PAYMENT if st == "payment_issue" else None, trial_note=trial_note(t["slug"]) if st == "trial" else None))
+                             message=MSG_PAYMENT if st == "payment_issue" else None, trial_note=trial_note(t["slug"]) if st == "trial" else None,
+                             free_until=(fa or {}).get("until") if st == "included" else None))
     return BillingOut(tools=rows, active_count=active_count(doc), discount_active=discount, suspended=bool(doc.get("suspended")),
                       chats_limit=chats, domains_limit=domains, chats_used=await chats_used(doc["_id"]),
                       can_manage=bool(doc.get("stripe_customer_id")), emails_used=await emails_used(doc["_id"]),
@@ -260,35 +266,80 @@ async def _create_session(kwargs: dict, legal: dict):
     return await _s(stripe.checkout.Session.create, **kwargs)
 
 
+CHECKOUT_PERM = ("Checkout isn't available right now because of a payment setup problem on our side. Nothing was charged. "
+                 "Your trial tools still work. Try again later or email hello@fieldworkopsdesk.com.")
+CHECKOUT_FAIL = "We couldn't open checkout with our payment provider just now. Nothing was charged. Try again in a minute."
+
+
+def stripe_reason(e: Exception) -> str:
+    """Stripe's own explanation, for admins and logs."""
+    msg = permission_message(e) or str(getattr(e, "user_message", None) or e)
+    rid = getattr(e, "request_id", None)
+    return f"{msg[:300]}{f' (request {rid})' if rid else ''}"
+
+
+async def _note_checkout_error(uid: str, tool: str, e: Exception):
+    reason = stripe_reason(e)
+    logger.error("Checkout failed for %s/%s: %s", uid, tool, reason)
+    await db.stripe_config.update_one({"_id": "last_checkout_error"}, {"$set": {
+        "at": now_iso(), "tool": tool, "user_id": uid, "reason": reason, "type": type(e).__name__}}, upsert=True)
+
+
 @router.post("/checkout")
 async def checkout(body: CheckoutIn, user: User = Depends(require_client)):
+    try:
+        return await _checkout(body, user)
+    except stripe.error.StripeError as e:
+        await _note_checkout_error(user.id, body.tool, e)
+        raise HTTPException(503 if permission_message(e) else 502, CHECKOUT_PERM if permission_message(e) else CHECKOUT_FAIL)
+
+
+async def _customer(doc: dict) -> str:
+    """The user's Stripe customer; replaced if it doesn't exist in this Stripe mode (e.g. made with a test key)."""
+    cid = doc.get("stripe_customer_id")
+    if cid:
+        try:
+            c = await _s(stripe.Customer.retrieve, cid)
+            if not c.get("deleted"):
+                return cid
+        except stripe.error.InvalidRequestError as e:
+            if getattr(e, "code", None) != "resource_missing":
+                raise
+        logger.warning("Stripe customer %s missing for %s; creating a new one", cid, doc["_id"])
+    cid = (await _s(stripe.Customer.create, email=doc["email"], name=doc.get("company") or doc.get("name") or None,
+                    metadata={"user_id": doc["_id"]})).id
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"stripe_customer_id": cid}})
+    return cid
+
+
+def _session_args(t: dict, customer: str, uid: str, discount: bool) -> tuple:
+    origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
+    meta = {"user_id": uid, "tool": t["slug"]}
+    legal = (f"By subscribing you agree to the [Terms of Service]({origin}/terms) and [Privacy Policy]({origin}/privacy) of "
+             "Fieldwork, a DBA of Le Grand Chevalier LLC, Dallas-Fort Worth, Texas. Questions: hello@fieldworkopsdesk.com.")
+    base = dict(
+        customer=customer, client_reference_id=uid, mode="subscription",
+        success_url=f"{origin}/portal/billing?session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{origin}/portal/billing?checkout=cancelled&tool={t['slug']}",
+        metadata=meta, subscription_data={"metadata": meta},
+    )
+    if discount:
+        base["discounts"] = [{"coupon": BUNDLE_COUPON}]
+    return base, {"consent_collection": {"terms_of_service": "required"}, "custom_text": {"terms_of_service_acceptance": {"message": legal}}}
+
+
+async def _checkout(body: CheckoutIn, user: User):
     t = BY_SLUG.get(body.tool)
     if not t or not t["built"]:
         raise HTTPException(404, "Tool not found")
     doc = await sync_user(await db.users.find_one({"_id": user.id}))
     if tool_active(doc, t["slug"]) and not in_trial(doc, t["slug"]):
         raise HTTPException(409, f"{t['name']} is already active")
-    customer = doc.get("stripe_customer_id")
-    if not customer:
-        customer = (await _s(stripe.Customer.create, email=doc["email"], name=doc.get("company") or doc.get("name") or None,
-                             metadata={"user_id": user.id})).id
-        await db.users.update_one({"_id": user.id}, {"$set": {"stripe_customer_id": customer}})
+    customer = await _customer(doc)
     monthly, setup = await _price(monthly_lookup(t["slug"])), await _price(setup_lookup(t["slug"]))
-    origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
-    meta = {"user_id": user.id, "tool": t["slug"]}
-    legal = (f"By subscribing you agree to the [Terms of Service]({origin}/terms) and [Privacy Policy]({origin}/privacy) of "
-             "Fieldwork, a DBA of Le Grand Chevalier LLC, Dallas-Fort Worth, Texas. Questions: hello@fieldworkopsdesk.com.")
-    base = dict(
-        customer=customer, client_reference_id=user.id, mode="subscription",
-        line_items=[{"price": monthly.id, "quantity": 1}, {"price": setup.id, "quantity": 1}],
-        success_url=f"{origin}/portal/billing?session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=f"{origin}/portal/billing?checkout=cancelled&tool={t['slug']}",
-        metadata=meta, subscription_data={"metadata": meta},
-    )
-    if active_count(doc) + 1 >= BUNDLE_MIN:
-        base["discounts"] = [{"coupon": BUNDLE_COUPON}]
-    session = await _create_session(base, {"consent_collection": {"terms_of_service": "required"},
-                                           "custom_text": {"terms_of_service_acceptance": {"message": legal}}})
+    base, legal = _session_args(t, customer, user.id, active_count(doc) + 1 >= BUNDLE_MIN)
+    base["line_items"] = [{"price": monthly.id, "quantity": 1}, {"price": setup.id, "quantity": 1}]
+    session = await _create_session(base, legal)
     await db.payment_transactions.insert_one({
         "session_id": session.id, "user_id": user.id, "tool": t["slug"], "amount": float(t["setup"] + t["monthly"]), "currency": "usd",
         "status": "initiated", "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
@@ -426,7 +477,53 @@ async def _client_doc(cid: str) -> dict:
 
 @admin.get("/stripe/status")
 async def stripe_status():
-    return dict(STRIPE_STATUS) if STRIPE_STATUS else await bootstrap()
+    out = dict(STRIPE_STATUS) if STRIPE_STATUS else await bootstrap()
+    last = await db.stripe_config.find_one({"_id": "last_checkout_error"}, {"_id": 0})
+    return out | {"last_checkout_error": last}
+
+
+async def _step(steps: list, name: str, coro):
+    try:
+        out = await coro
+        steps.append({"step": name, "ok": True, "detail": out if isinstance(out, str) else "ok"})
+        return out
+    except stripe.error.StripeError as e:
+        steps.append({"step": name, "ok": False, "detail": stripe_reason(e)})
+    except HTTPException as e:
+        steps.append({"step": name, "ok": False, "detail": e.detail})
+    return None
+
+
+@admin.post("/stripe/checkout-check")
+async def stripe_checkout_check():
+    """Dry run of the client checkout in the current Stripe mode. Creates a throwaway customer and session, then deletes and expires them. Nothing is charged."""
+    steps, prices = [], {}
+    mode = key_mode(active_key()[0]) or "unknown"
+    for t in BUILT:
+        for kind, lk in (("monthly", monthly_lookup(t["slug"])), ("setup", setup_lookup(t["slug"]))):
+            p = await _step(steps, f"price {t['slug']} {kind}", _price(lk))
+            if p:
+                prices[(t["slug"], kind)] = p.id
+    probe = await _step(steps, "create customer", _s(stripe.Customer.create, email="checkout-check@fieldworkopsdesk.com",
+                                                     name="Fieldwork checkout check", metadata={"checkout_check": "1"}))
+    t = BY_SLUG["website-chatbot"]
+    if probe and (t["slug"], "monthly") in prices and (t["slug"], "setup") in prices:
+        base, legal = _session_args(t, probe.id, "checkout-check", False)
+        base["line_items"] = [{"price": prices[(t["slug"], "monthly")], "quantity": 1}, {"price": prices[(t["slug"], "setup")], "quantity": 1}]
+        base["metadata"] = base["subscription_data"]["metadata"] = {"checkout_check": "1"}
+        sess = await _step(steps, "create checkout session (with Terms consent)", _s(stripe.checkout.Session.create, **base, **legal))
+        if not sess:
+            sess = await _step(steps, "create checkout session (plain)", _s(stripe.checkout.Session.create, **base))
+        if sess:
+            await _step(steps, "expire checkout session", _s(stripe.checkout.Session.expire, sess.id))
+        disc = dict(base, discounts=[{"coupon": BUNDLE_COUPON}])
+        s2 = await _step(steps, "create checkout session with bundle discount", _s(stripe.checkout.Session.create, **disc))
+        if s2:
+            await _step(steps, "expire discounted session", _s(stripe.checkout.Session.expire, s2.id))
+    if probe:
+        await _step(steps, "delete throwaway customer", _s(stripe.Customer.delete, probe.id))
+    failed = [s for s in steps if not s["ok"]]
+    return {"mode": mode, "ok": not failed, "checked_at": now_iso(), "failed": failed, "steps": steps}
 
 
 @admin.post("/stripe/resync")
@@ -443,18 +540,81 @@ class CompIn(BaseModel):
     on: bool
 
 
+class FreeIn(BaseModel):
+    on: bool
+    until: Optional[str] = Field(default=None, max_length=10)
+
+
+def _until(u: Optional[str]) -> Optional[str]:
+    if not u:
+        return None
+    try:
+        d = date.fromisoformat(u)
+    except ValueError:
+        raise HTTPException(422, "Pick a valid end date")
+    if IS_PROD and d < datetime.now(timezone.utc).date():
+        raise HTTPException(422, "The end date can't be in the past")
+    return d.isoformat()
+
+
+async def set_free_access(cid: str, slugs: list, on: bool, until: Optional[str], admin: User) -> dict:
+    """Turn admin free access on or off. Never touches Stripe and never deletes tool data."""
+    doc = await _client_doc(cid)
+    now, upd, unset = now_iso(), {}, {}
+    for s in slugs:
+        if on:
+            upd[f"free_access.{s}"] = {"until": until, "by": admin.email, "at": now}
+        else:
+            unset[f"free_access.{s}"] = ""
+            if entitlement(doc, s).get("source") == "comp":
+                upd[f"tools.{s}"] = {"status": "inactive", "source": "comp", "updated_at": now}
+    ops = {k: v for k, v in (("$set", upd), ("$unset", unset)) if v}
+    await db.users.update_one({"_id": cid}, ops)
+    await db.free_access_log.insert_many([{"client_id": cid, "tool": s, "on": on, "until": until if on else None, "all": len(slugs) > 1,
+                                           "admin_id": admin.id, "admin_email": admin.email, "at": now} for s in slugs])
+    return await free_access_view(cid)
+
+
+async def free_access_view(cid: str) -> dict:
+    doc = await _client_doc(cid)
+    rows = []
+    for t in BUILT:
+        raw = (doc.get("free_access") or {}).get(t["slug"]) or {}
+        fa = free_access(doc, t["slug"])
+        rows.append({"slug": t["slug"], "name": t["name"], "on": bool(fa), "until": (fa or {}).get("until"),
+                     "ended": raw.get("until") if raw and not fa else None, "paid": paid_by_client(doc, t["slug"])})
+    log = await db.free_access_log.find({"client_id": cid}, {"_id": 0}).sort("at", -1).to_list(30)
+    return {"tools": rows, "log": log}
+
+
+@admin.get("/clients/{cid}/free-access")
+async def admin_free_access(cid: str):
+    return await free_access_view(cid)
+
+
+@admin.put("/clients/{cid}/free-access/{slug}")
+async def admin_free_access_set(cid: str, slug: str, body: FreeIn, user: User = Depends(require_admin)):
+    if slug not in BY_SLUG or not BY_SLUG[slug]["built"]:
+        raise HTTPException(404, "Tool not found")
+    return await set_free_access(cid, [slug], body.on, _until(body.until) if body.on else None, user)
+
+
+@admin.post("/clients/{cid}/free-access/all")
+async def admin_free_access_all(cid: str, body: FreeIn, user: User = Depends(require_admin)):
+    return await set_free_access(cid, [t["slug"] for t in BUILT], body.on, _until(body.until) if body.on else None, user)
+
+
 @admin.post("/clients/{cid}/tools/{slug}/comp", response_model=BillingOut)
-async def admin_comp(cid: str, slug: str, body: CompIn):
+async def admin_comp(cid: str, slug: str, body: CompIn, user: User = Depends(require_admin)):
+    """Legacy comp: on = lifetime free access; off also cancels a paid subscription (the client list's Cancel subscription)."""
     doc = await _client_doc(cid)
     if slug not in BY_SLUG:
         raise HTTPException(404, "Tool not found")
     e = entitlement(doc, slug)
-    if body.on:
-        await db.users.update_one({"_id": cid}, {"$set": {f"tools.{slug}": {"status": "active", "source": "comp", "updated_at": now_iso()}}})
-    else:
-        await db.users.update_one({"_id": cid}, {"$set": {f"tools.{slug}": {"status": "inactive", "source": e.get("source"), "updated_at": now_iso()}}})
-        if e.get("source") == "stripe" and e.get("sub_id") and e.get("status") != "inactive":
-            await _s(stripe.Subscription.cancel, e["sub_id"])
+    await set_free_access(cid, [slug], body.on, None, user)
+    if not body.on and e.get("source") == "stripe" and e.get("sub_id") and e.get("status") != "inactive":
+        await db.users.update_one({"_id": cid}, {"$set": {f"tools.{slug}.status": "inactive", f"tools.{slug}.updated_at": now_iso()}})
+        await _s(stripe.Subscription.cancel, e["sub_id"])
     return await billing_state(await rebalance_discount(cid))
 
 

@@ -4,26 +4,33 @@ import { http, errText, num } from "@/lib/api";
 import { Block } from "@/components/app/Ui";
 import { useTestTools } from "@/lib/meta";
 
+const today = () => new Date().toISOString().slice(0, 10);
+export const freeOf = (u, slug) => {
+  const f = u?.free_access?.[slug];
+  if (f) return !f.until || f.until >= today() ? f : null;
+  const e = u?.tools?.[slug];
+  return e?.source === "comp" && e?.status === "active" ? { until: null } : null;
+};
+export const activeToolCount = (u) => [...new Set([...Object.keys(u?.tools || {}), ...Object.keys(u?.free_access || {})])]
+  .filter((s) => ["active", "canceling"].includes(u.tools?.[s]?.status) || freeOf(u, s)).length;
 const STATUS = { active: "Active", canceling: "Ends at period end", payment_issue: "Payment issue", inactive: "Off" };
 export const isOn = (e) => ["active", "canceling"].includes(e?.status);
 const e_status_ok = (e) => e?.status !== "payment_issue";
 
-const ToolRow = ({ t, e, uid, call, trial }) => {
+const ToolRow = ({ t, e, uid, call, trial, free }) => {
   const [confirm, setConfirm] = useState(false);
-  const revoke = () => call(() => http.post(`/admin/clients/${uid}/tools/${t.slug}/comp`, { on: false }), `${t.name} revoked.`).then(() => setConfirm(false));
-  const paid = e?.source === "stripe";
+  const revoke = () => call(() => http.post(`/admin/clients/${uid}/tools/${t.slug}/comp`, { on: false }), `${t.name} subscription cancelled.`).then(() => setConfirm(false));
+  const paid = e?.source === "stripe" && isOn(e);
   return (
   <li className="py-4 border-b border-rule grid grid-cols-12 gap-3 items-center" data-testid={`admin-tool-row-${t.slug}`}>
     <p className="col-span-12 sm:col-span-4 display text-xl">{t.name}</p>
     <p className="col-span-6 sm:col-span-4 font-mono text-xs" data-testid={`admin-tool-status-${t.slug}`}>
-      {!isOn(e) && trial ? "Free trial" : STATUS[e?.status] || "Off"}{e?.source ? ` · ${e.source === "comp" ? "comped" : "Stripe"}` : ""}
+      {free && !paid ? (free.until ? `Free access until ${free.until}` : "Free access") : !isOn(e) && trial ? "Free trial" : STATUS[e?.status] || "Off"}{paid ? " · Stripe" : ""}
     </p>
     <div className="col-span-6 sm:col-span-4 flex justify-end gap-2">
-      {!isOn(e) && <button onClick={() => call(() => http.post(`/admin/clients/${uid}/tools/${t.slug}/comp`, { on: true }), `${t.name} comped.`)}
-        className="btn-line !py-2" data-testid={`admin-tool-comp-${t.slug}`}>Comp</button>}
-      {isOn(e) && <button onClick={() => (paid && !confirm ? setConfirm(true) : revoke())}
+      {paid && <button onClick={() => (!confirm ? setConfirm(true) : revoke())}
         className={`btn border !py-2 ${confirm ? "bg-vermilion text-sheet border-vermilion" : "border-ink/40"}`} data-testid={`admin-tool-revoke-${t.slug}`}>
-        {confirm ? "Confirm: cancel subscription" : "Revoke"}</button>}
+        {confirm ? "Confirm: cancel subscription" : "Cancel subscription"}</button>}
     </div>
   </li>
   );
@@ -77,7 +84,7 @@ export const AdminPlanTools = ({ data, reload }) => {
   const testTools = useTestTools();
   useEffect(() => { http.get("/tools/catalog").then(({ data: c }) => setCatalog(c)); }, []);
   const call = async (fn, msg) => { try { await fn(); toast(msg); reload(); } catch (e) { toast(errText(e)); } };
-  const active = catalog.filter((t) => isOn(u.tools?.[t.slug])).length;
+  const active = catalog.filter((t) => isOn(u.tools?.[t.slug]) || freeOf(u, t.slug)).length;
   return (
     <Block n="00" title="Tools & billing" testid="admin-plan-tools">
       <dl className="grid grid-cols-2 sm:grid-cols-4 border-y border-ink">
@@ -89,7 +96,7 @@ export const AdminPlanTools = ({ data, reload }) => {
         ))}
       </dl>
       <ul className="mt-4" data-testid="admin-tool-list">
-        {catalog.map((t) => <ToolRow key={t.slug} t={t} e={u.tools?.[t.slug]} uid={u.id} call={call}
+        {catalog.map((t) => <ToolRow key={t.slug} t={t} e={u.tools?.[t.slug]} uid={u.id} call={call} free={freeOf(u, t.slug)}
           trial={u.trial?.status === "running" && u.trial.ends_at > new Date().toISOString() && e_status_ok(u.tools?.[t.slug])} />)}
       </ul>
       <TrialAdmin u={u} call={call} />

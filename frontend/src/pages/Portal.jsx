@@ -7,6 +7,7 @@ import { Pill, Empty, Block, Figure } from "@/components/app/Ui";
 import { SavingsChart } from "@/components/app/SavingsChart";
 import { Thread } from "@/components/app/Thread";
 import { CatalogGrid } from "@/components/app/Catalog";
+import { activeToolCount } from "@/components/app/AdminPlanTools";
 import { useCatalog } from "@/pages/Automations";
 import { TrialBanner } from "@/components/app/Trial";
 
@@ -27,7 +28,7 @@ export function PortalLayout() {
     ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/quotes", "Quotes", "quotes"], ["/portal/chaser", "Invoice chaser", "chaser"], ["/portal/onboarding", "Onboarding", "onboarding"], ["/portal/appointments", "Appointments", "appointments"], ["/portal/crm", "CRM entry", "crm"], ["/portal/ops-report", "Weekly report", "ops-report"], ["/portal/triage", "Support triage", "triage"],
     ["/portal/profile", "Business profile", "profile"], ["/portal/billing", "Tools & billing", "billing"],
   ];
-  const n = Object.values(data.user.tools || {}).filter((e) => ["active", "canceling"].includes(e?.status)).length;
+  const n = activeToolCount(data.user);
   const plan = n ? ` · ${n} tool${n > 1 ? "s" : ""} active` : "";
   return <Shell testid="portal-page" prefix="portal" tabs={tabs} ctx={{ data, reload }}
     head={<><AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" /><TrialBanner /></>} />;
@@ -100,7 +101,7 @@ export function PortalMenu() {
   const items = useCatalog();
   return (
     <Block n="·" title="Automation menu" testid="portal-menu">
-      <p className="mb-6 text-ink-2 max-w-2xl">Fixed setup price, small monthly upkeep. Request one and we'll scope it with you; nothing is charged until you approve a quote.</p>
+      <p className="mb-6 text-ink-2 max-w-2xl">Every tool has a one-time setup fee, then a monthly price. Open any tool you already have, including everything in your free trial, and buy only the ones you want to keep.</p>
       {items === null ? <p className="kicker">Loading…</p> : <CatalogGrid items={items} />}
     </Block>
   );
