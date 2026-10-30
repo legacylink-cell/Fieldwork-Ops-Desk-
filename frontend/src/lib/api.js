@@ -3,6 +3,20 @@ import axios from "axios";
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const http = axios.create({ baseURL: API, timeout: 95000, withCredentials: true });
 
+// First-party browser id: links anonymous audit and demo attempts to a lead once the same browser gives an email.
+const browserId = () => {
+  try {
+    let b = localStorage.getItem("fw-bid");
+    if (!b) { b = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, ""); localStorage.setItem("fw-bid", b); }
+    return b;
+  } catch { return null; }
+};
+http.interceptors.request.use((cfg) => {
+  const b = browserId();
+  if (b) cfg.headers["X-Fw-Browser"] = b;
+  return cfg;
+});
+
 const NO_REFRESH = /\/auth\/(login|register|refresh|logout|forgot|reset)/;
 let refreshing = null;
 http.interceptors.response.use(

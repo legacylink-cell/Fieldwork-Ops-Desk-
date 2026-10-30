@@ -11,7 +11,7 @@ PURE_TEST = ("test_feeds", "ops_seed", "demo_bots", "demo_runs", "login_attempts
 EMAIL_FIELDS = ("email", "to", "recipient", "from", "from_email", "customer_email", "_id")
 
 
-REMAINING = ("leads", "requests", "messages", "email_log", "conversations", "triage_msgs", "quotes", "chase_invoices",
+REMAINING = ("leads", "touchpoints", "lead_meta", "requests", "messages", "email_log", "conversations", "triage_msgs", "quotes", "chase_invoices",
              "appointments", "crm_records", "trial_claims", "payment_transactions")
 
 

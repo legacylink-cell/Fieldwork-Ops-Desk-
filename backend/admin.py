@@ -1,9 +1,9 @@
 import re
 import asyncio
 import secrets
-from typing import List, Optional, Type, Literal
+from typing import List, Optional, Type
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 from pymongo.errors import DuplicateKeyError
 
@@ -40,11 +40,11 @@ def merge_validate(model_in: Type[BaseModel], current: dict, patch: BaseModel) -
 @router.get("/overview")
 async def overview():
     leads, clients, open_req, unread = await asyncio.gather(
-        db.leads.count_documents({}), db.users.count_documents({"role": "client", "disabled_at": {"$exists": False}}),
+        db.touchpoints.distinct("email", {"email": {"$ne": None}}), db.users.count_documents({"role": "client", "disabled_at": {"$exists": False}}),
         db.requests.count_documents({"status": {"$nin": ["Live", "Declined"]}}),
         db.messages.count_documents({"sender": "client", "read_by_admin": False}),
     )
-    return {"leads": leads, "clients": clients, "open_requests": open_req, "unread_messages": unread}
+    return {"leads": len(leads), "clients": clients, "open_requests": open_req, "unread_messages": unread}
 
 
 class LeadRow(BaseModel):
@@ -57,13 +57,6 @@ class LeadRow(BaseModel):
     source: str
     report_id: Optional[str] = None
     created_at: str
-
-
-@router.get("/leads", response_model=List[LeadRow])
-async def admin_leads(source: Optional[Literal["audit", "contact"]] = None, limit: int = Query(200, ge=1, le=1000)):
-    q = {"source": source} if source else {}
-    docs = await db.leads.find(q).sort("created_at", -1).to_list(limit)
-    return [LeadRow(id=str(d.pop("_id")), **{k: v for k, v in d.items() if k in LeadRow.model_fields}) for d in docs]
 
 
 # ---------- clients ----------
@@ -118,6 +111,9 @@ async def create_client(body: ClientCreate):
         await db.users.insert_one(doc)
     except DuplicateKeyError:
         raise HTTPException(409, "An account with this email already exists")
+    from leads import record
+    await record("signup", email=email, key=f"signup:{user.id}", name=user.name, company=user.company, at=user.created_at,
+                 detail={"method": "Added by admin"})
     return user
 
 

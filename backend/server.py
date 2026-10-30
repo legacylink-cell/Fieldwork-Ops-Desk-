@@ -44,6 +44,7 @@ from crm import router as crm_router, ensure_crm_indexes
 from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
 from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
 from connect import router as connect_router, public as connect_public, ensure_connect_indexes
+from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
 from inbound import imap_loop
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
@@ -488,15 +489,18 @@ async def upsert_audit_lead(req: AuditRequest, report_id: Optional[str] = None) 
 
 
 @api.post("/audit", response_model=AuditResponse)
-async def create_audit(req: AuditRequest):
+async def create_audit(req: AuditRequest, request: Request):
     if not EMAIL_RE.match(req.email.strip()):
         raise HTTPException(422, EMAIL_ERROR)
     if not req.attempt_id:
         req.attempt_id = str(uuid.uuid4())
     await upsert_audit_lead(req)
+    who = dict(email=req.email, request=request, url=req.website_url, name=req.name, company=req.company_name)
+    await record_touch("audit_started", key=f"audit_started:{req.attempt_id}", detail={"step": "submitted", "model": req.model}, **who)
     report = await generate_report(req)
     await db.reports.insert_one(report.to_mongo())
     await upsert_audit_lead(req, report.id)
+    await record_touch("audit", key=f"audit:{report.id}", detail={"report_id": report.id}, **who)
     return AuditResponse(report_id=report.id, url_path=f"/report/{report.id}")
 
 
@@ -517,7 +521,7 @@ async def get_report(report_id: str):
 
 
 @api.post("/contact", response_model=Lead, response_model_by_alias=False, status_code=201)
-async def create_contact(req: ContactRequest):
+async def create_contact(req: ContactRequest, request: Request):
     errors = {}
     if not req.name.strip():
         errors["name"] = "Tell us your name."
@@ -533,6 +537,8 @@ async def create_contact(req: ContactRequest):
                 phone=req.phone.strip()[:40], message=req.message.strip()[:5000], source="contact", created_at=now_iso())
     res = await db.leads.insert_one(lead.to_mongo())
     lead.id = str(res.inserted_id)
+    await record_touch("contact", email=lead.email, request=request, key=f"contact:{lead.id}", name=lead.name, company=lead.company,
+                       detail={"message": lead.message[:1000], "phone": lead.phone})
     return lead
 
 
@@ -573,6 +579,8 @@ app.include_router(ops_admin)
 app.include_router(triage_router)
 app.include_router(triage_admin)
 app.include_router(connect_router)
+app.include_router(leads_admin)
+app.include_router(leads_public)
 app.include_router(connect_public)
 
 
@@ -608,6 +616,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+async def _backfill_leads():
+    try:
+        logger.info("Leads backfill: %d records checked", await backfill_leads())
+    except Exception:
+        logger.exception("Leads backfill failed")
+
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
@@ -730,6 +746,8 @@ async def seed_sample_report():
 
 @app.on_event("startup")
 async def on_startup():
+    await ensure_lead_indexes()
+    asyncio.create_task(_backfill_leads())
     await db.leads.create_index("created_at")
     await db.leads.create_index("attempt_id", sparse=True)
     await db.leads.create_index("email")

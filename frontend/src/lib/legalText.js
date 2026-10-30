@@ -8,7 +8,8 @@ export const PRIVACY = {
     ["What we collect", [
       "We only collect what we need to run the service:",
       [
-        "Audit answers: your company name, industry, team size, hourly cost, the tools you use, the time your team spends on each task, your website address, and the name and email you give us to save the report.",
+        "Audit answers: your company name, industry, team size, hourly cost, the tools you use, the time your team spends on each task, your website address, and the name and email you give us to save the report, including answers you enter before finishing, so we can see where an audit stopped.",
+        "Try it demo: the website address you enter and when you ran it.",
         "Contact and lead details: the name, email, company, phone number and message you send through our contact form or booking page.",
         "Account data: your name, company, email, a securely hashed password, your plan and billing status. We never see or store full card numbers.",
         "Chatbot conversations: messages exchanged with chat assistants on our site and on our clients' sites, plus any contact details a visitor chooses to share.",
@@ -21,6 +22,7 @@ export const PRIVACY = {
         "To produce your audit report, ROI figures and drafts you ask for.",
         "To run your account, portal, chat assistant and follow-up sequences.",
         "To reply to you, schedule calls and send emails you asked for or that relate to your account.",
+        "To follow up on interest you've shown in Fieldwork, such as a sign-up, audit, demo or booked call.",
         "To bill subscriptions and keep records the law requires.",
         "To keep the service secure, prevent abuse and fix problems.",
       ],
@@ -42,7 +44,7 @@ export const PRIVACY = {
       "If you chatted with a client's assistant or received a follow-up email from a client, please contact that business first about your data. We will help them answer your request. Every follow-up email includes an unsubscribe link, and we honour it straight away.",
     ]],
     ["Cookies", [
-      "We use essential cookies only: the ones that keep you signed in and keep the service secure. We do not use advertising or tracking cookies. If you book a 20-minute discovery call, the scheduling provider may set its own essential cookies inside its booking window.",
+      "We use essential cookies only: the ones that keep you signed in and keep the service secure. We do not use advertising or tracking cookies. If you book a 20-minute discovery call, the scheduling provider may set its own essential cookies inside its booking window. We also store a random ID in your browser so that, if you later give us your email, we can connect it to audits or demos you started earlier. It isn't shared with anyone or used for advertising. Clearing your browser storage removes it.",
     ]],
     ["How long we keep it", [
       "We keep account data while your account is open and for a reasonable period afterwards to meet legal, tax and accounting duties. Audit reports and leads are kept until you or the client asks us to delete them, or until they are no longer needed. Tool history is limited to recent items. Logs are kept for a short period for security.",

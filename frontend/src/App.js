@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Layout } from "@/components/site/Layout";
+import { ScrollToTop } from "@/components/site/ScrollToTop";
 import { AuthProvider } from "@/context/AuthContext";
 import { RequireRole } from "@/components/auth/Auth";
 import Home from "@/pages/Home";
@@ -147,6 +148,7 @@ function AppRoutes() {
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <Toaster
           position="bottom-left"

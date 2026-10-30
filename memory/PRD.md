@@ -125,3 +125,10 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - user.free_access {slug: {until|null, by, at}}; tool_active/in_trial honour it (paid limits, no trial caps); legacy comp counted as lifetime.
 - Admin endpoints GET/PUT/POST /api/admin/clients/{cid}/free-access[/slug|/all]; free_access_log audit; Stripe never touched; data kept when off.
 - Client billing status "included" with "Included, no end date"/"Included until {date}", no button; ToolGate, Automation menu and active-tool counts include free access.
+
+## Phase 16: Unified admin Leads (2026-10-30)
+- backend/leads.py: touchpoints collection (source signup/audit_started/audit/demo/contact/booking, email or anonymous browser_id, url, detail) + lead_meta (status, notes) keyed by email. record() never raises.
+- Capture: register + admin-created clients, POST /api/audit/attempt on each audit step (and at submit, before generation), audit after report, /api/demo, /api/contact, POST /api/leads/calcom (HMAC if CALCOM_WEBHOOK_SECRET). Calculator mailto intentionally not captured.
+- X-Fw-Browser header (localStorage fw-bid) links anonymous attempts to a later email. Idempotent startup backfill of users, leads, demo_runs.
+- Admin /api/admin/leads (people, anonymous, export.csv, person/{email} GET/PUT); overview Leads = unique emails; cleanup counts touchpoints/lead_meta.
+- Privacy wording change pending orchestrator decision (unfinished audits, demo URLs, browser id).

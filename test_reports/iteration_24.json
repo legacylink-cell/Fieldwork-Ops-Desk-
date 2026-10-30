@@ -1,0 +1,32 @@
+{
+  "summary": "Phase 16 unified admin Leads tested end to end. Backend: main agent's test_phase16_leads.py 5/5 passed, plus a new test_phase16_leads_extra.py 11/11 passed (all 5 admin leads endpoints 403 for client and 401 without auth, design@mozeid.com Sign-up/Account, 422/404 validation, anonymous demo then register with the same X-Fw-Browser links and leaves Anonymous, admin-created client recorded as Sign-up 'Added by admin', overview leads equals unique people, case-insensitive dedupe, source filter matches CSV rows, bad browser header ignored). UI (Playwright, real browser): JRN-241 audit step 1 (URL + company) then Next shows 'Audit started' with the URL in Anonymous attempts. JRN-242 full audit with email produced a report (about 30s) and one lead with Audit + Audit started, both linked by browser id. JRN-243 /try demo shows in Anonymous with the URL, and after /signup in the same browser it moves into the lead timeline. JRN-244 signup + contact with the same email gives 1 row, sources Audit started, Try it demo, Sign-up, Contact form. JRN-245 status Contacted + note persisted after reload. JRN-246 source filter, search and Export CSV download match the visible rows exactly. JRN-248 at 390px: scrollWidth 390, no sideways scroll, no en/em dashes. Overview Leads 380 equals Leads count 380. Webhook URL shown. All test data cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/audit + POST /api/audit/attempt", "issue": "Race at final submit. Audit.jsx next() on the last step fires /audit/attempt (step 'finish') and submit() (/audit) at the same time. The two $set detail writes race, and whichever lands last wins, so detail.step was 'finish' rather than 'submitted' in my run. Every $set of detail also drops the answers saved earlier ('submitted' carries no answers). Cosmetic, because the report keeps the answers."},
+      {"endpoint": "POST /api/leads/calcom", "issue": "If the payload has neither uid nor bookingId, the key becomes 'booking:None:<email>', so different bookings for that attendee overwrite each other."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase16_leads.py", "/app/backend/tests/test_phase16_leads_extra.py", "/app/test_reports/pytest/p16.xml", "/app/test_reports/pytest/p16x.xml"],
+  "action_items": [
+    "Optional: on the final step, skip the /audit/attempt post (submit already records audit_started), or merge detail with $set on 'detail.step'/'detail.model' instead of replacing the whole detail",
+    "Optional: give Cal.com bookings without uid/bookingId a fallback key (e.g. startTime) or no key"
+  ],
+  "critical_code_review_comments": [
+    "record() wraps everything, including browser_id/client_ip, in try/except and logs. REQ-611 is met by code review only. It was not fault-injected live.",
+    "Browser-id linking trusts the client header: anyone who sets someone's X-Fw-Browser can claim that browser's anonymous attempts. This is low risk for admin-only data, but worth knowing.",
+    "people() loads every touchpoint into memory on each list, search and export call. Fine at roughly 400 leads. Add aggregation or paging if this grows into the thousands.",
+    "The lead row 'website' shows the last URL seen (e.g. the demo URL), not the company site from the audit. This is a design choice, not a bug."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase16_leads_extra.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% (JRN-240..248 verified)"},
+  "seed_data_creation": "None kept. Cleaned up: test users delivered+p16uiq7/p16uiw3@resend.dev and the extra-test users, their touchpoints (by email, browser id and URL), lead_meta, leads, demo_runs and report S8DbzyoGyrd6.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n0 when adding -s (pytest.ini adds xdist). The audit LLM takes about 30s. Lead row testids replace non-alphanumerics with '-', e.g. delivered+x@resend.dev becomes lead-row-delivered-x-resend-dev. design@mozeid.com shows account 'Account' (legacy, no trial)."
+}

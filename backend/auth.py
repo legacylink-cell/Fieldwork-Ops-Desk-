@@ -127,7 +127,7 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/register", response_model=AuthOut, response_model_by_alias=False, status_code=201)
-async def register(body: RegisterIn, response: Response):
+async def register(body: RegisterIn, response: Response, request: Request):
     email = body.email.strip().lower()
     if not body.name.strip():
         raise HTTPException(422, "Tell us your name")
@@ -145,6 +145,9 @@ async def register(body: RegisterIn, response: Response):
     doc["password_hash"] = hash_password(body.password)
     doc["email_verified"] = False
     await db.users.insert_one(doc)
+    from leads import record
+    await record("signup", email=email, request=request, key=f"signup:{user.id}", name=user.name, company=user.company,
+                 at=user.created_at, detail={"method": "Email and password"})
     from trial import send_verification
     await send_verification(doc)
     user.email_verified = False

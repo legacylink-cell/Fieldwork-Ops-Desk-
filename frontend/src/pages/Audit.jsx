@@ -122,6 +122,12 @@ export default function Audit() {
     const e = stepErrors(STEPS[step].key, a);
     setErrors(e);
     if (Object.keys(e).length) return;
+    const attempt_id = a.attempt_id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    if (!a.attempt_id) setA((p) => ({ ...p, attempt_id }));
+    if (step < STEPS.length - 1 && (a.website_url.trim() || a.email.trim() || a.company_name.trim())) {
+      const { email, name, company_name, website_url, model, ...answers } = buildPayload({ ...a, attempt_id });
+      http.post("/audit/attempt", { attempt_id, email: email || null, name, company_name, website_url, model, step: STEPS[step].key, answers }).catch(() => {});
+    }
     if (step === STEPS.length - 1) submit(); else setStep(step + 1);
   };
 

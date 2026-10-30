@@ -13,6 +13,7 @@ import { ProdCleanup } from "@/components/app/ProdCleanup";
 import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
 import { FreeAccess } from "@/components/app/FreeAccess";
+import { AdminLeadsView } from "@/components/app/AdminLeadsView";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -53,35 +54,7 @@ export function AdminOverview() {
 }
 
 export function AdminLeads() {
-  const [source, setSource] = useState("");
-  const fetcher = useMemo(() => get(`/admin/leads${source ? `?source=${source}` : ""}`), [source]);
-  const { data } = useLoader(fetcher);
-  return (
-    <Block n="·" title="Leads" testid="admin-leads" right={
-      <div className="flex gap-2">{[["", "All"], ["audit", "Audit"], ["contact", "Contact"]].map(([v, l]) => (
-        <button key={l} onClick={() => setSource(v)} className={`btn !py-1.5 !px-3 !text-xs border ${source === v ? "bg-ink text-paper border-ink" : "border-ink/40"}`} data-testid={`admin-leads-filter-${l.toLowerCase()}`}>{l}</button>
-      ))}</div>}>
-      {!data ? <p className="kicker">Loading…</p> : data.length === 0 ? <Empty testid="admin-leads-empty">No leads yet.</Empty> : (
-        <div className="overflow-x-auto border border-ink bg-sheet">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead><tr className="border-b border-ink text-left font-mono text-[11px] uppercase tracking-[0.12em] text-ink-2">
-              {["Date", "Source", "Name / email", "Company", "Detail"].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
-            <tbody>{data.map((l) => (
-              <tr key={l.id} className="border-b border-rule align-top" data-testid={`admin-lead-${l.id}`}>
-                <td className="p-3 font-mono whitespace-nowrap">{fmtDate(l.created_at)}</td>
-                <td className="p-3"><Pill status={l.source === "audit" ? "Audit" : "Contact"} testid={`admin-lead-${l.id}-source`} /></td>
-                <td className="p-3"><p className="font-semibold">{l.name || "-"}</p><p className="text-ink-2 break-all">{l.email}</p></td>
-                <td className="p-3">{l.company || "-"}</td>
-                <td className="p-3 max-w-[320px]">
-                  {l.report_id ? <Link to={`/report/${l.report_id}`} className="underline underline-offset-4 text-vermilion" data-testid={`admin-lead-${l.id}-report-link`}>View report {l.report_id}</Link>
-                    : l.source === "audit" ? <span className="text-ink-3">Report not generated</span> : <span className="text-ink-2 line-clamp-3">{l.message}</span>}
-                </td>
-              </tr>))}</tbody>
-          </table>
-        </div>
-      )}
-    </Block>
-  );
+  return <AdminLeadsView />;
 }
 
 const CLIENT_FIELDS = [

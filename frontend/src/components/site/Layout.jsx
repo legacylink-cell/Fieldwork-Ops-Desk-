@@ -19,7 +19,6 @@ const privateTitle = (path) => {
 export const Layout = () => {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
     const meta = SEO.routes[path];
     document.title = meta ? meta.title : privateTitle(path);

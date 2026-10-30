@@ -583,7 +583,9 @@ async def create_demo(body: DemoIn, request: Request):
     now = datetime.now(timezone.utc)
     if await db.demo_runs.count_documents({"ip": ip, "at": {"$gte": now - timedelta(hours=1)}}) >= DEMO_PER_HOUR:
         raise HTTPException(429, DEMO_LIMIT)
-    await db.demo_runs.insert_one({"ip": ip, "at": now, "url": body.url[:500]})
+    run = await db.demo_runs.insert_one({"ip": ip, "at": now, "url": body.url[:500]})
+    from leads import record
+    await record("demo", request=request, key=f"demo:{run.inserted_id}", url=body.url)
     pages = await crawl(body.url, max_pages=6, deadline=20)
     if not pages:
         raise HTTPException(422, "We couldn't read that site. Try another address")
