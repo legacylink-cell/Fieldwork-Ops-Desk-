@@ -145,17 +145,30 @@ async def seed_owner_admin():
     logger.info("Created owner admin account")
 
 
+async def owner_claimed() -> bool:
+    """The real owner has set their own password here, so this database is live."""
+    return bool(await db.users.find_one({"email": os.environ["OWNER_ADMIN_EMAIL"].lower(), "role": "admin",
+                                         "owner_claimed_at": {"$exists": True}}, {"_id": 1}))
+
+
+async def disable_old_admin():
+    old = os.environ.get("ADMIN_EMAIL", "").lower()
+    if old and old != os.environ["OWNER_ADMIN_EMAIL"].lower():
+        # Disable (never delete) the old test admin: no admin role, no password, sessions revoked.
+        r = await db.users.update_many({"email": old, "$or": [{"role": "admin"}, {"password_hash": {"$exists": True}}]},
+                                       {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
+                                        "$unset": {"password_hash": ""}, "$inc": {"token_version": 1}})
+        if r.modified_count:
+            logger.warning("Disabled old test admin account")
+
+
 async def run_seeds():
     await seed_owner_admin()
-    if IS_PROD:
-        # Production: catalog sync only. No demo or test data, ever.
+    if IS_PROD or await owner_claimed():
+        # Live database: catalog sync only. No demo or test data, ever.
         await seed_catalog()
         await sync_catalog()
-        old = os.environ.get("ADMIN_EMAIL", "").lower()
-        if old and old != os.environ["OWNER_ADMIN_EMAIL"].lower():
-            # Disable (never delete) the old test admin: no admin role, no password.
-            await db.users.update_many({"email": old, "role": "admin"}, {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
-                                                                         "$unset": {"password_hash": ""}})
+        await disable_old_admin()
         await db.users.update_many({"test_timing": True}, {"$set": {"test_timing": False}})
         return
     await seed_admin()

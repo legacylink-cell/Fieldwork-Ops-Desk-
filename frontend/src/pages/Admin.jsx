@@ -9,6 +9,7 @@ import { CrudList } from "@/components/app/CrudList";
 import { AdminPlanTools } from "@/components/app/AdminPlanTools";
 import { StripeStatus } from "@/components/app/StripeStatus";
 import { MailerStatus } from "@/components/app/MailerStatus";
+import { ProdCleanup } from "@/components/app/ProdCleanup";
 import { TempPassword } from "@/components/app/TempPassword";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
@@ -41,6 +42,7 @@ export function AdminOverview() {
       ))}
     </div>
     <StripeStatus />
+    <ProdCleanup />
     <MailerStatus />
     </>
   );

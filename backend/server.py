@@ -621,6 +621,44 @@ async def edge_rules(request: Request, call_next):
 async def meta():
     return {"test_tools": not IS_PROD}
 
+
+CLEANUP_ON = IS_PROD or os.environ.get("ALLOW_PROD_CLEANUP", "").strip().lower() == "true"
+CONFIRM_PHRASE = "DELETE TEST DATA"
+
+
+class CleanupIn(BaseModel):
+    confirm: str = ""
+
+
+def _cleanup(user, apply: bool):
+    if not CLEANUP_ON:
+        raise HTTPException(404, "Not Found")
+    from pymongo import MongoClient
+    from cleanup import run
+    sync = MongoClient(os.environ["MONGO_URL"])
+    try:
+        return run(sync[os.environ["DB_NAME"]], apply=apply) | {"is_owner": user.email == os.environ["OWNER_ADMIN_EMAIL"].lower(),
+                                                              "owner_email": os.environ["OWNER_ADMIN_EMAIL"].lower()}
+    finally:
+        sync.close()
+
+
+@app.get("/api/admin/prod-cleanup")
+async def prod_cleanup_preview(user=Depends(require_admin)):
+    return await asyncio.to_thread(_cleanup, user, False)
+
+
+@app.post("/api/admin/prod-cleanup")
+async def prod_cleanup_apply(body: CleanupIn, user=Depends(require_admin)):
+    if not CLEANUP_ON:
+        raise HTTPException(404, "Not Found")
+    if user.email != os.environ["OWNER_ADMIN_EMAIL"].lower():
+        raise HTTPException(403, f"Only {os.environ['OWNER_ADMIN_EMAIL']} can run the cleanup")
+    if body.confirm.strip() != CONFIRM_PHRASE:
+        raise HTTPException(422, f'Type "{CONFIRM_PHRASE}" to confirm')
+    logger.warning("Production cleanup run by %s", user.email)
+    return await asyncio.to_thread(_cleanup, user, True)
+
 SAMPLE_REQUEST = AuditRequest(
     email="sample@fieldwork.example",
     company_name="Halden & Sons Plumbing",

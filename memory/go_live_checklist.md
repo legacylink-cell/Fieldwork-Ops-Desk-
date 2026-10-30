@@ -19,6 +19,12 @@
 
 Preview keeps `APP_ENV=preview` (default) so test fixtures, demo clients and the old test admin keep working.
 
+## URGENT: first deploy went out with preview settings
+The live site reported {"test_tools": true}, and the old admin and demo logins worked. Fix:
+1. Set APP_ENV=production on the deployment, or at minimum ALLOW_PROD_CLEANUP=true, then redeploy.
+2. Go to https://fieldworkopsdesk.com/forgot-password, reset hello@fieldworkopsdesk.com and set your own password. This alone disables admin@fieldwork.co, revokes its sessions and stops demo seeding on every later restart, whatever APP_ENV says.
+3. Sign in as hello@, open Admin > Production cleanup, check the counts, type DELETE TEST DATA and click Apply cleanup.
+
 ## 2. Order of steps
 1. Set the secrets above on the deployment (APP_ENV=production first).
 2. Deploy. On startup production only syncs the catalog, creates the owner admin `hello@fieldworkopsdesk.com` with a random unknown password, deletes the old test admin, and generates the public sample audit report. No demo data is seeded.

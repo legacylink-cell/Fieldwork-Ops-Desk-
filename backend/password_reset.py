@@ -145,9 +145,13 @@ async def reset(body: ResetIn):
         raise HTTPException(400, MSG_EXPIRED)
     await db.users.update_one({"_id": uid}, {"$set": {"password_hash": hash_password(body.password)},
                                             "$addToSet": {"providers": "password"}, "$inc": {"token_version": 1}})
-    user = await db.users.find_one({"_id": uid}, {"email": 1})
+    user = await db.users.find_one({"_id": uid}, {"email": 1, "role": 1})
     if user:
         await db.login_attempts.delete_many({"identifier": {"$regex": f":{re.escape(user['email'])}$"}})
+        if user.get("role") == "admin" and user["email"] == os.environ["OWNER_ADMIN_EMAIL"].lower():
+            from seed import disable_old_admin
+            await db.users.update_one({"_id": uid}, {"$set": {"owner_claimed_at": datetime.now(timezone.utc).isoformat()}})
+            await disable_old_admin()
     return {"message": MSG_DONE}
 
 
