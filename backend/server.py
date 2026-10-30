@@ -4,6 +4,8 @@ import json
 import time
 import uuid
 import socket
+import hashlib
+from pathlib import Path
 import secrets
 import asyncio
 import logging
@@ -617,9 +619,20 @@ async def edge_rules(request: Request, call_next):
     return await call_next(request)
 
 
+def _build_id() -> str:
+    h = hashlib.sha1()
+    for p in sorted(Path(__file__).parent.glob("*.py")):
+        h.update(p.name.encode() + p.read_bytes())
+    return h.hexdigest()[:10]
+
+
+BUILD = _build_id()
+STARTED_AT = now_iso()
+
+
 @app.get("/api/meta")
 async def meta():
-    return {"test_tools": not IS_PROD}
+    return {"test_tools": not IS_PROD, "build": BUILD, "started_at": STARTED_AT, "cleanup_panel": CLEANUP_ON}
 
 
 CLEANUP_ON = IS_PROD or os.environ.get("ALLOW_PROD_CLEANUP", "").strip().lower() == "true"

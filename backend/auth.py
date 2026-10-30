@@ -8,7 +8,7 @@ import jwt
 from fastapi import APIRouter, HTTPException, Request, Response, Depends
 from pydantic import BaseModel, Field
 
-from core import db, now_iso, EMAIL_RE, client_ip
+from core import db, now_iso, EMAIL_RE, client_ip, IS_PROD
 from models import User
 
 JWT_ALG = "HS256"
@@ -160,6 +160,8 @@ async def login(body: LoginIn, request: Request, response: Response):
     if att and att.get("locked_until") and datetime.fromisoformat(att["locked_until"]) > now:
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     doc = await db.users.find_one({"email": email})
+    if doc and IS_PROD and doc.get("suspended") and doc.get("disabled_at"):
+        doc = None
     if not doc or not doc.get("password_hash") or not verify_password(body.password, doc["password_hash"]):
         count = (att or {}).get("count", 0) + 1
         update = {"count": count, "updated_at": now.isoformat()}

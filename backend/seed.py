@@ -145,30 +145,38 @@ async def seed_owner_admin():
     logger.info("Created owner admin account")
 
 
+KNOWN_TEST_EMAILS = ("admin@fieldwork.co", "tom@haldenandsons.co", "maya@northsidedental.co", "sam@brightlinebikes.co",
+                     "delivered+juniper@resend.dev")
+TEST_KEYS = ("ADMIN_EMAIL", "DEMO_CLIENT_EMAIL", "NORTHSIDE_EMAIL", "BRIGHTLINE_EMAIL", "JUNIPER_EMAIL")
+
+
+def test_account_query() -> dict:
+    owner = os.environ["OWNER_ADMIN_EMAIL"].lower()
+    emails = {e.lower() for e in KNOWN_TEST_EMAILS} | {os.environ[k].lower() for k in TEST_KEYS if os.environ.get(k)}
+    return {"email": {"$ne": owner}, "$or": [{"email": {"$in": sorted(emails - {owner})}}, {"email": {"$regex": r"tscheck|@resend\.dev$", "$options": "i"}}]}
+
+
+async def disable_test_accounts():
+    """Disable (never delete) known test/demo accounts: no admin role, no password, suspended, sessions revoked."""
+    q = test_account_query() | {"$and": [{"$or": [{"role": "admin"}, {"password_hash": {"$exists": True}}, {"suspended": {"$ne": True}}]}]}
+    r = await db.users.update_many(q, {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
+                                       "$unset": {"password_hash": ""}, "$inc": {"token_version": 1}})
+    logger.warning("Disabled %d test/demo accounts", r.modified_count)
+
+
 async def owner_claimed() -> bool:
     """The real owner has set their own password here, so this database is live."""
     return bool(await db.users.find_one({"email": os.environ["OWNER_ADMIN_EMAIL"].lower(), "role": "admin",
                                          "owner_claimed_at": {"$exists": True}}, {"_id": 1}))
 
 
-async def disable_old_admin():
-    old = os.environ.get("ADMIN_EMAIL", "").lower()
-    if old and old != os.environ["OWNER_ADMIN_EMAIL"].lower():
-        # Disable (never delete) the old test admin: no admin role, no password, sessions revoked.
-        r = await db.users.update_many({"email": old, "$or": [{"role": "admin"}, {"password_hash": {"$exists": True}}]},
-                                       {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
-                                        "$unset": {"password_hash": ""}, "$inc": {"token_version": 1}})
-        if r.modified_count:
-            logger.warning("Disabled old test admin account")
-
-
 async def run_seeds():
     await seed_owner_admin()
     if IS_PROD or await owner_claimed():
         # Live database: catalog sync only. No demo or test data, ever.
+        await disable_test_accounts()
         await seed_catalog()
         await sync_catalog()
-        await disable_old_admin()
         await db.users.update_many({"test_timing": True}, {"$set": {"test_timing": False}})
         return
     await seed_admin()

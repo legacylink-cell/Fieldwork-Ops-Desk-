@@ -149,9 +149,9 @@ async def reset(body: ResetIn):
     if user:
         await db.login_attempts.delete_many({"identifier": {"$regex": f":{re.escape(user['email'])}$"}})
         if user.get("role") == "admin" and user["email"] == os.environ["OWNER_ADMIN_EMAIL"].lower():
-            from seed import disable_old_admin
+            from seed import disable_test_accounts
             await db.users.update_one({"_id": uid}, {"$set": {"owner_claimed_at": datetime.now(timezone.utc).isoformat()}})
-            await disable_old_admin()
+            await disable_test_accounts()
     return {"message": MSG_DONE}
 
 
