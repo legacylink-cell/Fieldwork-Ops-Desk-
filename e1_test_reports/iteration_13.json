@@ -1,0 +1,22 @@
+{
+  "iteration": 13,
+  "phase": "12",
+  "passed": 6,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {"type": "note", "severity": "low", "detail": "Stripe hosted checkout changed: payment method is now a radio list and the Link opt-in asks for a phone number. The older check p11-sale-alert-real-checkout fails on 'card-accordion-item-button' (hidden). The new p12-checkout-ledger handles this (force-click 'Card', untick #enableStripePass). Update p11's selectors the same way if you want it green again."},
+    {"type": "cleanup", "severity": "low", "detail": "Removed the 2 tscheck-p12sale checkouts (ledger rows, sale_alerts, users) and older tscheck-p11sale users, so the summary is back to 0 / $0 / $0 / $301. The 2 test-mode subscriptions still exist in the Stripe sandbox because the proxied key rejected direct stripe.Subscription.cancel. Their customers are gone from the app DB."},
+    {"type": "note", "severity": "low", "detail": "JRN-175: production mode (livemode=true only) was checked at the query level: injected live rows were ignored in preview. Production itself was not run. JRN-176 empty-state line: per the spec deviation it can't appear in preview (MRR $301). Its condition (empty = all zero) was reviewed in sales.py but not seen rendered."}
+  ],
+  "retest_needed": false,
+  "checks": [
+    {"criterion": "JRN-177 access control", "name": "test_tscheck_p12_sales.py::test_access_control", "lane": "backend", "status": "passed", "evidence": "GET /api/admin/sales-summary anon 401; tom (client) 403 with no mrr_cents in body; admin 200, ints, live_only=false"},
+    {"criterion": "JRN-173/174/175 refunds, month boundary, mode/currency separation", "name": "test_tscheck_p12_sales.py::test_ledger_refund_month_mode", "lane": "backend", "status": "passed", "evidence": "Injected tscheck rows: sale +1; revenue delta = 97900+7900(last month)-10000 refund; month delta = 97900-10000; livemode=true and EUR rows ignored. Rows removed afterwards. Repo tests/test_sales_summary.py: 5 passed"},
+    {"criterion": "JRN-171/172 MRR rules", "name": "test_tscheck_p12_sales.py::test_mrr_rules", "lane": "backend", "status": "passed", "evidence": "2 stripe tools +6800; 3 tools round(14700*0.85); canceling and payment_issue excluded; comp and livemode=true excluded. The preview's $301 matches the DB: 3x(29+39) tscheck-p8disc + 2x29 p8fail + 39 p8buy"},
+    {"criterion": "JRN-170 strip shows four numbers", "name": "admin-sales-strip-values", "lane": "browser", "status": "passed", "evidence": "The strip sits above the counters and matches the API {total_sales:0, revenue 0, month 0, mrr 30100}: shows 0/$0/$0/$301, the 'Preview shows test sales only' note, and no empty line (empty=false)"},
+    {"criterion": "JRN-176 error state", "name": "admin-sales-error-state", "lane": "browser", "status": "passed", "evidence": "Summary route forced to 500: 'Sales numbers are unavailable right now.' shown, admin-overview counters still render"},
+    {"criterion": "JRN-178 mobile", "name": "admin-sales-mobile", "lane": "browser", "status": "passed", "evidence": "At 390px, scrollWidth <= 390 and no en/em dashes in the strip"},
+    {"criterion": "JRN-165 regression + ledger via real checkout", "name": "p12-checkout-ledger", "lane": "browser", "status": "passed", "evidence": "Real Stripe test checkout (4242) for Review Replies: total_sales +1, revenue +63900 ($600 setup + $39), month +63900, MRR +3900; the reload of the confirmation page didn't double count (1 sale, 1 inv row per session); exactly 1 sale_alerts doc with message_id, subject '[TEST] New sale: Review Replies for tscheck-p12sale-...'"}
+  ]
+}

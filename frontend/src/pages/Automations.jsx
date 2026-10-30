@@ -5,6 +5,7 @@ import { http, errText, money, num } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
 import { TrialCta } from "@/components/site/TrialCta";
 import { CatalogGrid } from "@/components/app/Catalog";
+import { usePricingRules, bundleShort } from "@/lib/pricing";
 
 export const useCatalog = () => {
   const [items, setItems] = useState(null);
@@ -14,11 +15,12 @@ export const useCatalog = () => {
 
 export default function Automations() {
   const items = useCatalog();
+  const rules = usePricingRules();
   return (
     <div data-testid="automations-page">
       <PageHero n="08" label="Done-for-you automations" testid="automations-hero"
         title={<>The menu. <em className="font-normal">Pick only</em> what you need.</>}
-        intro="Every tool here is built and running today. One setup fee, then monthly, with an honest estimate of the hours it gives back. 15% off every monthly price once you run 3 or more."
+        intro={`Every tool here is built and running today. One setup fee, then monthly, with an honest estimate of the hours it gives back. ${bundleShort(rules)}`}
         aside={<TrialCta testid="automations-trial" className="mt-6" btn="btn-accent" />} />
       <section className="wrap">
         {items === null ? <p className="kicker min-h-[150vh]">Loading the menu…</p> : <CatalogGrid items={items} />}

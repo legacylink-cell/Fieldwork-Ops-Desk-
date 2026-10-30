@@ -7,6 +7,7 @@ import { Block, Empty } from "@/components/app/Ui";
 import { AppTabs } from "@/components/app/AppShell";
 import { MODELS } from "@/components/audit/Steps";
 import { ToolCard, GetStarted } from "@/pages/Billing";
+import { ConnectInbox } from "@/components/app/ConnectInbox";
 import { VerifyGate, TrialMeters, useUnverified, usageChanged } from "@/components/app/Trial";
 
 export const LOCKED = "This tool isn't active yet";
@@ -159,7 +160,7 @@ const History = ({ tool, items, onPick, p }) => (
         <li key={h.id} className="border-b border-rule" data-testid={`${p}-history-item-${h.id}`}>
           <button onClick={() => onPick(h)} className="w-full text-left py-3 hover:bg-surface transition-colors px-1">
             <p className="font-mono text-[11px] text-ink-3">{fmtDate(h.created_at)} {new Date(h.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {tool === "email" ? h.input.intent : `${h.input.stars}★ ${h.input.platform}`} · {h.model}</p>
-            <p className="truncate text-sm mt-1">{(tool === "email" ? h.input.email : h.input.review).slice(0, 90)}</p>
+            <p className="truncate text-sm mt-1">{((tool === "email" ? h.input?.email : h.input?.review) || "").slice(0, 90)}</p>
             <p className="truncate text-sm text-ink-2">{h.output.split("\n").filter((l) => l.trim())[1] || h.output}</p>
           </button>
         </li>))}</ul>)}
@@ -188,7 +189,7 @@ export function EmailDrafter() {
   const d = useDraftTool("email");
   const { t } = useOutletContext();
   const off = t.reason === "suspended";
-  const pick = (h) => { d.setItem(h); setEmail(h.input.email); setIntent(h.input.intent); };
+  const pick = (h) => { d.setItem(h); setEmail(h.input?.email || ""); setIntent(h.input?.intent || "Answer"); };
   const go = (e) => {
     e?.preventDefault();
     if (!email.trim()) { d.setErr("Paste the email you want to reply to"); return; }
@@ -210,6 +211,7 @@ export function EmailDrafter() {
         {d.err && <ErrLine err={d.err} slug="email-reply-drafter" testid="email-error" />}
         {d.item && <Output item={d.item} busy={d.busy} onRegenerate={go} p="email" />}
       </Block>
+      <ConnectInbox kind="drafts" />
       <History tool="email" items={d.hist} onPick={pick} p="email" />
     </div>
   );
@@ -250,6 +252,7 @@ export function ReviewWriter() {
         {d.err && <ErrLine err={d.err} slug="review-replies" testid="review-error" />}
         {d.item && <Output item={d.item} busy={d.busy} onRegenerate={go} p="review" />}
       </Block>
+      <ConnectInbox kind="reviews" />
       <History tool="review" items={d.hist} onPick={pick} p="review" />
     </div>
   );

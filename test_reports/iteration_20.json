@@ -1,0 +1,43 @@
+{
+  "summary": "Phase 13 (lead connector, Drafter inbox, Review inbox). Backend: the existing test_phase13_connect.py passed 10/10 through the public URL. It covers web JSON aliases, the form 303 redirect, the 422 no-contact message, the honeypot, regenerate (old token 410), no-access 410, the 60/hr rate limit, auto-enroll once with history growing, never re-enrolling an Unsubscribed lead, CRM push success/failure, the trial cap of 50, lead email parsing, Needs review, unknown tag going to unmatched, the CSV mapping guess and import, the Gmail confirmation code, the Drafter auto-draft, Google full and Yelp partial reviews, pasting text to get a draft, and client isolation (404). I added test_phase13_edge.py with 7 edge tests: 3 pass, 4 fail and each failure is a real bug (see backend_issues). Frontend at 390px with Northside (data seeded, then cleaned up): /portal/tools/email and /portal/tools/reviews have no horizontal overflow and no em/en dashes. The forwarding code 512345678 and its confirm link show. Copy reply shows 'Copied' and the clipboard holds the draft. The mailto goes to the original sender with subject 'Re: Saturday appointment?' and the draft as the body. The Yelp partial review shows 'Needs full text' with the note and a paste box. Pasting text then 'Write reply' gives Drafted (real LLM, about 20s). 'Open review to post' links are correct. /portal/tools/follow-ups works (web URL copy shows 'Copied', the lead shows with status New, the detail expands with history) but at 390px the Lead connector's HTML form / Zapier grid is 1006px wide and is clipped, so the Zapier steps text is cut off.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/leads/in/{token}", "issue": "The public submitter controls 'source'. Sending source='Chatbot' makes _enroll treat the lead as a chatbot lead (wanted = auto_enroll or source=='Chatbot'). So any public POST enrolls the lead into the client's sequence even when auto-enroll is OFF. Reproduced: auto_enroll False, sequence On, POST {email, source:'Chatbot'} -> status Enrolled. Fix: ignore or whitelist the incoming source for web posts (always 'Web', or keep a label without enroll meaning), and pass an internal is_chatbot flag from chatbot.py instead of checking the source string.", "priority": "HIGH"},
+      {"endpoint": "ingest_email(kind='leads') / extract_lead", "issue": "When a forwarded lead notification has no 'Email:' label, the forwarded 'From:' address of the form tool (e.g. no-reply@squarespace.info) becomes the lead's email. Every later unlabelled notification from that tool then dedupes onto the same lead. Reproduced: two different leads (Jane 214-555-0177, Bob 214-555-0188) merged into one lead id with email no-reply@squarespace.info. Fix: skip noreply/no-reply/notifications/forms@ style senders and known form-tool domains (wix, squarespace, jotform, typeform, google forms, wordpress, etc.) as the lead email, and fall back to phone as the key.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "parse_review", "issue": "A Google review forwarded by hand (From = the owner's gmail) is detected as platform 'Other'. Google is only checked in frm+subject, while Yelp and Facebook are checked in the body too. The forwarded body contains 'From: Google Business Profile <businessprofile-noreply@google.com>'. Fix: also check the forwarded From line / body for google (e.g. 'Google Business Profile' or the businessprofile-noreply@google.com address)."},
+      {"endpoint": "parse_review", "issue": "The Facebook regex has 'meta' with no word boundary, so review text like 'metal roof' (Nextdoor or another sender) is labelled Facebook. Use \\bmeta\\b or match facebookmail.com / facebook only."},
+      {"endpoint": "POST /api/leads/in/{token} (HTML form)", "issue": "A form post with no email/phone returns raw 422 JSON to the visitor's browser. Consider redirecting to the thank-you or referrer URL with an error parameter, or returning a small HTML page."},
+      {"endpoint": "capture_lead", "issue": "When a lead already exists (e.g. Not enrolled because the sequence was Off), a new submission after auto-enroll or the sequence is turned on never retries enrollment. The existing-lead path skips _enroll."},
+      {"endpoint": "confirmation()", "issue": "Any email whose subject contains 'forwarding confirmation' is taken as a confirmation and never drafted. Low risk, but it could be tightened to known senders."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LeadConnector setup (HTML form + Zapier grid)", "issue": "At 390px the 'mt-6 grid lg:grid-cols-2 gap-8' container's implicit column grows to the width of the <pre> snippet (about 1006px; the right edge is at 1026). The Block hides the overflow, so the Zapier steps and the 'Field names like...' text are cut off on the right, and the pre is not scrollable. The page itself has no horizontal scroll. Fix: add 'grid-cols-1' (i.e. 'grid grid-cols-1 lg:grid-cols-2') or 'min-w-0' to both grid children.", "selector": "[data-testid='connect-zapier-steps'], [data-testid='connect-snippet']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase13_connect.py", "/app/backend/tests/test_phase13_edge.py", "/app/test_reports/pytest/pytest_p13.xml", "/app/test_reports/pytest/pytest_p13_edge.xml"],
+  "action_items": [
+    "Stop the public web address 'source' field from triggering chatbot auto-enroll (HIGH)",
+    "Lead email intake: never use form-tool noreply senders as the lead email; key such leads by phone or mark them Needs review (HIGH)",
+    "parse_review: detect Google from the forwarded body/From line; add a word boundary to 'meta'",
+    "LeadConnector.jsx: make the HTML form/Zapier grid 'grid-cols-1 lg:grid-cols-2' plus min-w-0 on the children so nothing is clipped at 390px",
+    "Optional: send form posts with no contact to an HTML/redirect response; retry enrollment for existing Not enrolled leads"
+  ],
+  "critical_code_review_comments": [
+    "connect.py lead_in: source from untrusted input is used for business logic (_enroll). Separate the display source from the trusted origin.",
+    "extract_lead: the fallback order (labelled email, forwarded sender, any email in body) puts the forwarded sender ahead of the body. The notification tool's address is more likely than the customer's.",
+    "find_route matches leads|drafts|reviews+tag@ on any domain. That is fine for one mailbox, but the domain could be checked.",
+    "ConnectInbox mailto percent-encodes '@' in the address (%40). Most clients accept it, but some (older Outlook) prefer it raw."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase13_edge.py"],
+  "success_rate": {"backend": "13/17 tests pass (10/10 existing plus 3/7 new edge tests; the 4 failures are real bugs)", "frontend": "about 90% (all flows work; one layout clipping issue at 390px on follow-ups)"},
+  "seed_data_creation": "Temporary: 1 web lead, 1 Drafter item, 2 review items, a forwarding code and 3 tool_history rows on Northside. All removed afterwards; Northside forwarding was reset to {} and tool_history is back to 36. tscheck-p13 clients are removed by the fixture teardown (0 left). The 288 pre-existing tscheck users and 5 tscheck-nobody unmatched rows are from earlier iterations and were not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_phase13_connect.py tests/test_phase13_edge.py -n0 -v. The edge file imports the env13 fixture from test_phase13_connect. Its 4 failing tests (source spoof, tool sender, hand-forwarded Google, meta false positive) should pass once fixed. Northside tag: northsidedental-41c1b0. LLM drafting takes about 15 to 25s."
+}

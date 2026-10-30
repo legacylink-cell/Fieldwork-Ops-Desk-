@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { auditContact, calUrl } from "@/lib/cal";
 
@@ -10,7 +11,11 @@ const usePrefill = (fromAudit) => {
   return fromAudit ? auditContact() : {};
 };
 
-export const BookCall = ({ children, className, testid, fromAudit = false }) => {
+export const FaqLink = ({ testid, className = "" }) => (
+  <Link to="/faq" className={`link-u text-sm text-ink-2 self-center ${className}`} data-testid={testid}>Questions first? Read the FAQ</Link>
+);
+
+export const BookCall = ({ children, className, testid, fromAudit = false, faq = true }) => {
   const prefill = usePrefill(fromAudit);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -21,6 +26,7 @@ export const BookCall = ({ children, className, testid, fromAudit = false }) => 
         onClick={(e) => { e.preventDefault(); setMounted(true); setOpen(true); }}>
         {children}
       </a>
+      {faq && <FaqLink testid={`${testid}-faq-link`} />}
       {mounted && <Suspense fallback={null}><BookingModal open={open} onOpenChange={setOpen} prefill={prefill} returnFocus={() => ref.current?.focus()} /></Suspense>}
     </>
   );

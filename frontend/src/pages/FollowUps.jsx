@@ -4,6 +4,7 @@ import { Plus, Trash2, Send } from "lucide-react";
 import { http, errText, num, SEND_FAIL } from "@/lib/api";
 import { Block, Empty } from "@/components/app/Ui";
 import { VoiceStrip, failText } from "@/pages/Tools";
+import { LeadConnector } from "@/components/app/LeadConnector";
 
 export const LIMIT = "You've reached this month's email limit";
 const UNITS = ["minutes", "hours", "days"];
@@ -151,6 +152,7 @@ export function FollowUps() {
         {seq.last_test && <p className="mt-4 font-mono text-xs" data-testid="followups-test-status">Last test {when(seq.last_test.at)} to {seq.last_test.to}: <b className={seq.last_test.status === "Sent" ? "" : "text-vermilion"}>{seq.last_test.status === "Sent" ? "sent" : "failed"}</b>{seq.last_test.message_id ? ` · id ${seq.last_test.message_id}` : ""}{seq.last_test.error ? ` · ${seq.last_test.error}` : ""}</p>}
       </Block>
       <Leads seq={seq} reloadSeq={load} />
+      <LeadConnector />
     </div>
   );
 }

@@ -546,8 +546,13 @@ async def widget_chat(public_id: str, request: Request):
         await db.bot_leads.insert_one({"client_id": bot.client_id, "conversation_id": str(convo["_id"]), "name": out["lead"]["name"],
                                        "email": out["lead"]["email"], "origin": host, "created_at": now})
         upd["$set"]["lead_captured"] = True
-        from sequences import auto_enroll
-        await auto_enroll(bot.client_id, out["lead"]["name"], out["lead"]["email"])
+        from connect import capture_lead, lead_access
+        if lead_access(user):
+            try:
+                await capture_lead(user, {"name": out["lead"]["name"], "email": out["lead"]["email"], "phone": "", "company": "",
+                                          "message": message[:2000]}, "Chatbot", conversation_id=str(convo["_id"]), chatbot=True)
+            except Exception:
+                logger.exception("Chatbot lead not stored in lead connector")
     await db.conversations.update_one({"_id": convo["_id"]}, upd)
     return _no_store(Response(json.dumps({"reply": out["reply"], "conversation_id": str(convo["_id"])}), media_type="application/json"))
 

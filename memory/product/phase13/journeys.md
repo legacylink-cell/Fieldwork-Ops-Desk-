@@ -1,0 +1,23 @@
+# Phase 13 journeys
+
+- JRN-180: Client opens Lead Follow-ups, Lead connector. expected: private web address, leads+<tag>@ address, HTML form snippet, Zapier steps and "Make a new address" are shown and copyable.
+- JRN-181: POST JSON {name,email,phone,company,message} to the lead address. expected: {"ok":true}; lead appears in Leads with source "Web".
+- JRN-182: Submit the pasted HTML form snippet from a plain page. expected: browser lands on the thank-you URL; lead stored.
+- JRN-183: POST with no email and no phone. expected: 422 "A lead needs an email or a phone number."
+- JRN-184 (interpreted): POST with website_url filled. expected: success reply, no lead stored.
+- JRN-185: Click "Make a new address", POST to the old one. expected: old address rejected, new one works.
+- JRN-186: Auto-enroll on with a sequence chosen, new lead arrives. expected: lead enrolled once; repeat submission of the same email updates the lead, no second enrollment.
+- JRN-187: Previously unsubscribed lead submits again. expected: not re-enrolled.
+- JRN-188: Email forwarded to leads+<tag>@ (admin inject allowed in preview). expected: lead with extracted fields, source "Email"; one with no contact info shows "Needs review".
+- JRN-189 (interpreted): Chatbot visitor leaves name and email in chat. expected: lead with source "Chatbot" linked to the conversation.
+- JRN-190: Upload a CSV of 3 leads. expected: column mapping preview, then 3 leads with source "CSV".
+- JRN-191: CRM connected and "Send new leads to my CRM" on (mock CRM ok). expected: push recorded; failure shows "Not sent to CRM" with reason, lead kept.
+- JRN-192 (interpreted): Trial client sends the 51st lead. expected: stored as "Over trial limit", not enrolled.
+- JRN-193: Client without Lead Follow-ups access posts to the address. expected: 410, nothing stored.
+- JRN-194: Email forwarded to drafts+<tag>@. expected: appears in Drafter inbox with a reply; "Copy reply" shows "Copied"; "Reply in my email" is a mailto to the sender with "Re:" subject.
+- JRN-195: Gmail forwarding-confirmation email to drafts+<tag>@. expected: confirmation code/link shown, no draft.
+- JRN-196: Google review notification with full text to reviews+<tag>@. expected: platform, name, stars, text extracted and reply drafted; "Open review to post" link present.
+- JRN-197: Notification with partial text. expected: the partial-text message, link and paste box shown; pasting drafts a reply.
+- JRN-198: Trial client over 10 drafts or 10 review replies. expected: item listed with trial limit message, no draft.
+- JRN-199: Client B tries to read Client A's leads, inbox emails or reviews by id. expected: 404/403.
+- JRN-200: All new pages at 390px. expected: no sideways scroll, no em/en dashes.

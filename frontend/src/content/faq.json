@@ -1,0 +1,433 @@
+{
+ "intro": "Straight answers about what Fieldwork does, what it costs, how each tool connects to the way you already work, and what it doesn't do. If something here doesn't answer your question, ask us.",
+ "sections": [
+  {
+   "id": "getting-started",
+   "title": "Getting started",
+   "items": [
+    {
+     "slug": "what-is-fieldwork",
+     "q": "What is Fieldwork?",
+     "a": [
+      "Fieldwork takes repetitive office work off owner-run businesses. There are two ways to use us: self-serve tools you switch on in your own client portal, and done-for-you automation projects that we quote and build for you.",
+      "The tools cover the jobs that eat a small team's week: answering website questions, drafting email and review replies, following up leads, writing quotes, onboarding new customers, chasing unpaid invoices, appointment reminders, CRM data entry, a weekly numbers report and sorting the support inbox."
+     ]
+    },
+    {
+     "slug": "who-is-it-for",
+     "q": "Who is it for?",
+     "a": [
+      "Small, owner-run businesses where the owner or a small team handles the admin: clinics, trades, studios, shops and agencies. If your team spends hours a week on the same emails, reminders and data entry, it is probably a fit."
+     ]
+    },
+    {
+     "slug": "how-to-start",
+     "q": "How do I get started?",
+     "a": [
+      "Create an account and verify your email. Your {trial_days}-day free trial of every tool starts straight away, with no card needed.",
+      "Not ready for an account? Run the [free automation audit](/audit) to see where your team's time goes, try a tool on the [Try it](/try) page, or work out your own savings with the [ROI calculator](/roi-calculator)."
+     ]
+    },
+    {
+     "slug": "free-audit",
+     "q": "What is the free automation audit?",
+     "a": [
+      "You tell us about your team, your hourly cost and the tasks that repeat every week. You get a report with the tasks worth automating first and an estimate of the hours and money they could save.",
+      "The figures are estimates based on what you tell us, not a promise of results. Actual savings vary."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pricing",
+   "title": "Pricing and trial",
+   "items": [
+    {
+     "slug": "how-pricing-works",
+     "q": "How does pricing work?",
+     "a": [
+      "Each tool has a one-time setup fee and a monthly price. When you buy a tool, the setup fee and the first month are charged together at checkout, plus any tax that applies. After that the tool renews monthly until you cancel it.",
+      "{pricelist}"
+     ]
+    },
+    {
+     "slug": "buy-separately",
+     "q": "Can I buy just one tool?",
+     "a": [
+      "Yes. Every tool is bought on its own with its own checkout, and you can cancel any tool on its own. Buy only what you need and add more later."
+     ]
+    },
+    {
+     "slug": "bundle-discount",
+     "q": "Is there a discount for using several tools?",
+     "a": [
+      "Yes. Once you pay for {bundle_min} or more tools, every monthly price is {bundle_off}. Setup fees are never discounted.",
+      "Tools still on your free trial, tools we include for free, and tools set to cancel don't count toward the {bundle_min}."
+     ]
+    },
+    {
+     "slug": "free-trial",
+     "q": "How does the free trial work?",
+     "a": [
+      "The trial lasts {trial_days} days and needs no card. It starts when you verify your email, and each email address gets one trial.",
+      "Every tool unlocks together, each with its own trial allowance: {caplist}. When a tool reaches its allowance it pauses until you buy it, and the other tools keep going. Tools we add during your trial join it automatically."
+     ]
+    },
+    {
+     "slug": "trial-ends",
+     "q": "What happens when the trial ends?",
+     "a": [
+      "We email you before it ends. When it does, any tool you haven't bought locks. Your settings and history stay in your account, so if you buy a tool later you pick up where you left off. Nothing is charged unless you buy."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "title": "Each tool",
+   "items": "{tools}"
+  },
+  {
+   "id": "connecting",
+   "title": "Connecting your systems",
+   "items": [
+    {
+     "slug": "lead-web-address",
+     "q": "How do leads from my website or other apps get in?",
+     "a": [
+      "Lead Follow-up gives you a private web address. Point your website form at it, or send leads to it from Webhooks by Zapier. It accepts form fields or JSON, understands common field names like name, email, phone, company and message, and can send visitors on to your own thank-you page.",
+      "A lead needs an email or a phone number. Repeat submissions from the same person update the same lead instead of creating a new one. If the address ever leaks, make a new one in the portal and the old one stops working straight away."
+     ]
+    },
+    {
+     "slug": "forwarding-addresses",
+     "q": "How does forwarding work?",
+     "a": [
+      "Some tools give you a private email address to forward to: one for lead emails, one for customer emails you want drafted, one for review notifications and one for your support inbox. You set up a forwarding rule or filter in Gmail or Outlook, or forward single emails by hand.",
+      "When Gmail sends its forwarding confirmation code, it appears on the tool's page in your portal, so you can finish the setup without hunting for it."
+     ]
+    },
+    {
+     "slug": "calendar-link",
+     "q": "How do Appointment Reminders see my calendar?",
+     "a": [
+      "You paste your calendar's private link (the secret address, often called an iCal or ICS link) from Google Calendar, Outlook or another calendar app. We only read it. You can also add appointments by hand."
+     ]
+    },
+    {
+     "slug": "crm-connection",
+     "q": "How does CRM sync work?",
+     "a": [
+      "CRM Data Entry can send the records you save to HubSpot or Pipedrive. You paste a HubSpot private app token or a Pipedrive API token into the portal. We store it encrypted and only ever show it masked.",
+      "Sync is one way: we create contacts, companies, deals and follow-up tasks in your CRM. We don't read your CRM or change what's already there. You can also export your records as a CSV."
+     ]
+    },
+    {
+     "slug": "csv-imports",
+     "q": "Can I import from a spreadsheet?",
+     "a": [
+      "Yes. Invoice Chaser imports unpaid invoices from a CSV, Lead Follow-up imports leads from a CSV with a preview so you can match the columns, and the Weekly Ops Report can take extra numbers from a CSV or a published spreadsheet link."
+     ]
+    },
+    {
+     "slug": "chatbot-install",
+     "q": "How do I put the chatbot on my website?",
+     "a": [
+      "You paste one short line of code into your website, the same way you would add an analytics tag. It only answers on the web addresses you allow in the portal."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-we-dont-do",
+   "title": "What we don't do",
+   "items": [
+    {
+     "slug": "no-accounting",
+     "q": "Do you connect to QuickBooks or Xero?",
+     "a": [
+      "No. Invoice Chaser works from invoices you add by hand or import from a CSV, which most accounting software can export."
+     ]
+    },
+    {
+     "slug": "no-inbox-login",
+     "q": "Do you log in to my Gmail or Outlook?",
+     "a": [
+      "No. We never ask for your email password or access to your mailbox. Tools that work with email use forwarding to a private address instead, and you choose exactly what you forward."
+     ]
+    },
+    {
+     "slug": "no-review-posting",
+     "q": "Do you post review replies for me?",
+     "a": [
+      "No. Review Replies drafts the reply. You copy it and post it yourself on Google, Yelp or Facebook, and we give you a link to open the review."
+     ]
+    },
+    {
+     "slug": "no-sending-from-inbox",
+     "q": "Do you send email replies from my inbox?",
+     "a": [
+      "No. Email Reply Drafter writes the draft. You copy it or open it in your own email app, check it and send it yourself.",
+      "Support Triage is the one tool that can send a reply for you, and only when you press send in the portal. It goes from Fieldwork's sending address with your business name, not from your own inbox."
+     ]
+    },
+    {
+     "slug": "crm-scope",
+     "q": "Which CRMs do you sync with?",
+     "a": [
+      "HubSpot and Pipedrive only, and only one way: from Fieldwork into your CRM. For any other CRM, export your records as a CSV."
+     ]
+    },
+    {
+     "slug": "no-zapier-app",
+     "q": "Is there a Zapier app?",
+     "a": [
+      "No. Use Webhooks by Zapier and send leads to your private lead web address. The steps are on the Lead Follow-up page in your portal."
+     ]
+    },
+    {
+     "slug": "calendar-scope",
+     "q": "Do you connect to my calendar account?",
+     "a": [
+      "No. Appointment Reminders reads your calendar through its private link only. We never sign in to your calendar and can't change your appointments."
+     ]
+    },
+    {
+     "slug": "no-social",
+     "q": "Do you post to social media?",
+     "a": [
+      "No. None of the tools post to social media."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data",
+   "title": "Data, privacy and security",
+   "items": [
+    {
+     "slug": "where-data-lives",
+     "q": "Where is my data stored?",
+     "a": [
+      "With the hosting and database providers we use to run the service. Data is encrypted in transit, passwords are hashed, CRM tokens are stored encrypted, and access is limited to people who need it to run the service. The details are in our [Privacy Policy](/privacy)."
+     ]
+    },
+    {
+     "slug": "do-you-sell-data",
+     "q": "Do you sell my data or my customers' data?",
+     "a": [
+      "No. We don't sell personal information and we don't use it for advertising. You own the content you give us and your customers' data, and we only use it to provide the service to you."
+     ]
+    },
+    {
+     "slug": "writing-models",
+     "q": "Which writing models do you use?",
+     "a": [
+      "You can choose the model that writes your drafts: Claude Sonnet 5.5, GPT 5.5 or Gemini 3.1 Pro. The provider processes only the text needed for each request, under its business API terms and our contract with it.",
+      "Drafts can be wrong, so check anything important before you send or post it."
+     ]
+    },
+    {
+     "slug": "delete-my-data",
+     "q": "Can I delete my data?",
+     "a": [
+      "Yes. Email hello@fieldworkopsdesk.com and ask us to see, export or delete what we hold. We reply within 30 days. See the [Privacy Policy](/privacy) and [Terms](/terms) for the full picture."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "account",
+   "title": "Account and cancelling",
+   "items": [
+    {
+     "slug": "cancel",
+     "q": "Can I cancel any time?",
+     "a": [
+      "Yes. Cancel any tool at any time from the Billing page in your client portal. The cancellation takes effect at the end of the period you've paid for, and the tool keeps working until then."
+     ]
+    },
+    {
+     "slug": "after-cancelling",
+     "q": "What happens after I cancel?",
+     "a": [
+      "When the paid period ends, the tool stops. The chatbot stops answering on your website, and follow-ups and reminders stop sending. Your records stay in your account unless you close it or ask us to delete them."
+     ]
+    },
+    {
+     "slug": "refunds",
+     "q": "Do you give refunds?",
+     "a": [
+      "Fees already paid are not refunded except where the law requires it. That's why the free trial comes first: try every tool before you pay. The full wording is in our [Terms](/terms)."
+     ]
+    },
+    {
+     "slug": "failed-payment",
+     "q": "What if a payment fails?",
+     "a": [
+      "We may pause the tool until the payment goes through, and the Billing page shows it as paused. We give at least 30 days' notice of any price change."
+     ]
+    },
+    {
+     "slug": "password-reset",
+     "q": "I forgot my password. What now?",
+     "a": [
+      "Use Forgot password on the [sign-in page](/login). We email you a link to set a new one."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "working-with-us",
+   "title": "Working with us",
+   "items": [
+    {
+     "slug": "tech-skills",
+     "q": "Do I need tech skills?",
+     "a": [
+      "No. Setup is copy and paste: a line of code, a forwarding rule, a calendar link or a CSV. Each tool's page in the portal walks you through it, and if you get stuck, email us."
+     ]
+    },
+    {
+     "slug": "discovery-call",
+     "q": "What happens on the 20-minute discovery call?",
+     "a": [
+      "We talk through where your team's time goes and whether a tool, a few tools or a done-for-you project makes sense. If you've run the audit, we go through your report. There's no obligation and no hard sell."
+     ]
+    },
+    {
+     "slug": "done-for-you",
+     "q": "What about done-for-you projects?",
+     "a": [
+      "For work the tools don't cover, we build automations in your own accounts and tools. Each project gets a fixed quote in a written proposal before any work starts. See [Pricing](/pricing) for the typical range."
+     ]
+    },
+    {
+     "slug": "contact",
+     "q": "Who do I contact?",
+     "a": [
+      "Email hello@fieldworkopsdesk.com, or use the [contact page](/contact)."
+     ]
+    },
+    {
+     "slug": "support-response",
+     "q": "How quickly do you reply?",
+     "a": [
+      "We're a small team. We read every email and aim to reply within two business days. There's no phone line or live chat with a person, so email is the best way to reach us."
+     ]
+    }
+   ]
+  }
+ ],
+ "tools": {
+  "website-chatbot": {
+   "q": "Website Chatbot: what does it do and how do I connect it?",
+   "a": [
+    "What it does: a chat assistant on your website that answers visitors' questions from the pages and FAQs you give it. When a visitor leaves their name and email, it's saved as a lead.",
+    "How you connect it: give it your site's pages and FAQs in the portal, then paste one line of code onto your website. It only runs on the web addresses you allow.",
+    "What you still do: keep its content up to date and read the conversations.",
+    "Trial: {cap:website-chatbot}. Paid: {limit:website-chatbot}. {price:website-chatbot}."
+   ]
+  },
+  "email-reply-drafter": {
+   "q": "Email Reply Drafter: what does it do and how do I connect it?",
+   "a": [
+    "What it does: writes a reply to a customer email in your voice, based on what you want the reply to do.",
+    "How you connect it: paste the email into the portal, or forward emails to your private drafts address and a draft is waiting for you.",
+    "What you still do: check the draft, then copy it or open it in your own email app and send it yourself. Fieldwork never sends these.",
+    "Trial: {cap:email-reply-drafter}. {price:email-reply-drafter}."
+   ]
+  },
+  "review-replies": {
+   "q": "Review Replies: what does it do and how do I connect it?",
+   "a": [
+    "What it does: drafts a reply to a customer review that fits its star rating.",
+    "How you connect it: paste the review and its stars, or forward Google, Yelp or Facebook new-review notification emails to your private reviews address. If a notification only shows part of the review, paste the full text.",
+    "What you still do: post the reply yourself. We give you a link to open the review.",
+    "Trial: {cap:review-replies}. {price:review-replies}."
+   ]
+  },
+  "lead-follow-up": {
+   "q": "Lead Follow-up: what does it do and how do I connect it?",
+   "a": [
+    "What it does: sends your own 1 to 4 step email sequence to new leads, and stops for anyone who replies or unsubscribes.",
+    "How you connect it: leads come in from your private lead web address (website forms or Webhooks by Zapier), your lead email address, your website chatbot, a CSV import or by hand. You can choose to enroll new leads automatically and send them to HubSpot or Pipedrive if you've connected one. People who unsubscribed or were stopped are never enrolled again.",
+    "What you still do: write or approve the emails, turn the sequence on, and talk to the leads who reply.",
+    "Trial: {cap:lead-follow-up}. Paid: {limit:lead-follow-up}. {price:lead-follow-up}."
+   ]
+  },
+  "quote-generator": {
+   "q": "Quote Generator: what does it do and how do I connect it?",
+   "a": [
+    "What it does: turns a job description into a quote priced only from your own rate card, then sends it as a branded page your customer can read, download as a PDF and accept online.",
+    "How you connect it: add your services and prices to your rate card once, plus your business details and logo. Nothing else to connect.",
+    "What you still do: check every line before sending. A quote with an unpriced line can't be sent.",
+    "Trial: {cap:quote-generator}. {price:quote-generator}."
+   ]
+  },
+  "client-onboarding-docs": {
+   "q": "Client Onboarding Docs: what does it do and how do I connect it?",
+   "a": [
+    "What it does: writes a welcome pack and intake form for a service, and sends them to a new customer as a branded page they can fill in.",
+    "How you connect it: describe the service in the portal. Your business details and logo are added for you.",
+    "What you still do: review the pack before sending and act on the answers.",
+    "Trial: {cap:client-onboarding-docs}. {price:client-onboarding-docs}."
+   ]
+  },
+  "invoice-chaser": {
+   "q": "Invoice Chaser: what does it do and how do I connect it?",
+   "a": [
+    "What it does: emails each customer polite reminders before and after an invoice is due, and shows what's overdue at a glance.",
+    "How you connect it: add unpaid invoices by hand or import them from a CSV. It doesn't connect to QuickBooks or Xero.",
+    "What you still do: mark invoices paid so the reminders stop, and handle any dispute yourself.",
+    "Trial: {cap:invoice-chaser}. Paid: {limit:invoice-chaser}. {price:invoice-chaser}."
+   ]
+  },
+  "appointment-reminders": {
+   "q": "Appointment Reminders: what does it do and how do I connect it?",
+   "a": [
+    "What it does: emails each customer a reminder before their appointment with Confirm and Reschedule links, and shows you who confirmed.",
+    "How you connect it: paste your calendar's private link, or add appointments yourself. Appointments without a customer email get no reminder.",
+    "What you still do: arrange a new time when someone asks to reschedule.",
+    "Trial: {cap:appointment-reminders}. Paid: {limit:appointment-reminders}. {price:appointment-reminders}."
+   ]
+  },
+  "crm-data-entry": {
+   "q": "CRM Data Entry: what does it do and how do I connect it?",
+   "a": [
+    "What it does: reads an email, note or call summary you paste in and fills in the contact, company, deal and next step. It only fills fields with details that actually appear in your text.",
+    "How you connect it: optionally add a HubSpot or Pipedrive token so saved records are sent to your CRM. Without one, export a CSV.",
+    "What you still do: check the fields before saving.",
+    "Trial: {cap:crm-data-entry}. Paid: {limit:crm-data-entry}. {price:crm-data-entry}."
+   ]
+  },
+  "weekly-ops-report": {
+   "q": "Weekly Ops Report: what does it do and how do I connect it?",
+   "a": [
+    "What it does: every Monday at 8am your time, emails a branded report with last week's numbers from your Fieldwork tools and what changed.",
+    "How you connect it: nothing to connect for the Fieldwork numbers. Add other numbers from a CSV or a published spreadsheet link, and choose who receives it.",
+    "What you still do: read it and act on it.",
+    "Trial: {cap:weekly-ops-report}. Paid: {limit:weekly-ops-report}. {price:weekly-ops-report}."
+   ]
+  },
+  "support-triage": {
+   "q": "Support Triage: what does it do and how do I connect it?",
+   "a": [
+    "What it does: sorts every support email by topic and urgency, sums it up and drafts a reply. Urgent emails trigger an alert, and you get a daily digest at 8am your time.",
+    "How you connect it: forward your support inbox to your private support address with a Gmail or Outlook rule.",
+    "What you still do: check each draft and send it from the portal. Replies go from Fieldwork's sending address with your business name, threaded under the customer's email.",
+    "Trial: {cap:support-triage}. Paid: {limit:support-triage}. {price:support-triage}."
+   ]
+  }
+ },
+ "fallbacks": {
+  "price": "Prices are on our pricing page",
+  "cap": "a trial allowance",
+  "limit": "a monthly allowance",
+  "pricelist": "Current prices for every tool are on our pricing page.",
+  "caplist": "see each tool below",
+  "bundle_min": "3",
+  "trial_days": "14",
+  "bundle_off": "discounted"
+ }
+}

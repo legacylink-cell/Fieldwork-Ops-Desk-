@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Copy, Link2, Mail, Share2, ArrowRight } from "lucide-react";
 
-const copyText = async (t) => {
+export const copyText = async (t) => {
   try { await navigator.clipboard.writeText(t); return true; } catch {
     const el = document.createElement("textarea");
     el.value = t; el.setAttribute("readonly", ""); el.style.position = "fixed"; el.style.opacity = "0";

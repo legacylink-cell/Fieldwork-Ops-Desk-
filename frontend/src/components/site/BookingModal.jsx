@@ -42,7 +42,8 @@ export default function BookingModal({ open, onOpenChange, prefill, returnFocus 
           </div>
           <div className="px-1 sm:px-4 py-2 sm:py-4">{open && <Booker prefill={prefill} />}</div>
           <p className="px-5 sm:px-8 pt-2 pb-5 sm:pb-6 border-t border-rule font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3" data-testid="booking-modal-footer">
-            Times show in your time zone. You'll get a calendar invite by email.
+            Times show in your time zone. You'll get a calendar invite by email.{" "}
+            <a href="/faq" target="_blank" rel="noopener" className="link-u text-ink-2 normal-case tracking-normal text-xs" data-testid="booking-modal-faq-link">Questions first? Read the FAQ</a>
           </p>
         </D.Content>
       </D.Portal>

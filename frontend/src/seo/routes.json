@@ -51,10 +51,10 @@
       "crumb": "How we work"
     },
     "/pricing": {
-      "title": "Pricing: plans from $49 a month | Fieldwork",
-      "description": "Self-serve plans at $49, $149 and $399 a month for website chat, reply drafting and lead follow-ups, plus done-for-you automation from $2,500.",
+      "title": "Pricing: one setup fee, then monthly | Fieldwork",
+      "description": "Pick only the tools you need: a one-time setup fee, then monthly, with every monthly price discounted once you run 3 or more. Done-for-you automation is quoted separately.",
       "og": "/og/pricing.png",
-      "og_alt": "Fieldwork pricing: plans from $49 a month.",
+      "og_alt": "Fieldwork pricing: every tool on its own, setup plus monthly, 14-day free trial.",
       "crumb": "Pricing"
     },
     "/about": {
@@ -104,6 +104,13 @@
       "title": "Terms of Service | Fieldwork",
       "description": "The plain-English terms for Fieldwork's free tools, subscriptions, billing and cancellation, acceptable use and done-for-you services.",
       "crumb": "Terms of Service"
+    },
+    "/faq": {
+      "title": "FAQ: questions, answered | Fieldwork",
+      "description": "Plain answers about Fieldwork: what each tool does and how it connects, pricing and the free trial, what we don't do, your data, cancelling and working with us.",
+      "og": "/og/faq.png",
+      "og_alt": "Fieldwork FAQ: questions, answered.",
+      "crumb": "FAQ"
     }
   },
   "private": {

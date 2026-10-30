@@ -1,5 +1,16 @@
 // Builds per-route <head> tags. Shared by the dev-server middleware and the post-build prerender.
 const SEO = require("../../src/seo/routes.json");
+const FAQ = require("../../src/content/faq.json");
+
+// Static FAQPage data: live-only numbers fall back to plain wording so no price is baked into the build.
+function faqLd() {
+  const fb = FAQ.fallbacks;
+  const plain = (s) => s.replace(/\{(\w+)(?::[\w-]+)?\}/g, (_, k) => fb[k] ?? "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  const items = FAQ.sections.flatMap((s) => (s.items === "{tools}" ? Object.values(FAQ.tools) : s.items));
+  return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map((it) => ({
+    "@type": "Question", name: it.q, acceptedAnswer: { "@type": "Answer", text: it.a.map(plain).join(" ") },
+  })) };
+}
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
@@ -29,6 +40,7 @@ function jsonLd(base, path, meta) {
       item: { "@type": "Service", name, description: d, provider: { "@id": `${base}/#org` }, url: `${base}/services` },
     })) });
   }
+  if (path === "/faq") out.push(faqLd());
   return out.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`).join("\n    ");
 }
 

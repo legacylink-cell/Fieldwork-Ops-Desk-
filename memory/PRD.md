@@ -105,3 +105,12 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Support Triage tool: categories, grounded drafts, dashboard, gated Send reply, urgent alerts, 08:00 digest, admin RFC822 inject.
 - Ops report trial usage now recorded only after a successful send.
 - /app/memory/email_setup.md written. SMTP/IMAP tested with mocks only until the user adds credentials. Iteration 19: 49/49 backend and full frontend pass.
+
+
+## Phase 14: Public FAQ (2026-10)
+- /faq "Questions, answered": 8 sections, 48 questions, 11 tool entries (what it does, how it connects, what you still do, trial caps, price).
+- Copy source: frontend/src/content/faq.json; live tokens filled from GET /api/tools/catalog and new GET /api/tools/pricing-rules (bundle %, min, trial days, trial caps, monthly limits).
+- Search with exact empty state, accessible accordion, #slug deep links, FAQPage JSON-LD + SSR meta via plugins/seo/head.js (prices fall back to plain wording in static JSON-LD), sitemap, /og/faq.png.
+- Links: header/footer nav, footer FAQ line, pricing note + per-tool "How it connects", portal Billing tool cards, "Questions first? Read the FAQ" beside every BookCall and in booking modal footer.
+- Pricing route meta description/title no longer quotes old $49/$149/$399 plans.
+- Backlog: /og/pricing.png still shows old plan prices; Pricing RULES copy hardcodes 15%.

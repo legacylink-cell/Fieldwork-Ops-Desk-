@@ -40,6 +40,7 @@ export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
       </p>
       {t.message && <p className="mt-3 border-l-2 border-vermilion pl-3 text-sm" data-testid={`billing-tool-${t.slug}-message`}>{t.message}</p>}
       {t.trial_note && <p className="mt-3 border-l-2 border-ink pl-3 text-sm" data-testid={`billing-tool-${t.slug}-trial-note`}>{t.trial_note}</p>}
+      <a href={`/faq#tool-${t.slug}`} target="_blank" rel="noopener" className="mt-3 self-start link-u text-sm text-ink-2" data-testid={`billing-tool-${t.slug}-faq`}>How it connects</a>
       <div className="mt-5">
         {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} testid={`billing-get-started-${t.slug}`} />}
         {t.status === "active" && t.source === "stripe" && onCancel && (

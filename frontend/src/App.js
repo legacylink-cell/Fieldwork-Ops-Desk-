@@ -17,6 +17,7 @@ import NotFound from "@/pages/NotFound";
 import { useTestTools } from "@/lib/meta";
 import Automations, { RequestAutomation } from "@/pages/Automations";
 import TryIt from "@/pages/TryIt";
+import Faq from "@/pages/Faq";
 
 import { lazy, Suspense } from "react";
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -92,6 +93,7 @@ function AppRoutes() {
         <Route path="roi-calculator" element={<RoiPage />} />
         <Route path="automations" element={<Automations />} />
         <Route path="try" element={<TryIt />} />
+        <Route path="faq" element={<Faq />} />
         <Route path="type" element={<TypeGate />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />

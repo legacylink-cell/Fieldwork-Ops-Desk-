@@ -11,6 +11,7 @@ export const NAV = [
   ["/try", "Try it", "try"],
   ["/pricing", "Pricing", "pricing"],
   ["/roi-calculator", "ROI Calculator", "roi-calculator"],
+  ["/faq", "FAQ", "faq"],
   ["/about", "About", "about"],
   ["/contact", "Contact", "contact"],
 ];

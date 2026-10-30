@@ -1,0 +1,17 @@
+{
+  "phase": "13",
+  "mode": "retest",
+  "passed": 3,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {"type": "note", "detail": "Briefing referenced iteration_20; newest existing report was iteration_13, so this is iteration_14. Matrix has 8 criteria; covered by 17 backend tests in two suites plus 1 browser check."},
+    {"type": "note", "detail": "Real Workspace mail delivery and real Google/Yelp/Facebook layouts are not testable here; mail was injected via /api/admin/triage/inject."}
+  ],
+  "retest_needed": false,
+  "checks": [
+    {"criterion": "JRN-180..199 (web address, enrollment rules, email/chatbot/CSV intake, CRM push, trial cap, no access, drafter inbox, review inbox, isolation)", "name": "backend/tests/test_phase13_connect.py", "lane": "backend", "status": "passed", "evidence": "10 tests passed: web/json/form/honeypot/422, regenerate 410, auto-enroll once, CRM push ok/fail, 51st over limit, lead email+CSV+isolation 404, drafter + Gmail confirmation code, review full/partial/paste, inbox trial cap, parsers"},
+    {"criterion": "JRN-181/187/188/194/199 edge cases", "name": "backend/tests/test_phase13_edge.py", "lane": "backend", "status": "passed", "evidence": "7 tests passed: 303 redirect and thank-you validation, source=Chatbot spoof does not enroll, form-tool sender not used as lead email, message-id dedup, hand-forwarded Google review, spoofed platform not treated as Google, no drafter access ignored"},
+    {"criterion": "JRN-180 panel, JRN-194/195 Copy reply + mailto, JRN-200 390px no h-scroll / no dashes", "name": "p13-connect-drafter-ui", "lane": "browser", "status": "passed", "evidence": "tscheck client: follow-ups shows web address /api/leads/in/, leads+ email, snippet, Zapier steps; injected drafts email shows draft, Copy reply -> Copied, mailto:jane.buyer@gmail.com subject 'Re: Do you service Plano?'; follow-ups, email, reviews at 390px scrollWidth<=clientWidth and 0 en/em dashes. Fixture user removed afterwards."}
+  ]
+}

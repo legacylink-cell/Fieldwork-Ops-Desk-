@@ -15,6 +15,16 @@ logger = logging.getLogger("fieldwork.inbound")
 MAX_TEXT = 2 * 1024 * 1024
 UNMATCHED = "Fieldwork Triage/Unmatched"
 TAG_RE = re.compile(r"support\+([a-z0-9-]{3,40})@", re.I)
+ROUTE_RE = re.compile(r"(leads|drafts|reviews)\+([a-z0-9-]{3,40})@", re.I)
+CONNECT_LABEL = "Fieldwork Connect/{}"
+
+
+def find_route(msg) -> Optional[tuple]:
+    for a in _addrs(msg, "Delivered-To", "X-Original-To", "X-Forwarded-To", "Envelope-To", "To", "Cc"):
+        m = ROUTE_RE.search(a)
+        if m:
+            return m.group(1).lower(), m.group(2).lower()
+    return None
 POLL_SECONDS = 120
 
 
@@ -162,6 +172,19 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
     own_domain = own.split("@")[1]
     if frm == own or (frm.endswith("@" + own_domain) and frm.split("@")[0].split("+")[0] in (own.split("@")[0], "support")):
         return {"action": "ignored", "reason": "own address"}
+    route = find_route(msg) if not TAG_RE.search(" ".join(_addrs(msg, "Delivered-To", "X-Original-To", "To"))) else None
+    if route:
+        from connect import ingest_email
+        kind, ctag = route
+        subject = str(msg.get("Subject") or "(no subject)")[:300]
+        text, _ = _text_of(msg)
+        if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
+            return {"action": "ignored", "reason": "too large"}
+        res = await ingest_email(kind, ctag, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject,
+                                              "body": clean_body(text) if kind != "reviews" else text[:20000], "to_self": own})
+        if res["action"] == "unmatched":
+            return await _unmatched(mid, frm, subject, f"{kind}+{ctag}", source)
+        return {**res, "label": CONNECT_LABEL.format(kind.capitalize())}
     tag = find_tag(msg)
     st = await db.triage_settings.find_one({"tag": tag}) if tag else None
     doc = await db.users.find_one({"_id": st["_id"]}) if st else None
@@ -267,7 +290,8 @@ async def poll_once(reader: Optional[ImapReader] = None) -> list:
                     logger.exception("Inbound message failed")
                     continue
                 await db.inbound_seen.insert_one({"_id": str(key)[:300], "result": {k: v for k, v in res.items() if k in ("action", "label", "client_id")}, "at": now_iso()})
-            label = res.get("label") if res.get("action") in ("triaged", "over_cap", "forwarding_confirmation", "unmatched", "duplicate") else None
+            label = res.get("label") if res.get("action") in ("triaged", "over_cap", "forwarding_confirmation", "unmatched", "duplicate",
+                                                               "lead", "drafted", "review") else None
             await asyncio.to_thread(ImapReader.file, c, uid, label, label is None)
             results.append(res)
     finally:

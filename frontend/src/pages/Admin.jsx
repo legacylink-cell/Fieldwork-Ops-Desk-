@@ -10,6 +10,7 @@ import { AdminPlanTools } from "@/components/app/AdminPlanTools";
 import { StripeStatus } from "@/components/app/StripeStatus";
 import { MailerStatus } from "@/components/app/MailerStatus";
 import { ProdCleanup } from "@/components/app/ProdCleanup";
+import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
@@ -29,11 +30,12 @@ export function AdminLayout() {
 
 export function AdminOverview() {
   const { overview } = useOutletContext();
-  if (!overview) return <p className="kicker mt-8">Loading…</p>;
-  const cells = [["Leads", overview.leads, "/admin/leads", "leads"], ["Clients", overview.clients, "/admin/clients", "clients"],
+  const cells = overview && [["Leads", overview.leads, "/admin/leads", "leads"], ["Clients", overview.clients, "/admin/clients", "clients"],
     ["Open requests", overview.open_requests, "/admin/requests", "open-requests"], ["Unread messages", overview.unread_messages, "/admin/messages", "unread"]];
   return (
     <>
+    <SalesStrip />
+    {!overview ? <p className="kicker mt-8">Loading…</p> : (
     <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 border-t border-l border-ink" data-testid="admin-overview">
       {cells.map(([l, v, to, id]) => (
         <Link key={id} to={to} className="p-5 sm:p-7 border-b border-r border-ink bg-sheet hover:bg-paper transition-colors" data-testid={`admin-overview-${id}`}>
@@ -41,6 +43,7 @@ export function AdminOverview() {
         </Link>
       ))}
     </div>
+    )}
     <StripeStatus />
     <ProdCleanup />
     <MailerStatus />

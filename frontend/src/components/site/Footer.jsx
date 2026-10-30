@@ -28,7 +28,8 @@ export const Footer = () => (
             <ul className="space-y-2.5">
               <li><Link to="/audit" className="link-u text-paper/90" data-testid="footer-nav-audit">Free audit</Link></li>
               <li><Link to="/roi-calculator" className="link-u text-paper/90" data-testid="footer-nav-roi">ROI calculator</Link></li>
-              <li><BookCall className="link-u text-paper/90" testid="footer-nav-book">Book a 20-minute discovery call</BookCall></li>
+              <li><BookCall className="link-u text-paper/90" testid="footer-nav-book" faq={false}>Book a 20-minute discovery call</BookCall></li>
+              <li><Link to="/faq" className="link-u text-paper/90" data-testid="footer-faq-link">Questions first? Read the FAQ</Link></li>
             </ul>
           </div>
         </div>

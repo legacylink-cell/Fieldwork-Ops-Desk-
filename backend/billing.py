@@ -136,7 +136,7 @@ async def apply_sub(uid: str, sub) -> dict:
     await db.users.update_one({"_id": uid}, {"$set": {
         f"tools.{slug}": {"status": status, "source": "stripe", "sub_id": sub["id"], "stripe_status": st,
                           "period_end": _period_end(sub), "discounted": bool(sub.get("discounts") or sub.get("discount")),
-                          "updated_at": now_iso()},
+                          "livemode": bool(sub.get("livemode")), "updated_at": now_iso()},
         "stripe_customer_id": sub["customer"]}})
     return await rebalance_discount(uid)
 
@@ -232,6 +232,20 @@ async def tools_catalog():
             for t in BUILT]
 
 
+@public.get("/tools/pricing-rules")
+async def pricing_rules():
+    """Live numbers for the FAQ: bundle discount, trial length, per-tool trial allowances and monthly limits."""
+    from tool_catalog import TRIAL_DAYS, TRIAL_CAPS, TRIAL_UNITS
+    from connect import TRIAL_LEADS
+    caps = {}
+    for t in BUILT:
+        main, label = TRIAL_UNITS.get(t["slug"], ("", ""))
+        caps[t["slug"]] = [{"n": n, "unit": label if k == main else k} for k, n in TRIAL_CAPS.get(t["slug"], {}).items()]
+    caps.get("lead-follow-up", []).append({"n": TRIAL_LEADS, "unit": "leads"})
+    return {"bundle_percent": BUNDLE_PERCENT, "bundle_min": BUNDLE_MIN, "trial_days": TRIAL_DAYS, "trial_caps": caps,
+            "limits": {t["slug"]: t.get("limits") or {} for t in BUILT}}
+
+
 # ---------- checkout ----------
 class CheckoutIn(BaseModel):
     tool: str = Field(max_length=60)
@@ -290,6 +304,8 @@ async def _complete_session(s) -> Optional[dict]:
         if uid and s.get("subscription"):
             doc = await apply_sub(uid, await _s(stripe.Subscription.retrieve, s["subscription"]))
             from sale_alerts import sale_alert
+            from sales import record_checkout
+            await record_checkout(s, uid)
             await sale_alert(s, doc)
             return doc
     return None
@@ -384,11 +400,17 @@ async def stripe_webhook(request: Request):
         elif t.startswith("customer.subscription.") and (uid := await _uid_for(obj)):
             await apply_sub(uid, obj)
         elif t in ("invoice.payment_failed", "invoice.paid"):
+            if t == "invoice.paid":
+                from sales import record_invoice_paid
+                await record_invoice_paid(obj, await _uid_for(obj))
             sid = obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
             if sid:
                 sub = await _s(stripe.Subscription.retrieve, sid)
                 if uid := await _uid_for(sub):
                     await apply_sub(uid, sub)
+        elif t == "charge.refunded":
+            from sales import record_refunds
+            await record_refunds(obj, event.get("created"))
     except stripe.error.StripeError as e:
         logger.warning("Webhook %s handling failed: %s", t, e)
     return {"status": "ok"}

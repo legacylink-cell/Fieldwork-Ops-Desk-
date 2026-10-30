@@ -28,6 +28,7 @@ from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
+from sales import router as sales_router
 from chatbot import router as chatbot_router, widget as widget_router, demo as demo_router, ensure_chatbot_indexes
 from tools import router as tools_router, ensure_tools_indexes
 from sequences import router as sequences_router, leads as seq_leads_router, public as seq_public, scheduler, ensure_sequence_indexes
@@ -42,6 +43,7 @@ from appointments import router as appt_router, public as appt_public, test_feed
 from crm import router as crm_router, ensure_crm_indexes
 from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
 from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
+from connect import router as connect_router, public as connect_public, ensure_connect_indexes
 from inbound import imap_loop
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
@@ -550,6 +552,7 @@ app.include_router(admin_router)
 app.include_router(billing_router)
 app.include_router(billing_public)
 app.include_router(billing_admin)
+app.include_router(sales_router)
 app.include_router(trial_router)
 app.include_router(trial_admin)
 app.include_router(business_router)
@@ -569,6 +572,8 @@ app.include_router(ops_router)
 app.include_router(ops_admin)
 app.include_router(triage_router)
 app.include_router(triage_admin)
+app.include_router(connect_router)
+app.include_router(connect_public)
 
 
 @app.get("/api/admin/mailer", dependencies=[Depends(require_admin)])
@@ -606,7 +611,7 @@ async def edge_rules(request: Request, call_next):
     path = request.url.path
     if IS_PROD and TEST_ONLY.match(path):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
-    if path.startswith("/api/widget/"):
+    if path.startswith(("/api/widget/", "/api/leads/in/")):
         # The chat widget runs on clients' own sites without cookies, so any origin may read it.
         if request.method == "OPTIONS":
             return Response(status_code=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST",
@@ -729,6 +734,8 @@ async def on_startup():
     await ensure_onboarding_indexes()
     await ensure_appt_indexes()
     await ensure_crm_indexes()
+    await ensure_connect_indexes()
+    await db.payments.create_index([("livemode", 1), ("kind", 1), ("created", 1)])
     await ensure_ops_indexes()
     await ensure_triage_indexes()
     await ensure_smtp_indexes()

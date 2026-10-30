@@ -1,0 +1,28 @@
+{
+  "summary": "Phase 14 FAQ tested end to end. Backend: new pytest file (9 tests, 100% pass) covering GET /api/tools/pricing-rules (bundle 15/3, trial 14 days, trial_caps/limits for all 11 slugs, matching tool_catalog.TRIAL_CAPS + TRIAL_LEADS=50), openapi listing, SSR /faq title/canonical/og:image /og/faq.png, FAQPage JSON-LD (no unfilled tokens, no dashes), sitemap /faq, og png served. Frontend (Playwright): hero 'Questions, answered.', 8 sections, 11 tool items, every tool answer shows Trial caps + 'Price: $X one-time setup, then $Y a month' matching /api/tools/catalog and pricing-tool-<slug>-setup/-monthly; pricelist lists all 11; bundle answer '15% off' with 3; free-trial answer lists all live caps. Search 'invoice' -> 6 matching, 'zzzz' -> exact empty text. Deep links #free-trial, #tool-support-triage, #account open/scroll correctly (top=112px). Enter toggles aria-expanded, Tab moves to next toggle. faq-book-call opens Cal.com modal with booking-modal-faq-link. Links verified: nav-faq, mobile-nav-faq, footer-nav-faq, footer-faq-link, pricing-faq-link (/faq#pricing), 11 pricing-faq-<slug>, home/how/pricing-dfy/contact/report *-faq-link. Portal billing (tom) shows 11 billing-tool-<slug>-faq links ('How it connects', open /faq#tool-<slug> in new tab, item opened). 390px: no horizontal overflow on /faq (all items open), /, /pricing. No em/en dashes or 'Emergent' in FAQ text. Answers spot-checked vs code (models list, caps, limits, bundle). No defects found; only minor polish notes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/faq hero", "issues": ["PageHero n='09' duplicates Try it page (also 09) and differs from mobile menu index (FAQ = 08). Cosmetic numbering inconsistency."]},
+      {"screen": "/faq search at 390px", "issues": ["Placeholder 'Search, for example trial, invoice or forwarding' is truncated on mobile ('...or forwa'). Consider a shorter mobile placeholder."]},
+      {"screen": "/faq search results", "issues": ["When a search matches text only inside an answer, matching items stay collapsed (auto-open only when the first section has exactly one hit), so user cannot see why it matched. Optional: auto-expand items when filtered."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase14_faq.py", "/app/test_reports/pytest/phase14_faq.xml"],
+  "action_items": [
+    "Optional polish: fix FAQ hero number (09 collides with Try it), shorten mobile search placeholder, consider expanding matched items during search"
+  ],
+  "critical_code_review_comments": [
+    "Faq.jsx useLive swallows API errors silently (.catch(()=>{})); fallback wording covers it, acceptable.",
+    "Search auto-open condition `term && i === 0 && shown[0].items.length === 1` only opens the single result if it is in the first shown section and that section has one item; when total matches == 1 it works, but logic is coupled to section index. Minor.",
+    "Raw /faq source contains em dashes and 'emergent' only from preview-injected overlay script and preview domain; not app content (production domain will not have these)."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase14_faq.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Logged in as tom@haldenandsons.co read-only; no data created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Phase 14 FAQ passes. Regression: pytest /app/backend/tests/test_phase14_faq.py (needs REACT_APP_BACKEND_URL exported). Billing FAQ links use target=_blank so use context.expect_page in Playwright."
+}

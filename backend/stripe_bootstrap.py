@@ -1,22 +1,28 @@
-import os
-import re
-import base64
 import asyncio
+import base64
 import hashlib
 import logging
+import os
+import re
 
 import stripe
+from core import db, env, now_iso
 from cryptography.fernet import Fernet
-
-from core import db, now_iso, env
-from tool_catalog import TOOLS, BUNDLE_COUPON, BUNDLE_PERCENT, monthly_lookup, setup_lookup
+from tool_catalog import (
+    BUNDLE_COUPON,
+    BUNDLE_MIN,
+    BUNDLE_PERCENT,
+    TOOLS,
+    monthly_lookup,
+    setup_lookup,
+)
 
 logger = logging.getLogger("fieldwork.stripe")
 PLACEHOLDER = "sk_test_emergent"
 DESCRIPTOR = "FIELDWORK"
 EVENTS = ["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_failed",
           "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
-          "invoice.paid", "invoice.payment_failed"]
+          "invoice.paid", "invoice.payment_failed", "charge.refunded"]
 STATUS: dict = {}
 _stored_secret: dict = {}
 
@@ -129,7 +135,7 @@ async def _ensure_coupon(monthly_ids) -> str:
         await _s(stripe.Coupon.delete, BUNDLE_COUPON)
     except stripe.error.InvalidRequestError:
         pass
-    await _s(stripe.Coupon.create, id=BUNDLE_COUPON, name="3+ tools: 15% off monthly", percent_off=BUNDLE_PERCENT,
+    await _s(stripe.Coupon.create, id=BUNDLE_COUPON, name=f"{BUNDLE_MIN}+ tools: {BUNDLE_PERCENT}% off monthly", percent_off=BUNDLE_PERCENT,
              duration="forever", applies_to={"products": monthly_ids})
     return "created"
 
