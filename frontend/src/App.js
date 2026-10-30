@@ -14,6 +14,7 @@ import Audit from "@/pages/Audit";
 
 import RoiPage from "@/pages/RoiPage";
 import NotFound from "@/pages/NotFound";
+import { useTestTools } from "@/lib/meta";
 import Automations, { RequestAutomation } from "@/pages/Automations";
 import TryIt from "@/pages/TryIt";
 
@@ -64,6 +65,7 @@ const ReviewWriter = named(tools, "ReviewWriter");
 const FollowUps = named(() => import("@/pages/FollowUps"), "FollowUps");
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe"));
 const TypeSpecimen = lazy(() => import("@/pages/TypeSpecimen"));
+const TypeGate = () => { const t = useTestTools(); return t === undefined ? null : t ? <TypeSpecimen /> : <NotFound />; };
 const Privacy = named(() => import("@/pages/Legal"), "Privacy");
 const Terms = named(() => import("@/pages/Legal"), "Terms");
 
@@ -90,7 +92,7 @@ function AppRoutes() {
         <Route path="roi-calculator" element={<RoiPage />} />
         <Route path="automations" element={<Automations />} />
         <Route path="try" element={<TryIt />} />
-        <Route path="type" element={<TypeSpecimen />} />
+        <Route path="type" element={<TypeGate />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="unsubscribe/:token" element={<Unsubscribe />} />

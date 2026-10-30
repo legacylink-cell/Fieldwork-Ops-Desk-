@@ -14,12 +14,13 @@ from urllib.parse import urlparse
 
 import httpx
 from bs4 import BeautifulSoup
-from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends, Request
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash
+from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash, IS_PROD
 from auth import router as auth_router, require_admin, ensure_auth_indexes
 from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
@@ -581,13 +582,44 @@ app.include_router(sequences_router)
 app.include_router(seq_leads_router)
 app.include_router(seq_public)
 
+def cors_origins() -> list:
+    out = {o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"}
+    out |= {os.environ[k].rstrip("/") for k in ("PUBLIC_BASE_URL", "APP_PUBLIC_URL") if os.environ.get(k)}
+    return sorted(out)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=cors_origins(),
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+TEST_ONLY = re.compile(r"^/api/(test-feeds|widget-test/|admin/triage/(inject|digest/)|admin/clients/[^/]+/(ops-report/run|trial/ends-at))")
+
+
+@app.middleware("http")
+async def edge_rules(request: Request, call_next):
+    path = request.url.path
+    if IS_PROD and TEST_ONLY.match(path):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    if path.startswith("/api/widget/"):
+        # The chat widget runs on clients' own sites without cookies, so any origin may read it.
+        if request.method == "OPTIONS":
+            return Response(status_code=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST",
+                                                      "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600"})
+        resp = await call_next(request)
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        if "access-control-allow-credentials" in resp.headers:
+            del resp.headers["access-control-allow-credentials"]
+        return resp
+    return await call_next(request)
+
+
+@app.get("/api/meta")
+async def meta():
+    return {"test_tools": not IS_PROD}
 
 SAMPLE_REQUEST = AuditRequest(
     email="sample@fieldwork.example",
@@ -616,7 +648,8 @@ async def seed_sample_report():
             await db.reports.insert_one(report.to_mongo())
             logger.info("Seeded sample report %s", report.id)
             doc = {"_id": report.id}
-        await link_demo_audit(doc["_id"])
+        if not IS_PROD:
+            await link_demo_audit(doc["_id"])
     except Exception as e:
         logger.error("Sample report seed failed: %s", e)
 

@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field, ConfigDict, BeforeValidator
 
 load_dotenv(Path(__file__).parent / '.env')
 
+IS_PROD = os.environ.get("APP_ENV", "preview").strip().lower() == "production"
+
 NO_DASH_RULE = "Never use em dashes or en dashes (the long dash characters). Use commas, periods, colons or parentheses instead; for number ranges write 'to' or a plain hyphen."
 _DASH = re.compile("[\u2013\u2014]")
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { http, errText, num } from "@/lib/api";
 import { Block } from "@/components/app/Ui";
+import { useTestTools } from "@/lib/meta";
 
 const STATUS = { active: "Active", canceling: "Ends at period end", payment_issue: "Payment issue", inactive: "Off" };
 export const isOn = (e) => ["active", "canceling"].includes(e?.status);
@@ -30,6 +31,7 @@ const ToolRow = ({ t, e, uid, call, trial }) => {
 
 const TrialAdmin = ({ u, call }) => {
   const [days, setDays] = useState("");
+  const testTools = useTestTools();
   const tr = u.trial || {};
   const can = ["running", "expired"].includes(tr.status);
   const running = tr.status === "running" && tr.ends_at > new Date().toISOString();
@@ -46,7 +48,7 @@ const TrialAdmin = ({ u, call }) => {
         {tr.ends_at && <p className="font-mono text-xs text-ink-2 mt-1" data-testid="admin-trial-ends">{running ? "Ends" : "Ended"} {new Date(tr.ends_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}{tr.reminder_message_id ? " · reminder sent" : tr.reminder_failed ? " · reminder failed" : ""}</p>}
       </div>
       {can && <button onClick={() => call(() => http.post(`/admin/clients/${u.id}/trial/extend`), "Trial extended by 7 days.")} className="btn-ink" data-testid="admin-trial-extend">Extend 7 days</button>}
-      {can && (
+      {can && testTools && (
         <form onSubmit={setEnd} className="flex gap-2 items-end">
           <div><label htmlFor="trial-days" className="label">Test: set days left</label>
             <input id="trial-days" type="number" step="0.1" value={days} onChange={(ev) => setDays(ev.target.value)} placeholder="e.g. 2.9 or 0" className="field !text-base !w-36" data-testid="admin-trial-days-input" /></div>
@@ -72,6 +74,7 @@ export const AdminPlanTools = ({ data, reload }) => {
   const u = data.user;
   const [catalog, setCatalog] = useState([]);
   const [confirm, setConfirm] = useState(false);
+  const testTools = useTestTools();
   useEffect(() => { http.get("/tools/catalog").then(({ data: c }) => setCatalog(c)); }, []);
   const call = async (fn, msg) => { try { await fn(); toast(msg); reload(); } catch (e) { toast(errText(e)); } };
   const active = catalog.filter((t) => isOn(u.tools?.[t.slug])).length;
@@ -94,10 +97,10 @@ export const AdminPlanTools = ({ data, reload }) => {
         <button onClick={() => call(() => http.patch(`/admin/clients/${u.id}/tools`, { suspended: !u.suspended }), u.suspended ? "Tools switched back on." : "Tools suspended.")}
           className={u.suspended ? "btn-ink" : "btn-accent"} data-testid="admin-suspend-toggle">{u.suspended ? "Unsuspend tools" : "Suspend tools"}</button>
         <button onClick={() => call(() => http.post(`/admin/clients/${u.id}/billing/sync`), "Synced with Stripe.")} className="btn-line" data-testid="admin-sync-billing">Sync with Stripe</button>
-        <label className="flex items-center gap-2 text-sm" title="Schedule days become minutes for quote and invoice reminders (testing only)">
+        {testTools && <label className="flex items-center gap-2 text-sm" title="Schedule days become minutes for quote and invoice reminders (testing only)">
           <input type="checkbox" checked={!!u.test_timing} onChange={(e) => call(() => http.patch(`/admin/clients/${u.id}/tools`, { test_timing: e.target.checked }), e.target.checked ? "Test timing on: days are now minutes." : "Test timing off.")} data-testid="admin-test-timing" />
           Test timing (days become minutes)
-        </label>
+        </label>}
         <button onClick={() => (confirm ? call(() => http.post(`/admin/clients/${u.id}/billing/cancel`), "Paid tools cancelled.").then(() => setConfirm(false)) : setConfirm(true))}
           className={`btn border ${confirm ? "bg-vermilion text-sheet border-vermilion" : "border-ink/40"}`} data-testid="admin-cancel-subscription">{confirm ? "Confirm cancel" : "Cancel all paid tools"}</button>
         <LimitForm uid={u.id} field="chat_limit_override" label="Chat limit override" value={u.chat_limit_override} call={call} testid="admin-chat-limit" />

@@ -1,8 +1,9 @@
 import os
 import logging
+import secrets
 from datetime import datetime, timezone, timedelta
 
-from core import db, now_iso, deep_undash
+from core import db, now_iso, deep_undash, IS_PROD
 from auth import hash_password, new_user_id
 from models import User
 
@@ -37,7 +38,7 @@ async def seed_catalog():
 async def sync_catalog():
     """Honest menu: the catalog mirrors the tool list; only built tools are visible. Removed tools are deleted."""
     from tool_catalog import TOOLS, REMOVED
-    await db.catalog.delete_many({"slug": {"$in": REMOVED}})
+    await db.catalog.update_many({"slug": {"$in": REMOVED}}, {"$set": {"hidden": True, "removed": True}})
     cats = {"website-chatbot": "Support", "email-reply-drafter": "Support"}
     now = now_iso()
     for i, t in enumerate(TOOLS):
@@ -133,7 +134,30 @@ async def link_demo_audit(report_id: str):
                               upsert=True)
 
 
+async def seed_owner_admin():
+    """Owner admin with an unknown random password; the owner sets theirs via Forgot password. Never overwritten."""
+    email = os.environ["OWNER_ADMIN_EMAIL"].lower()
+    if await db.users.find_one({"email": email}):
+        return
+    user = User(_id=new_user_id(), email=email, name="Fieldwork team", company="Fieldwork", role="admin",
+                providers=["password"], email_verified=True, created_at=now_iso())
+    await db.users.insert_one(user.to_mongo() | {"password_hash": hash_password(secrets.token_urlsafe(48))})
+    logger.info("Created owner admin account")
+
+
 async def run_seeds():
+    await seed_owner_admin()
+    if IS_PROD:
+        # Production: catalog sync only. No demo or test data, ever.
+        await seed_catalog()
+        await sync_catalog()
+        old = os.environ.get("ADMIN_EMAIL", "").lower()
+        if old and old != os.environ["OWNER_ADMIN_EMAIL"].lower():
+            # Disable (never delete) the old test admin: no admin role, no password.
+            await db.users.update_many({"email": old, "role": "admin"}, {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
+                                                                         "$unset": {"password_hash": ""}})
+        await db.users.update_many({"test_timing": True}, {"$set": {"test_timing": False}})
+        return
     await seed_admin()
     await seed_catalog()
     await seed_demo_client()

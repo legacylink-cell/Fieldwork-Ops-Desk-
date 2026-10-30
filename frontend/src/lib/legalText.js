@@ -1,9 +1,9 @@
-// Plain-English legal copy. {name}, {state}, {email} and {date} come from LEGAL in lib/config.js.
+// Plain-English legal copy. {placeholders} come from LEGAL in lib/config.js.
 export const PRIVACY = {
-  intro: "This policy explains what {name} (\"Fieldwork\", \"we\", \"us\") collects when you use our website, free audit, ROI calculator, client portal and self-serve tools, and what we do with it. We've kept it short and plain.",
+  intro: "This policy explains what {legalName} (\"Fieldwork\", \"we\", \"us\") collects when you use our website, free audit, ROI calculator, client portal and self-serve tools, and what we do with it. We've kept it short and plain.",
   sections: [
     ["Who we are", [
-      "Fieldwork is operated by {name}, based in {state}. For anything in this policy, write to {email}.",
+      "Fieldwork is operated by {legalName}, based in {location}. For anything in this policy, write to {email}.",
     ]],
     ["What we collect", [
       "We only collect what we need to run the service:",
@@ -62,13 +62,13 @@ export const PRIVACY = {
       "If we change this policy we will update the date at the top of this page, and for significant changes we will tell account holders by email before they take effect.",
     ]],
     ["Contact", [
-      "{name}, {state}. Email: {email}.",
+      "{name}, {location}. Email: {email}.",
     ]],
   ],
 };
 
 export const TERMS = {
-  intro: "These terms are the agreement between you and {name} (\"Fieldwork\", \"we\", \"us\") for using our website, free tools, client portal, subscriptions and done-for-you services. By creating an account or using the service you agree to them.",
+  intro: "These terms are the agreement between you and {legalName} (\"Fieldwork\", \"we\", \"us\") for using our website, free tools, client portal, subscriptions and done-for-you services. By creating an account or using the service you agree to them.",
   sections: [
     ["The services", [
       "Fieldwork offers a free automation audit and ROI calculator, self-serve subscription tools (website chat assistant, reply drafting, review replies and lead follow-up sequences), and done-for-you automation projects quoted separately. Project work is described in a written proposal or statement of work, which takes priority over these terms where they differ.",
@@ -119,7 +119,7 @@ export const TERMS = {
       "You can close your account at any time. We may suspend or end your access if you seriously or repeatedly break these terms, or if the law requires it. When an account ends, the tools stop, follow-up sequences stop sending, and we delete or return your data as described in our Privacy Policy. Sections that by their nature should survive will survive.",
     ]],
     ["Governing law", [
-      "These terms are governed by the laws of {state}, and any dispute will be handled by the courts there, unless the law where you are based says otherwise.",
+      "These terms are governed by the laws of {law}, without regard to its conflict of laws rules. Any dispute will be handled by {venue}, unless the law where you are based says otherwise.",
     ]],
     ["Changes and contact", [
       "We may update these terms. We will change the date at the top of this page and, for significant changes, email account holders before they take effect. Questions: {name}, {email}.",

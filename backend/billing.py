@@ -7,7 +7,7 @@ import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from core import db, now_iso, current_month
+from core import db, now_iso, current_month, IS_PROD
 from auth import require_client, require_admin
 from models import User
 from stripe_bootstrap import STATUS as STRIPE_STATUS, active_key, bootstrap, webhook_secrets
@@ -262,7 +262,8 @@ async def checkout(body: CheckoutIn, user: User = Depends(require_client)):
     monthly, setup = await _price(monthly_lookup(t["slug"])), await _price(setup_lookup(t["slug"]))
     origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
     meta = {"user_id": user.id, "tool": t["slug"]}
-    legal = f"By subscribing you agree to the [Terms]({origin}/terms) and [Privacy Policy]({origin}/privacy)."
+    legal = (f"By subscribing you agree to the [Terms of Service]({origin}/terms) and [Privacy Policy]({origin}/privacy) of "
+             "Fieldwork, a DBA of Le Grand Chevalier LLC, Dallas-Fort Worth, Texas. Questions: hello@fieldworkopsdesk.com.")
     base = dict(
         customer=customer, client_reference_id=user.id, mode="subscription",
         line_items=[{"price": monthly.id, "quantity": 1}, {"price": setup.id, "quantity": 1}],
@@ -452,6 +453,8 @@ class ToolsIn(BaseModel):
 async def admin_tools(cid: str, body: ToolsIn):
     await _client_doc(cid)
     upd = body.model_dump(exclude_unset=True)
+    if IS_PROD:
+        upd.pop("test_timing", None)
     if upd:
         await db.users.update_one({"_id": cid}, {"$set": upd})
     return await billing_state(await db.users.find_one({"_id": cid}))
