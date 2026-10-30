@@ -5,6 +5,7 @@ import { http, errText } from "@/lib/api";
 import { Block } from "@/components/app/Ui";
 
 const CURS = ["USD", "CAD", "AUD", "NZD", "EUR", "GBP"];
+const TZS = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch { return ["America/Chicago", "America/New_York", "America/Denver", "America/Los_Angeles", "Europe/London", "Australia/Sydney"]; } })();
 const MSG_LOGO = "Use a PNG, JPG, SVG or WebP under 5 MB.";
 
 const F = ({ id, label, children }) => (
@@ -75,6 +76,9 @@ export function BusinessProfile() {
             </F>
             <F id="bp-cur" label="Currency">
               <select id="bp-cur" className="field" value={p.currency} onChange={set("currency")} data-testid="profile-currency">{CURS.map((c) => <option key={c}>{c}</option>)}</select>
+            </F>
+            <F id="bp-tz" label="Timezone (used for reminder and report times)">
+              <select id="bp-tz" className="field" value={p.timezone || "America/Chicago"} onChange={set("timezone")} data-testid="profile-timezone">{TZS.map((z) => <option key={z}>{z}</option>)}</select>
             </F>
             <F id="bp-tax" label="Default tax rate (%)"><input id="bp-tax" type="number" step="0.01" min="0" max="50" className="field" value={p.tax_rate} onChange={set("tax_rate", true)} data-testid="profile-tax-rate" /></F>
             <F id="bp-valid" label="Quotes valid for (days)"><input id="bp-valid" type="number" min="1" max="365" className="field" value={p.quote_validity_days} onChange={set("quote_validity_days", true)} data-testid="profile-validity" /></F>

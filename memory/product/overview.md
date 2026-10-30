@@ -42,7 +42,7 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 - **Phase 5-7**: White-label, SEO, fonts, Cal.com, legal, direct Stripe, email-only auth + password reset.
 - **Phase 8**: Plans replaced by 12 standalone tools (setup + monthly, 15% off monthly at 3+ active tools); honest menu; Quote Generator, Client Onboarding Docs, Invoice Chaser. [requirement](phase8/requirement.md) · [journeys](phase8/journeys.md)
 - **Phase 9**: Appointment Reminders (email; calendar via private ICS link or manual), CRM Data Entry (built-in + HubSpot/Pipedrive via client's own token), Weekly Ops Report.
-- **Phase 10**: Support Triage (per-client forwarding address via the user's own Resend inbound), Social Scheduler with automatic posting via Ayrshare (user's account).
+- **Phase 10**: Own-domain email via Google Workspace SMTP (send as hello@fieldworkopsdesk.com, app password in Secrets), and Support Triage reading one Workspace mailbox over IMAP with per-client plus-addresses (support@fieldworkopsdesk.com is a FREE ALIAS on the hello@ mailbox; clients forward to support+<client>@fieldworkopsdesk.com; processed mail is filed under a "Fieldwork Triage" label). Social Scheduler REMOVED from the catalog (user decision: Ayrshare too costly), so the catalog has 11 tools.
 
 ## UI/UX Rules
 - Editorial, magazine-style. Big bold serif display headlines (e.g. a high-contrast serif like Fraunces, GT Sectra-style or Instrument Serif), a clean grotesk for body text and a mono font for figures. Warm paper background (off-white/cream ~#F3EEE4), ink near-black text and ONE sharp accent color (e.g. signal vermilion ~#E5482B). Asymmetric grid, generous whitespace, rules/hairlines, numbered sections, pull quotes, large figures.

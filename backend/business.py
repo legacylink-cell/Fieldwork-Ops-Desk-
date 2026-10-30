@@ -6,7 +6,7 @@ from typing import Optional, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from auth import require_client
 from core import db, now_iso
@@ -34,6 +34,15 @@ class ProfileIn(BaseModel):
     tax_rate: float = Field(default=0, ge=0, le=50)
     payment_terms: str = Field(default="", max_length=1500)
     quote_validity_days: int = Field(default=30, ge=1, le=365)
+    timezone: str = Field(default="America/Chicago", max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v):
+        from zoneinfo import available_timezones
+        if v not in available_timezones():
+            raise ValueError("Choose a timezone from the list")
+        return v
 
 
 class ProfileOut(ProfileIn):
@@ -147,7 +156,7 @@ async def deliver(**kw) -> str:
         try:
             return await send_email(**kw)
         except MailError as ex:
-            if not ex.transient or i == 2:
+            if not ex.transient or ex.retry_at or i == 2:
                 raise
 
 

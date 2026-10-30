@@ -18,7 +18,6 @@ CATALOG = [
     ("Quote Generator", "quote-generator", "Turn a short job description into a priced, branded quote from your own rate card. You review, adjust and send.", 2200, 99, 5, "Sales"),
     ("Support Triage", "support-triage", "Incoming support email sorted, tagged and routed, with draft replies for the repeat questions and urgent ones pushed to the top.", 2000, 129, 7, "Support"),
     ("Weekly Ops Report", "weekly-ops-report", "Monday at 8 a.m.: jobs done, invoices out, cash in, overdue items and the week ahead, pulled from your tools into one page.", 1100, 49, 3, "Reporting"),
-    ("Social Scheduler", "social-scheduler", "A month of posts drafted from your recent jobs and photos, queued across your channels. You approve the batch in ten minutes.", 700, 39, 2, "Marketing"),
 ]
 
 
@@ -36,8 +35,9 @@ async def seed_catalog():
 
 
 async def sync_catalog():
-    """Honest menu: the catalog mirrors the tool list; only built tools are visible."""
-    from tool_catalog import TOOLS
+    """Honest menu: the catalog mirrors the tool list; only built tools are visible. Removed tools are deleted."""
+    from tool_catalog import TOOLS, REMOVED
+    await db.catalog.delete_many({"slug": {"$in": REMOVED}})
     cats = {"website-chatbot": "Support", "email-reply-drafter": "Support"}
     now = now_iso()
     for i, t in enumerate(TOOLS):
@@ -145,6 +145,10 @@ async def run_seeds():
     await seed_tools()
     from seed_b import seed_part_b
     await seed_part_b()
+    from seed_c import seed_phase9
+    await seed_phase9()
+    from seed_d import seed_phase10
+    await seed_phase10()
     await undash_stored()
 
 

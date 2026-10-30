@@ -35,6 +35,12 @@ from business import router as business_router, public as business_public
 from quotes import router as quotes_router, notes as notes_router, public as quotes_public, quote_loop, ensure_quote_indexes
 from invoices import router as invoices_router, public as invoices_public, invoice_tick, ensure_invoice_indexes
 from onboarding import router as onboarding_router, public as onboarding_public, onb_loop, ensure_onboarding_indexes
+from appointments import router as appt_router, public as appt_public, test_feeds as appt_test_feeds, appt_tick, appt_sync_loop, ensure_appt_indexes
+from crm import router as crm_router, ensure_crm_indexes
+from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
+from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
+from inbound import imap_loop
+from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
 
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
@@ -552,6 +558,21 @@ app.include_router(invoices_router)
 app.include_router(invoices_public)
 app.include_router(onboarding_router)
 app.include_router(onboarding_public)
+app.include_router(appt_router)
+app.include_router(appt_public)
+app.include_router(appt_test_feeds)
+app.include_router(crm_router)
+app.include_router(ops_router)
+app.include_router(ops_admin)
+app.include_router(triage_router)
+app.include_router(triage_admin)
+
+
+@app.get("/api/admin/mailer", dependencies=[Depends(require_admin)])
+async def admin_mailer():
+    s = await mailer_status()
+    imap = await db.mailer_state.find_one({"_id": "imap"}) or {}
+    return {**s, "imap_last_poll": imap.get("last_poll"), "imap_error": imap.get("last_error")}
 app.include_router(chatbot_router)
 app.include_router(widget_router)
 app.include_router(demo_router)
@@ -617,10 +638,20 @@ async def on_startup():
     await ensure_quote_indexes()
     await ensure_invoice_indexes()
     await ensure_onboarding_indexes()
+    await ensure_appt_indexes()
+    await ensure_crm_indexes()
+    await ensure_ops_indexes()
+    await ensure_triage_indexes()
+    await ensure_smtp_indexes()
     await init_storage()
     await run_seeds()
     scheduler.extra.append(invoice_tick)
+    scheduler.extra.append(appt_tick)
     scheduler.start()
+    asyncio.create_task(appt_sync_loop())
+    asyncio.create_task(ops_loop())
+    asyncio.create_task(triage_loop())
+    asyncio.create_task(imap_loop())
     asyncio.create_task(trial_loop())
     asyncio.create_task(quote_loop())
     asyncio.create_task(onb_loop())

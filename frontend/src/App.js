@@ -51,6 +51,11 @@ const PortalChaser = named(() => import("@/pages/Chaser"), "PortalChaser");
 const InvoicePaid = lazy(() => import("@/pages/InvoicePaid"));
 const PortalOnboarding = named(() => import("@/pages/Onboarding"), "PortalOnboarding");
 const OnboardingPublic = lazy(() => import("@/pages/OnboardingPublic"));
+const PortalAppointments = named(() => import("@/pages/Appointments"), "PortalAppointments");
+const ApptPublic = lazy(() => import("@/pages/ApptPublic"));
+const PortalCrm = named(() => import("@/pages/Crm"), "PortalCrm");
+const PortalOpsReport = named(() => import("@/pages/OpsReport"), "PortalOpsReport");
+const PortalTriage = named(() => import("@/pages/Triage"), "PortalTriage");
 const tools = () => import("@/pages/Tools");
 const ToolsLayout = named(tools, "ToolsLayout");
 const ToolsHome = named(tools, "ToolsHome");
@@ -72,6 +77,7 @@ function AppRoutes() {
       <Route path="q/:token" element={<QuotePublic />} />
       <Route path="invoice-paid/:token" element={<InvoicePaid />} />
       <Route path="onboard/:token" element={<OnboardingPublic />} />
+      <Route path="appt/:token/:action?" element={<ApptPublic />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="services" element={<Services />} />
@@ -107,6 +113,10 @@ function AppRoutes() {
           <Route path="quotes" element={<PortalQuotes />} />
           <Route path="chaser" element={<PortalChaser />} />
           <Route path="onboarding" element={<PortalOnboarding />} />
+          <Route path="appointments" element={<PortalAppointments />} />
+          <Route path="crm" element={<PortalCrm />} />
+          <Route path="ops-report" element={<PortalOpsReport />} />
+          <Route path="triage" element={<PortalTriage />} />
           <Route path="tools" element={<ToolsLayout />}>
             <Route index element={<ToolsHome />} />
             <Route path="email" element={<EmailDrafter />} />

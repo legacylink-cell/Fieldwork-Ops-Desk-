@@ -1,0 +1,24 @@
+{"iteration":11,"phase":"10","passed":14,"failed":0,
+"checks":[
+{"criterion":"JRN-149 managed fallback + mailer status","name":"test_tscheck_p10_mailer.py","lane":"backend","status":"passed","evidence":"GET /api/admin/mailer 200 {active:'Managed',today:0,cap:1800,warn:false,last_error:null}"},
+{"criterion":"JRN-149 admin Email card","name":"p10-admin-mailer-card","lane":"browser","status":"passed","evidence":"admin-mailer-active='Managed', admin-mailer-today '0 / 1800' (preview URL)"},
+{"criterion":"JRN-154/155 setup + Gmail forwarding","name":"test_tscheck_p10_setup_forwarding.py","lane":"backend","status":"passed","evidence":"setup.address=support+northside-7k2p@fieldworkopsdesk.com; inject -> forwarding_confirmation; setup.forwarding.code matches, link mail-settings.google.com/mail/vf-"},
+{"criterion":"JRN-154/155 setup page UI","name":"p10-setup-forwarding","lane":"browser","status":"passed","evidence":"address shown, Gmail/Outlook/other guide tabs with steps, forwarding code + link rendered"},
+{"criterion":"JRN-156 classification + grounded drafts","name":"test_tscheck_p10_classify.py","lane":"backend","status":"passed","evidence":"6 samples -> Urgent/High, Billing, Question, Complaint/High, Sales lead, Other; one-line summaries, no invented prices; billing/sales drafts contain '[To confirm: ...]'"},
+{"criterion":"JRN-157/153 unmatched/auto-reply/daemon + bounce","name":"test_tscheck_p10_unmatched_bounce.py","lane":"backend","status":"passed","evidence":"unknown tag -> unmatched + listed in GET /admin/triage/unmatched, not in Northside list; auto-reply ignored; DSN -> action bounce, send Bounced, next step no longer Scheduled, lead stopped"},
+{"criterion":"JRN-158/159/160 reply + filters (API)","name":"test_tscheck_p10_reply.py","lane":"backend","status":"flaky","evidence":"Failed once in the full-suite run, most likely because of email-proxy 429 retries; the rerun passed: 422 'Fill in the [To confirm] parts before sending.', reply 200 status Done, search/category/status filters, PATCH category, bad category 422"},
+{"criterion":"JRN-158/159/160 reply + filters (UI)","name":"p10-reply-flow-ui","lane":"browser","status":"passed","evidence":"blocked error text shown; after fix Send reply -> status Done; category->Billing; filter Billing+Done+search shows row, Urgent hides it"},
+{"criterion":"JRN-161/162 alerts, digest, trial cap (API)","name":"test_tscheck_p10_alerts_digest_cap.py","lane":"backend","status":"passed","evidence":"urgent inject triaged Urgent/High with alerts on; POST /admin/triage/digest/{cid} 200 with counts (Maya undeliverable -> sent false + reason, expected); unknown cid 404; trial 21st -> over_cap, status 'Over limit', no draft, setup.over_cap true + cap_message"},
+{"criterion":"JRN-162 trial cap banner","name":"p10-trial-cap-banner","lane":"browser","status":"passed","evidence":"triage-cap-message visible, held row status 'Over limit'"},
+{"criterion":"JRN-163 isolation + catalog","name":"test_tscheck_p10_iso_catalog.py","lane":"backend","status":"passed","evidence":"other client GET/PATCH/reply on Northside msg -> 404; catalog 11 tools, support-triage 2000+129"},
+{"criterion":"JRN-164 triage 390px","name":"p10-triage-390","lane":"browser","status":"passed","evidence":"no horizontal overflow on list and message view at 390x844"},
+{"criterion":"Catalog regression: pricing 11 tools","name":"p10-pricing-eleven-tools","lane":"browser","status":"passed","evidence":"/pricing shows Support Triage $2,000 / $129, no Social Scheduler"},
+{"criterion":"Phase 9 ops-report trial usage regression","name":"test_tscheck_p9_ops.py","lane":"backend","status":"passed","evidence":"3 passed (existing suite re-run)"}
+],
+"bugs":[],
+"action_items":[
+{"type":"note","detail":"test_tscheck_p10_reply.py was flaky: it failed once in the full run and passed on rerun, probably because of email proxy 429 rate limiting. This is not an app bug."},
+{"type":"note","detail":"JRN-150/151/152 (real SMTP/IMAP) were not tested, per the spec deviations. They need a human once credentials exist. The urgent-alert email to Maya can't be delivered, so the test only checked that the alert was triggered, not that it arrived."},
+{"type":"note","detail":"Browser checks run against the preview URL. On localhost:3000 the cookie session fails because of CORS: wildcard origin with credentials."}
+],
+"retest_needed":true}

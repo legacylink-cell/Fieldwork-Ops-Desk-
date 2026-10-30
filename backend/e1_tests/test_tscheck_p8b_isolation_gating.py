@@ -31,4 +31,4 @@ def test_locked_tool_402_and_catalog():
         assert t.get(p).status_code == 402, p
     cat = httpx.get(f"{BASE}/tools/catalog").json()
     items = cat if isinstance(cat, list) else cat.get("tools", cat)
-    assert len(items) == 7, items
+    assert len(items) == 10, items

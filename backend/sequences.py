@@ -380,6 +380,10 @@ async def deliver(send: dict):
                                idempotency_key=f"{send['_id']}-{attempts}")
     except MailError as e:
         tries = send.get("transient_retries", 0)
+        if e.retry_at:
+            await db.seq_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {
+                "status": "Scheduled", "due_at": e.retry_at, "error": str(e)}})
+            return
         if e.transient and tries < len(BACKOFF):
             await db.seq_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {
                 "status": "Scheduled", "due_at": utcnow() + timedelta(seconds=BACKOFF[tries]), "transient_retries": tries + 1,

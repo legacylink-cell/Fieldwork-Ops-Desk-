@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import httpx
 
 import core  # noqa: F401  (loads .env)
+import smtp_mailer as smtp
 
 logger = logging.getLogger("fieldwork.mailer")
 
@@ -19,9 +20,10 @@ EMAIL_FROM_NAME = os.environ["EMAIL_FROM_NAME"]
 
 
 class MailError(Exception):
-    def __init__(self, reason: str, transient: bool = False):
+    def __init__(self, reason: str, transient: bool = False, retry_at=None):
         super().__init__(reason)
-        self.transient = transient
+        self.transient = transient or retry_at is not None
+        self.retry_at = retry_at
 
 
 _SHORTENERS = ("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "goo.gl", "rebrand.ly")
@@ -110,20 +112,41 @@ def render_html(body: str, company: str, unsub_url: str) -> str:
 
 
 async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None, idempotency_key: Optional[str] = None,
-                     text: Optional[str] = None, from_name: Optional[str] = None) -> str:
-    """Returns the provider message id or raises MailError(reason). from_name shows a client's business name as the sender."""
+                     text: Optional[str] = None, from_name: Optional[str] = None, priority: Optional[str] = None,
+                     headers: Optional[dict] = None) -> str:
+    """Returns the provider message id or raises MailError(reason). from_name shows a client's business name as the sender.
+    Mailer priority: Google Workspace SMTP > direct Resend > managed service."""
     try:
         _assert_safe_email(subject, html)
     except ValueError as e:
         raise MailError(f"Blocked by safety check: {e}")
     name = (from_name or EMAIL_FROM_NAME).replace("<", "").replace(">", "").replace('"', "").strip()[:80] or EMAIL_FROM_NAME
+    kw = dict(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
+    hdrs = {k: v for k, v in (headers or {}).items() if k in ("In-Reply-To", "References") and v}
+    if smtp.configured() and not smtp.auth_blocked():
+        await smtp.reserve(priority or smtp.priority_of(idempotency_key))
+        try:
+            mid = await smtp.send(**kw, headers=hdrs)
+            await smtp.record_ok()
+            return mid
+        except smtp.SmtpAuthError as e:
+            await smtp.record_error(smtp.AUTH_MSG, auth=True)
+            logger.error("SMTP login failed, falling back: %s", e)
+        except MailError as e:
+            await smtp.unreserve()
+            await smtp.record_error(str(e))
+            raise
     if os.environ.get("RESEND_API_KEY") and os.environ.get("EMAIL_FROM_ADDRESS"):
-        return await _send_resend(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
-    return await _send_managed(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
+        return await _send_resend(**kw, headers=hdrs)
+    if hdrs:
+        logger.info("Managed mailer has no custom headers; sending without threading headers")
+    return await _send_managed(**kw)
 
 
-async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME) -> str:
+async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME, headers=None) -> str:
     payload = {"from": f"{from_name} <{os.environ['EMAIL_FROM_ADDRESS']}>", "to": [to], "subject": subject, "html": html}
+    if headers:
+        payload["headers"] = headers
     if text:
         payload["text"] = text
     if reply_to:

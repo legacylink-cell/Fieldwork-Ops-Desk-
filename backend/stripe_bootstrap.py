@@ -83,9 +83,10 @@ async def _ensure_price(lk, product, amount, recurring):
 
 
 async def _archive_legacy(existing) -> int:
+    from tool_catalog import REMOVED
     n = 0
     for (k, _), p in existing.items():
-        if k != "legacy_plan" or not p.active:
+        if (k != "legacy_plan" and k not in REMOVED) or not p.active:
             continue
         for pr in (await _s(stripe.Price.list, product=p.id, active=True, limit=100)).auto_paging_iter():
             await _s(stripe.Price.modify, pr.id, active=False)

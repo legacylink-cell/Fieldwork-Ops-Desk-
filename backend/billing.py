@@ -47,8 +47,9 @@ async def chats_used(client_id: str) -> int:
 
 
 COUNTED = {"email-reply-drafter": ("tool_history", {"tool": "email"}), "review-replies": ("tool_history", {"tool": "review"}),
-           "quote-generator": ("quotes", {}), "invoice-chaser": ("chase_invoices", {}), "client-onboarding-docs": ("onboarding_templates", {})}
-LEDGER = ("quote-generator", "invoice-chaser", "client-onboarding-docs")
+           "quote-generator": ("quotes", {}), "invoice-chaser": ("chase_invoices", {}), "client-onboarding-docs": ("onboarding_templates", {}),
+           "crm-data-entry": ("crm_records", {}), "weekly-ops-report": ("ops_reports", {"preview": False}), "support-triage": ("triage_msgs", {"processed": True})}
+LEDGER = ("quote-generator", "invoice-chaser", "client-onboarding-docs", "crm-data-entry", "weekly-ops-report", "support-triage")
 
 
 async def record_usage(doc: dict, slug: str):
@@ -62,6 +63,14 @@ async def tool_usage(doc: dict, slug: str) -> int:
         return await chats_used(doc["_id"])
     if slug == "lead-follow-up":
         return await emails_used(doc["_id"])
+    if slug == "appointment-reminders":
+        q = {"client_id": doc["_id"], "status": "Sent"}
+        if in_trial(doc, slug):
+            from datetime import datetime
+            q["sent_at"] = {"$gte": datetime.fromisoformat(doc["trial"]["started_at"])}
+        else:
+            q["month"] = current_month()
+        return await db.appt_sends.count_documents(q)
     if slug not in COUNTED:
         return 0
     if in_trial(doc, slug) and slug in LEDGER:

@@ -1,3 +1,66 @@
+# Phase 10 (built 2026-10-30): Google Workspace SMTP + IMAP + Support Triage
+- **Mailer** (`smtp_mailer.py`, `mailer.send_email`)
+  - Order: SMTP (when SMTP_HOST/PORT/USER/PASSWORD + EMAIL_FROM_ADDRESS are set) > Resend > managed. STARTTLS on 587 via aiosmtplib.
+  - Display name per message (client business name or "Fieldwork"); we generate our own Message-ID.
+  - Daily cap (UTC day) in `mail_daily`, with priority reservation: bulk stops at 1,700, reminders at 1,800, auth up to 1,950. Over the cap raises MailError(retry_at=tomorrow 00:05 UTC); follow-ups, invoices and appointments reschedule to retry_at.
+  - SMTP 4xx = transient (429 to the UI), 5xx = permanent.
+  - Auth failure: falls back for 15 min and the admin card shows "Email login failed. Check the app password."
+  - Admin: GET /api/admin/mailer (active mailer, today/cap, warning at 80% = 1,440, deferred, last error, IMAP last poll). Card on Admin Overview.
+- **IMAP** (`inbound.py`)
+  - imaplib over SSL 993 with the same credentials, every 2 min, only when configured. UNSEEN messages, idempotent through `inbound_seen` (Message-ID).
+  - Gmail filing: +X-GM-LABELS "Fieldwork Triage/<Business>" and -X-GM-LABELS \Inbox. Non-Gmail: COPY to the folder, then delete.
+  - `ingest(raw)` is the shared pipeline:
+    - mailer-daemon or multipart/report bounce: mark seq/inv/appt sends Bounced and stop that recipient's sequence, falling back to a match by address.
+    - Gmail forwarding confirmation: code and link stored on triage_settings.forwarding.
+    - Ignored: auto-replies, our own address, bodies over 2 MB.
+    - Tags come from support+<tag>@; unknown tags go to triage_unmatched ("Fieldwork Triage/Unmatched").
+- **Support Triage** (`triage.py`, /portal/triage)
+  - API: GET/PUT /api/portal/triage/setup; GET /messages (category, priority, status, q filters); GET/PATCH /messages/{id}; POST /messages/{id}/reply (422 if any [To confirm] remains; 429 on transient mail errors); POST /messages/{id}/redraft.
+  - Admin: POST /api/admin/triage/inject {"raw": rfc822} runs the identical pipeline; POST /api/admin/triage/digest/{cid} sends the digest now; GET /api/admin/triage/unmatched.
+  - Classification and draft use the client's model and brand voice, FAQs and website pages. ground() replaces amounts, contact details and turnaround times that aren't in the email or the client's own material with [To confirm: ...].
+  - Urgent/High emails trigger an alert if alerts are on. A digest goes out daily at or after 08:00 local, once per client per day.
+  - Caps: trial 20 (ledger), paid 2,000/month. Over the cap, messages are stored as "Over limit" and not processed, and the banner shows.
+- Seeds (`seed_d.py`): Northside has Support Triage comped, tag northside-7k2p (support+northside-7k2p@fieldworkopsdesk.com), and 6 triaged sample messages.
+- Mock-only: SMTP and IMAP are tested with aiosmtplib and imaplib mocked (tests/test_phase10_mail_mock.py). The pipeline is tested live through the inject endpoint. Real Google sending and reading waits on the user adding the Secrets (see /app/memory/email_setup.md).
+- Ops report trial usage is now recorded only after a successful send (preview, weekly, and retry).
+
+
+# Phase 9 (built 2026-10-30): Appointment Reminders, CRM Data Entry, Weekly Ops Report
+- Catalog is 11 tools (Social Scheduler removed: `REMOVED` in tool_catalog.py, its catalog row deleted, its Stripe products/prices archived). 10 are built; Support Triage is still hidden (Phase 10).
+- **Business Profile** now has `timezone` (IANA name, default America/Chicago). It is used for appointment times and report weeks.
+- **Appointment Reminders** (`appointments.py`, page /portal/appointments, public page /appt/{token}/confirm|reschedule)
+  - API: GET/PUT /api/portal/appointments/settings; POST /settings/write; POST/DELETE /feed; POST /feed/sync; GET/POST /api/portal/appointments; POST /import (CSV); PATCH /{id}/email; POST /{id}/cancel; DELETE /{id}.
+  - Public API: GET /api/public/appointments/{token}, POST /{token}/confirm, POST /{token}/reschedule. All noindex.
+  - ICS is parsed with icalendar + recurring-ical-events: next 60 days, timezone-aware, RRULE/EXDATE expansion.
+    - Skipped: all-day, cancelled and declined events.
+    - Customer = first attendee who isn't the client or organizer, otherwise the first email in DESCRIPTION.
+    - Matching key: the UID, or UID plus the occurrence time for recurring events.
+    - A moved event is rescheduled; an event missing from the feed is marked Cancelled.
+    - Feeds are re-read every 15 minutes (every 1 minute with test timing).
+  - Reminders run on the shared follow-up scheduler (`appt_tick` in scheduler.extra): 24h and 2h by default, 1 to 3 offsets allowed.
+    - Reminders whose time has already passed are Skipped.
+    - Test timing compresses the time until each reminder by 60x, so hours become minutes.
+  - Trial cap: 10 reminder emails. Paid plan: 1,000 a month.
+  - Test ICS fixture (admin only): POST /api/test-feeds {"ics": ""} returns {id, url} with a generated sample. Edit it with PUT /api/test-feeds/{id} {"ics": "..."}; read it back with GET /api/test-feeds/{id}/source. The public URL /api/test-feeds/{id}.ics is what the client connects.
+- **CRM Data Entry** (`crm.py`, page /portal/crm)
+  - API: POST /api/portal/crm/extract; GET/POST /records (POST returns 409 {detail:{message, match_id, match_name}} on an email match unless mode is "update" or "new"); PUT/DELETE /records/{id}; POST /records/{id}/sync; GET /records.csv; GET/PUT/DELETE /connection; POST /connection/test.
+  - The model's JSON goes through `grounded()`: emails, websites and phones must appear literally in the text, amounts must be numbers in the text, and every word of a name, company or job title must appear in the text. Due dates only when the text has a time word.
+  - Tokens are encrypted with the Stripe-webhook Fernet key and masked in responses.
+  - HubSpot: CRM v3 contacts/companies/deals/tasks, v4 default contact-company association. Pipedrive: v1 persons, organizations, deals, activities.
+  - Sync is only tested against mocked HTTP (tests/test_crm_sync_mock.py, respx); a real invalid HubSpot token returned the real 401 message.
+- **Weekly Ops Report** (`ops_report.py`, page /portal/ops-report)
+  - API: GET/PUT /api/portal/ops-report/settings; POST/DELETE /numbers (CSV metric,value); POST /preview {week_start?}; GET /reports; GET /reports/{id}. Admin: POST /api/admin/clients/{cid}/ops-report/run {week_start?}.
+  - Metrics are deterministic for Monday to Sunday in the client's timezone; minutes per action are in `MINUTES`. The model writes only the summary and notes; any number not in the computed set triggers one retry, then a fixed fallback text.
+  - `ops_loop` sends on Monday at or after 08:00 local. It's idempotent through a unique (client_id, week_start, kind) index.
+  - Trial cap: 2 reports. Previews count against it.
+- **Northside seeds** (`seed_c.py`)
+  - The 3 tools comped; timezone America/Chicago.
+  - 5 upcoming manual appointments (Casey Morgan and Avery Brooks have no email). None has reminder rows, so nothing emails on its own.
+  - 4 CRM records; no CRM connected.
+  - 2 past weeks of activity (chats, follow-up emails, drafts, reviews, reminders and confirmations, and the CRM records) for week-over-week numbers.
+  - Maya's login email can't receive mail on the mail service, so her report emails end up "Not delivered". The report is still built and shown in the portal. Use extra recipients (delivered+x@resend.dev) to see an email go out.
+- Not done: no real HubSpot or Pipedrive sandbox (human check with real tokens).
+
 # Phase 8 handoff (Part A done, Part B pending)
 
 ## Part A: what was built

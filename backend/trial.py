@@ -91,7 +91,7 @@ async def _deliver(to: str, subject: str, html: str, text: str) -> str:
     for i, delay in enumerate((0, 5, 20, 60)):
         await asyncio.sleep(delay)
         try:
-            return await send_email(to=to, subject=subject, html=html, text=text)
+            return await send_email(to=to, subject=subject, html=html, text=text, priority="auth")
         except MailError as e:
             if not e.transient or i == 3:
                 logger.error("Trial email not sent (%s): %s", subject, e)

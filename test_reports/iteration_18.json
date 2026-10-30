@@ -1,0 +1,66 @@
+{
+  "summary": "Phase 9 end-to-end test: Appointment Reminders, CRM Data Entry, Weekly Ops Report, catalog/gating/trial caps, Phase 8 regression. Backend: the new test_phase9_tools.py passed 19/20, test_phase9_trial_caps.py passed 4/4, test_crm_sync_mock.py passed 6/6 and test_phase8b_tools.py passed 28/28. Appointment test timing E2E passed: the 24h reminder was Skipped, the 2h reminder was due 1 minute later and was Sent 74 seconds after creation. Frontend: every requested UI flow works with the given data-testids. One functional bug: a feed appointment that the user cancels in the portal comes back as Scheduled on the next feed sync.",
+  "backend_issues": {
+    "critical": [],
+    "major": [
+      {"endpoint": "sync_feed (appointments.py lines 290-296), POST /api/portal/appointments/feed/sync and appt_sync_loop", "issue": "If the user cancels a feed appointment in the portal (POST /{aid}/cancel), the next sync (every 15 min, or Sync now) sets it back to Scheduled and rebuilds its reminders, because 'if cur[\"status\"] == \"Cancelled\": upd[\"status\"] = \"Scheduled\"' runs for every Cancelled record. The customer still gets reminders for an appointment the business cancelled. Reproduced: cancel 'Consult: walk-in', press Sync now, status is Scheduled again.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "feed_events customer_name", "issue": "If an event has no ATTENDEE CN, customer_name falls back to the event title (for example 'Clean: Lee Park'). deliver_one greets with customer_name.split(' ')[0], so the email says 'Hi Clean:,'. The reschedule notification also reads 'Clean: Lee Park asked to reschedule'. Strip 'Type: ' prefixes or use a neutral greeting when the name comes from the title."},
+      {"endpoint": "POST /api/portal/appointments/settings/write", "issue": "The model added the business phone and email ('call us on 555-0142-7788 or email hello@...') even though the prompt says not to add facts. The values are real, but they are not placeholders. The check only covers dashes, self-references and {date}/{time}."},
+      {"endpoint": "fetch_ics (POST /feed)", "issue": "SSRF: any http(s) URL is fetched server-side, including internal hosts and 169.254.x. Block private, loopback and link-local IPs after DNS resolution."},
+      {"endpoint": "GET /api/portal/crm/records?due=true", "issue": "The 7-day window uses the UTC date, not the business timezone (extract does use the business timezone)."},
+      {"endpoint": "PUT /api/portal/crm/records/{rid}", "issue": "Editing a record does not check for duplicate emails and does not re-sync to the connected CRM."},
+      {"endpoint": "enforce_trial_cap followed by insert (crm save, ops preview)", "issue": "The cap check and the insert are separate steps, so concurrent requests can go over the trial cap. Low risk."},
+      {"endpoint": "ops_report.numbers_ok", "issue": "1, 2, 3 and 7 are always allowed, so the model could state those numbers even when they are not in the metrics."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Appointments add form / CRM next step due", "issues": ["These fields use the browser's native datetime-local and date pickers, not the shadcn calendar."]},
+      {"screen": "Weekly report view", "issues": ["The big hours-saved number shows very wide letter spacing ('3 . 7')."]},
+      {"screen": "Public appointment page /appt/:token", "issues": ["Northside's seeded logo is a plain green block with no text, so the page shows no business name. Consider showing the name next to the logo.", "Two robots meta tags are added: the component adds one per mount, StrictMode/index.html likely adds the other. Harmless."]}
+    ]
+  },
+  "passed_tests": [
+    "Catalog /api/tools/catalog lists 10 tools including the 3 new ones. Social Scheduler does not appear on Pricing, Automations, home or any portal page.",
+    "Business profile timezone: invalid zone returns 422; saving America/New_York in the UI persists and was restored to America/Chicago.",
+    "Feed: https://example.com shows the exact error text and the help panel.",
+    "Feed fixture connect: 'Connected, 6 upcoming appointments found'. All-day and declined events skipped. Weekly ortho has 3 occurrences (Nov 4, 18, 25, with the EXDATE Nov 11 removed) in CST. 'Consult: walk-in' shows 'No customer email'; adding an email inline schedules 2 reminders.",
+    "Fixture edit: test-1 moved +2h keeps the same id with rebuilt Scheduled reminders; test-2 removed becomes Cancelled with reminders Stopped.",
+    "Test timing: 24h reminder Skipped, 2h reminder Sent ~74s after creation (delivered+timing@resend.dev). Test timing turned off.",
+    "Public confirm shows the exact message and status Confirmed. Reschedule sets 'Reschedule requested', stops reminders, creates a notification, and redirects to mailto, or to the booking link when one is set. X-Robots-Tag noindex present on 200 and 404 responses. Unknown token returns 404 / 'We couldn't find this appointment.'",
+    "CSV import 'Imported 1, skipped 2' with row reasons. Past manual add shows 'That time has already passed.' Offsets 1-3 saved; 4 and 0 rejected with 422. Write my reminder returns {date}/{time} with no dashes.",
+    "CRM extract of the JRN-137 text fills every field correctly (deal_value 800, next step due Thursday 2026-11-05). For the Priya text, last name, phone and amount stay blank.",
+    "CRM save, 409 duplicate UI, Update existing and Save as new, search, Has a deal and Next step due filters, CSV download, edit and delete all work in API and UI.",
+    "CRM bad HubSpot token shows 'HubSpot said 401: ...'. The token is masked as 'pat-…9876'. Record sync shows Failed, the error and Retry.",
+    "Ops preview: week Oct 19-25, Chats 24 +6 (+33%), 3.7 hours saved (last week 2.8), summary uses only metric numbers, Your numbers shown, archive count +1, status Not delivered with the 422 error (expected). Invalid recipient shows 'Enter a valid email address.', more than 3 recipients returns 422, a bad CSV link shows 'We couldn't read your numbers this week.'",
+    "Admin ops-report/run is idempotent: {sent:false, message:'Already sent for that week'}.",
+    "Tom: locked cards on all 3 pages; APIs return 402.",
+    "Trial signup: all 3 tools available. CRM cap 10, the 11th returns 402, and deleting a record does not free allowance. Ops previews: 2 succeed, the 3rd returns 402.",
+    "Phase 8 regression: test_phase8b_tools.py 28/28. Quotes, chaser, onboarding, follow-ups, billing and profile pages load for Northside. send_failed maps transient errors to 429 JSON."
+  ],
+  "test_report_links": ["/app/backend/tests/test_phase9_tools.py", "/app/backend/tests/test_phase9_trial_caps.py", "/app/backend/tests/appt_test_timing_e2e.py", "/app/backend/tests/test_crm_sync_mock.py", "/app/test_reports/pytest/phase9.xml"],
+  "action_items": [
+    "HIGH: In sync_feed, do not move a portal-cancelled feed appointment back to Scheduled. Only un-cancel records that the sync itself cancelled (for example a cancel_source:'feed' flag set in the 'gone' loop).",
+    "Do not use the event title as customer_name for greetings, or strip the 'Type: ' prefix.",
+    "Add SSRF protection to fetch_ics.",
+    "Optional: compute the CRM due filter in the business timezone; tighten write_reminder grounding; use the shadcn date picker."
+  ],
+  "critical_code_review_comments": [
+    "appointments.py sync_feed: Cancelled to Scheduled resurrection (see major issue).",
+    "appointments.py: when an appointment moves, all non-Sending sends are deleted, including Sent ones, so a reminder that already went out is sent again for the new time. Probably intended, but confirm.",
+    "ops_report make_and_send: when a preview fails with a transient error, the trial usage is still recorded, so a failed preview uses up allowance.",
+    "crm.py edit_record skips duplicate and CRM sync handling."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase9_tools.py", "/app/backend/tests/test_phase9_trial_caps.py", "/app/backend/tests/appt_test_timing_e2e.py"],
+  "success_rate": {"backend": "97% (19/20 phase9 + 4/4 trial + 6/6 mock + 28/28 phase8b; the only failure is the cancel-resurrection bug)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created trial user delivered+p9trial<ts>@resend.dev (user_8bae1edfe818), which now holds the delivered@resend.dev trial_claim. Cleanup done: Northside feed disconnected, feed and TEST appointments deleted, orphan appt_sends removed (seed Sent counts intact: 11 for Oct 19-25), CRM connection deleted, CRM records back to 4 seeded, ops numbers, recipients and csv link cleared, my ops_reports and test_feeds deleted, test_timing false, timezone America/Chicago, reminder offsets [1440,120] with booking link empty. The reminder subject/body is now a 'Write my reminder' output; the original text was not saved. Accidentally added an email to seeded 'Casey Morgan', then reverted it.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_phase9_tools.py -n 0 -s (needs -n 0 to see prints; pytest.ini uses xdist). test_manual_cancel_of_feed_appt_survives_resync is the regression for the HIGH bug. Fixture: POST /api/test-feeds as admin. Tokens for public pages: db.appointments.token. Trial cap test deletes the trial_claims entry for delivered@resend.dev before signup.",
+  "test_credentials": "From /app/memory/test_credentials.md: admin admin@fieldwork.co / Fieldwork-Admin-2026; maya@northsidedental.co / Northside-Demo-2026; tom@haldenandsons.co / Halden-Demo-2026",
+  "rca of the issue": "appointments.py sync_feed: for each event still present in the feed, the code does 'if cur[\"status\"] == \"Cancelled\": upd[\"status\"] = \"Scheduled\"', meant to restore events that came back after being removed from the feed. It cannot tell a feed-driven cancel from a user's manual cancel. Repro: connect fixture, POST /portal/appointments/{walk-in id}/cancel, POST /feed/sync, GET list: status is Scheduled and reminders are rebuilt. Fix: set cancelled_by:'feed' in the gone-loop and only un-cancel when cancelled_by == 'feed'."
+}

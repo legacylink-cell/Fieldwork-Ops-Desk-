@@ -24,7 +24,7 @@ export function PortalLayout() {
     ["/portal", "Overview", "overview"], ["/portal/automations", "Automation menu", "menu"],
     ["/portal/requests", "My requests", "requests"], ["/portal/invoices", "Invoices", "invoices"],
     ["/portal/messages", "Messages", "messages", data.unread_messages], ["/portal/audits", "Your audits", "audits", data.audits.length || null],
-    ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/quotes", "Quotes", "quotes"], ["/portal/chaser", "Invoice chaser", "chaser"], ["/portal/onboarding", "Onboarding", "onboarding"],
+    ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/quotes", "Quotes", "quotes"], ["/portal/chaser", "Invoice chaser", "chaser"], ["/portal/onboarding", "Onboarding", "onboarding"], ["/portal/appointments", "Appointments", "appointments"], ["/portal/crm", "CRM entry", "crm"], ["/portal/ops-report", "Weekly report", "ops-report"], ["/portal/triage", "Support triage", "triage"],
     ["/portal/profile", "Business profile", "profile"], ["/portal/billing", "Tools & billing", "billing"],
   ];
   const n = Object.values(data.user.tools || {}).filter((e) => ["active", "canceling"].includes(e?.status)).length;

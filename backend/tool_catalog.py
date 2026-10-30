@@ -34,12 +34,29 @@ TOOLS = [
      "points": ["Add invoices by hand or import a CSV", "5 reminders from 3 days before due to 21 days after, written in your voice",
                 "Stops the moment you mark Paid, pause or dispute, or the customer says they've paid",
                 "Dashboard of outstanding, overdue and aging", "1,000 reminders a month"]},
-    {"slug": "appointment-reminders", "name": "Appointment Reminders", "setup": 900, "monthly": 49, "built": False, "limits": {}, "summary": "", "points": []},
-    {"slug": "crm-data-entry", "name": "CRM Data Entry", "setup": 1800, "monthly": 89, "built": False, "limits": {}, "summary": "", "points": []},
-    {"slug": "weekly-ops-report", "name": "Weekly Ops Report", "setup": 1100, "monthly": 49, "built": False, "limits": {}, "summary": "", "points": []},
-    {"slug": "support-triage", "name": "Support Triage", "setup": 2000, "monthly": 129, "built": False, "limits": {}, "summary": "", "points": []},
-    {"slug": "social-scheduler", "name": "Social Scheduler", "setup": 700, "monthly": 39, "built": False, "limits": {}, "summary": "", "points": []},
+    {"slug": "appointment-reminders", "name": "Appointment Reminders", "setup": 900, "monthly": 49, "built": True, "limits": {"reminders": 1000},
+     "summary": "Connect your calendar feed or add appointments yourself, and it emails each customer a reminder with Confirm and Reschedule links.",
+     "points": ["Syncs a private Google, Outlook or Apple calendar link every 15 minutes, or add by hand or CSV",
+                "Reminders 24 hours and 2 hours before by default, up to 3 at times you choose",
+                "Times shown in your business timezone; moved events are rescheduled, removed ones cancelled",
+                "Customers confirm or ask to reschedule in one click", "1,000 reminder emails a month"]},
+    {"slug": "crm-data-entry", "name": "CRM Data Entry", "setup": 1800, "monthly": 89, "built": True, "limits": {"records": 1000},
+     "summary": "Paste an email, note or call summary and get the contact, company, deal and next step as fields to check and save, then send them to HubSpot or Pipedrive.",
+     "points": ["Only fills what the text actually says; the rest stays blank", "Built-in contact list with search, filters and CSV export",
+                "Matches existing contacts by email: update or save as new", "Optional HubSpot or Pipedrive sync: contact, company, deal and next-step task",
+                "1,000 records a month"]},
+    {"slug": "weekly-ops-report", "name": "Weekly Ops Report", "setup": 1100, "monthly": 49, "built": True, "limits": {"reports": 1, "recipients": 3},
+     "summary": "Every Monday at 8am your time, a branded email with last week's numbers from your Fieldwork tools and the change from the week before.",
+     "points": ["Only the tools you use: chats, follow-ups, quotes, invoices, onboarding, appointments, CRM records, drafts and review replies",
+                "Week-over-week change on every number, plus estimated hours saved", "A short summary and up to 3 notes written from those numbers",
+                "Add your own numbers by CSV upload or a published sheet link", "Archive in your portal; send to you and up to 3 more people"]},
+    {"slug": "support-triage", "name": "Support Triage", "setup": 2000, "monthly": 129, "built": True, "limits": {"emails": 2000},
+     "summary": "Forward your support inbox to a private address and every email is sorted, summarised and given a draft reply in your voice for you to check and send.",
+     "points": ["Categories: Urgent, Billing, Question, Complaint, Sales lead, Other, with priority", "Drafts use only your FAQs, website and business details; unknowns are marked [To confirm]",
+                "Nothing is sent without your click; Send reply goes out with your business name", "Instant alerts for urgent emails and a daily 8am digest",
+                "2,000 support emails a month"]},
 ]
+REMOVED = ["social-scheduler"]
 BY_SLUG = {t["slug"]: t for t in TOOLS}
 BUILT = [t for t in TOOLS if t["built"]]
 SELF_SERVE = {"email-reply-drafter", "review-replies", "lead-follow-up"}
@@ -61,10 +78,12 @@ TRIAL_DAYS = 14
 TRIAL_CAPS = {
     "website-chatbot": {"chats": 50, "domains": 1}, "email-reply-drafter": {"drafts": 10}, "review-replies": {"drafts": 10},
     "lead-follow-up": {"emails": 25}, "quote-generator": {"quotes": 3}, "client-onboarding-docs": {"packs": 2}, "invoice-chaser": {"invoices": 5},
+    "appointment-reminders": {"reminders": 10}, "crm-data-entry": {"records": 10}, "weekly-ops-report": {"reports": 2}, "support-triage": {"emails": 20},
 }
 TRIAL_UNITS = {"website-chatbot": ("chats", "chats"), "email-reply-drafter": ("drafts", "drafts"), "review-replies": ("drafts", "replies"),
                "lead-follow-up": ("emails", "emails"), "quote-generator": ("quotes", "quotes"),
-               "client-onboarding-docs": ("packs", "onboarding packs"), "invoice-chaser": ("invoices", "invoices")}
+               "client-onboarding-docs": ("packs", "onboarding packs"), "invoice-chaser": ("invoices", "invoices"),
+               "appointment-reminders": ("reminders", "reminder emails"), "crm-data-entry": ("records", "records"), "weekly-ops-report": ("reports", "reports"), "support-triage": ("emails", "support emails")}
 PAID = ("active", "canceling")
 
 

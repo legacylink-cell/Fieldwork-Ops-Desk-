@@ -1,0 +1,29 @@
+{
+ "phase": "9", "passed": 12, "failed": 1, "retest_needed": true,
+ "bugs": [
+  {"severity": "medium", "title": "Weekly Ops Report: failed preview sends (email proxy 429) still use up the trial allowance",
+   "evidence": "Fresh trial user delivered+tscheck-p9opsn-f6a6c77c@resend.dev: POST /api/portal/ops-report/preview twice -> 429 'We couldn't send the email right now. Try again in a minute.'; db.ops_reports for that user = [Failed 'Email service busy (429)', Failed 'Email service busy (429)'], db.trial_usage weekly-ops-report = 2; third POST /preview -> 402 'You've used your trial allowance for Weekly Ops Report.' The user never received a report. Cause: send_preview calls record_usage() before make_and_send(), and nothing rolls it back on MailError (ops_report.py ~L405-412). The same order is used in run_weekly.",
+   "file": "backend/ops_report.py"}
+ ],
+ "action_items": [
+  {"type": "note", "detail": "The 10-reminder-email trial cap was not exercised end to end because of mail proxy rate limits. The CRM 10-record cap and the 2-report cap were verified (402 with the trial-allowance message)."},
+  {"type": "note", "detail": "JRN-142 (real HubSpot/Pipedrive sync) is a human check and was not run."},
+  {"type": "note", "detail": "The browser checks use the trial fixture delivered+tscheck-p9ui-30e7aeee@resend.dev / Passw0rd!x. p9-ops-preview-ui has now used that user's 2 report allowance, so re-running it needs a fresh trial user or a reset of db.trial_usage for that user."},
+  {"type": "note", "detail": "The old test_tscheck_p8b_isolation_gating.py asserts catalog length 7, which is now out of date (10 is correct). It was not re-run this iteration."}
+ ],
+ "checks": [
+  {"criterion": "JRN-129/130 menu + timezone", "name": "test_tscheck_p9_menu_tz.py", "lane": "backend", "status": "passed", "evidence": "GET /api/tools/catalog returns 10 tools: appointment-reminders 900/49, crm 1800/89, ops 1100/49, no social or triage. PUT /portal/business saves timezone America/New_York; an invalid tz returns 422."},
+  {"criterion": "JRN-129/130 menu", "name": "p9-menu-pricing-ten-tools", "lane": "browser", "status": "passed", "evidence": "/pricing shows the 3 new tools and prices; no Social Scheduler or Support Triage."},
+  {"criterion": "JRN-131/132/136 feed", "name": "test_tscheck_p9_feed.py", "lane": "backend", "status": "passed", "evidence": "Connect returns 'Connected, 4 upcoming appointments found'. A no-email row has an empty email. example.com returns the iCal error. On resync the moved event's start changes, the removed event becomes Cancelled with no Sent reminders, and the user-cancelled event stays Cancelled."},
+  {"criterion": "JRN-131/132 feed UI", "name": "p9-appt-feed-connect-invalid", "lane": "browser", "status": "passed", "evidence": "Invalid URL shows the exact error. The test feed shows 'Connected, N upcoming...', the attendee email delivered+sam@resend.dev, and 'No customer email'."},
+  {"criterion": "JRN-133/134/135 reminders + confirm/reschedule", "name": "test_tscheck_p9_reminders.py", "lane": "backend", "status": "passed", "evidence": "With test_timing and tz America/New_York, an appointment 3h ahead has start_local in ET, the 24h reminder is Skipped and the 2h one is Sent. Public confirm returns 'Thanks, you're confirmed. See you then.' and status Confirmed; reschedule sets 'Reschedule requested'."},
+  {"criterion": "JRN-134 public confirm page", "name": "p9-tools-390-public-confirm", "lane": "browser", "status": "passed", "evidence": "/appt/<token>/confirm shows the confirmed message at 390px."},
+  {"criterion": "JRN-137-141 CRM", "name": "test_tscheck_p9_crm.py", "lane": "backend", "status": "passed", "evidence": "The Dana Ortiz extract has all fields, $800 and Thursday. Lou has an empty phone and no deal value. A duplicate returns 409 with match_id; mode=update with match_id works; search and CSV contain the record. A bad HubSpot token surfaces the 401 error, and GET /connection never returns the raw token."},
+  {"criterion": "JRN-137/139 CRM UI", "name": "p9-crm-extract-dedupe-ui", "lane": "browser", "status": "passed", "evidence": "Extracted fields fill the form. Saving a second time shows the duplicate panel with Update existing / Save as new; search and export work."},
+  {"criterion": "JRN-143/144/145 weekly report", "name": "test_tscheck_p9_ops.py", "lane": "backend", "status": "failed", "evidence": "Invalid recipient: 'Enter a valid email address.' passed. Bad CSV link: 'We couldn't read your numbers this week.' passed, and the cap 402 passed. Northside preview: 200. Trial preview with numbers failed: two 429 sends used up the 2-report allowance, then 402 (see bug)."},
+  {"criterion": "JRN-143/144/145 weekly report UI", "name": "p9-ops-preview-ui", "lane": "browser", "status": "passed", "evidence": "Invalid recipient error shown. CSV upload is saved. Send preview renders the report with 'hours saved (estimate)', last week's comparison, and Your numbers 'Jobs booked'. The first run failed on a wrong selector in my test, not an app bug."},
+  {"criterion": "JRN-146/147 trial caps + isolation", "name": "test_tscheck_p9_trial_iso.py", "lane": "backend", "status": "passed", "evidence": "The 11th CRM record returns 402 with the trial message. Client B gets 404 on client A's CRM record PUT/DELETE and appointment cancel."},
+  {"criterion": "JRN-148 mobile 390", "name": "p9-tools-390-public-confirm", "lane": "browser", "status": "passed", "evidence": "No horizontal overflow on /portal/appointments, /portal/crm, /portal/ops-report or the public appointment page."},
+  {"criterion": "JRN-141 masking", "name": "test_tscheck_p9_crm.py::test_connection_error_and_masking", "lane": "backend", "status": "passed", "evidence": "The token string never appears in GET /portal/crm/connection."}
+ ]
+}

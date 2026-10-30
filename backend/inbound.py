@@ -1,0 +1,292 @@
+"""Inbound mail: IMAP reader (Gmail, SSL 993) and the shared ingest pipeline (bounces, Gmail forwarding confirmations, triage routing)."""
+import asyncio
+import email
+import email.policy
+import imaplib
+import logging
+import os
+import re
+from datetime import timezone
+from email.utils import parseaddr, getaddresses, parsedate_to_datetime
+from typing import Optional
+
+from core import db, now_iso
+
+logger = logging.getLogger("fieldwork.inbound")
+MAX_TEXT = 2 * 1024 * 1024
+UNMATCHED = "Fieldwork Triage/Unmatched"
+TAG_RE = re.compile(r"support\+([a-z0-9-]{3,40})@", re.I)
+POLL_SECONDS = 120
+
+
+# ---------- parsing ----------
+def _text_of(msg) -> tuple:
+    plain, html, atts = None, None, []
+    for part in msg.walk():
+        if part.is_multipart():
+            continue
+        fn = part.get_filename()
+        disp = (part.get("Content-Disposition") or "").lower()
+        if fn or "attachment" in disp:
+            atts.append(fn or "attachment")
+            continue
+        ct = part.get_content_type()
+        try:
+            payload = part.get_content()
+        except Exception:
+            payload = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        if ct == "text/plain" and plain is None:
+            plain = payload
+        elif ct == "text/html" and html is None:
+            html = payload
+    if plain is None and html:
+        t = re.sub(r"(?is)<(script|style).*?</\1>", "", html)
+        t = re.sub(r"(?i)<br\s*/?>|</p>|</div>", "\n", t)
+        plain = re.sub(r"<[^>]+>", "", t)
+        import html as h
+        plain = h.unescape(plain)
+    return plain or "", atts
+
+
+def clean_body(text: str) -> str:
+    out = []
+    lines = text.replace("\r\n", "\n").split("\n")
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if re.match(r"^On .{4,200}wrote:$", s) or re.match(r"^-{2,}\s*Original Message\s*-{2,}$", s, re.I) or \
+                re.match(r"^-{5,}\s*Forwarded message", s, re.I) and i > 3 or \
+                (re.match(r"^From:\s.+", s) and i > 0 and not lines[i - 1].strip() and any(x.strip().lower().startswith(("sent:", "date:")) for x in lines[i + 1:i + 3])):
+            break
+        if s.startswith(">"):
+            continue
+        out.append(ln.rstrip())
+    body = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+    return body[:20000]
+
+
+def _addrs(msg, *headers) -> list:
+    vals = []
+    for h in headers:
+        vals += [str(v) for v in (msg.get_all(h) or [])]
+    return [a.lower() for _, a in getaddresses(vals) if a]
+
+
+def find_tag(msg) -> Optional[str]:
+    for a in _addrs(msg, "Delivered-To", "X-Original-To", "X-Forwarded-To", "Envelope-To", "To", "Cc"):
+        m = TAG_RE.search(a)
+        if m:
+            return m.group(1).lower()
+    return None
+
+
+def is_auto(msg) -> bool:
+    auto = (msg.get("Auto-Submitted") or "").lower()
+    prec = (msg.get("Precedence") or "").lower()
+    return (auto and auto != "no") or prec in ("bulk", "auto_reply", "junk", "list") or bool(msg.get("X-Autoreply")) or \
+        bool(msg.get("X-Autorespond")) or (msg.get("X-Auto-Response-Suppress") or "").lower() in ("all", "oof")
+
+
+def is_daemon(frm: str) -> bool:
+    local = frm.split("@")[0]
+    return local in ("mailer-daemon", "postmaster") or frm.startswith("mailer-daemon")
+
+
+# ---------- bounces ----------
+def parse_dsn(msg) -> Optional[dict]:
+    if msg.get_content_type() != "multipart/report":
+        return None
+    rcpt, status, diag, orig = "", "", "", ""
+    for part in msg.walk():
+        ct = part.get_content_type()
+        if ct == "message/delivery-status":
+            raw = part.as_string() if not part.is_multipart() else "\n".join(p.as_string() for p in part.get_payload())
+            m = re.search(r"Final-Recipient:\s*[^;]*;\s*(\S+)", raw, re.I) or re.search(r"Original-Recipient:\s*[^;]*;\s*(\S+)", raw, re.I)
+            rcpt = rcpt or (m.group(1).strip("<>").lower() if m else "")
+            m = re.search(r"Status:\s*([\d.]+)", raw, re.I)
+            status = status or (m.group(1) if m else "")
+            m = re.search(r"Diagnostic-Code:\s*[^;]*;\s*(.+(?:\n[ \t].+)*)", raw, re.I)
+            diag = diag or (re.sub(r"\s+", " ", m.group(1)).strip()[:300] if m else "")
+        elif ct in ("message/rfc822", "text/rfc822-headers", "message/rfc822-headers"):
+            raw = part.as_string()
+            m = re.search(r"^Message-ID:\s*<([^>]+)>", raw, re.I | re.M)
+            orig = orig or (m.group(1) if m else "")
+    if not rcpt:
+        return None
+    return {"recipient": rcpt, "status": status, "reason": diag or f"Delivery failed ({status or 'unknown'})", "message_id": orig}
+
+
+async def handle_bounce(b: dict) -> dict:
+    from sequences import stop_lead
+    reason = f"Bounced: {b['reason']}"
+    hit = []
+    q = {"message_id": b["message_id"]} if b["message_id"] else None
+    if q:
+        s = await db.seq_sends.find_one(q)
+        if s:
+            await db.seq_sends.update_one({"_id": s["_id"]}, {"$set": {"status": "Bounced", "error": reason}})
+            await stop_lead(s["lead_id"], "Bounced", reason)
+            hit.append("follow-up")
+        for coll, parent in (("inv_sends", "invoice_id"), ("appt_sends", "appt_id")):
+            s = await db[coll].find_one(q)
+            if s:
+                await db[coll].update_one({"_id": s["_id"]}, {"$set": {"status": "Bounced", "error": reason}})
+                await db[coll].update_many({parent: s[parent], "status": {"$in": ["Scheduled", "Waiting"]}}, {"$set": {"status": "Stopped", "error": reason}})
+                hit.append(coll)
+        for coll in ("quotes", "onboarding_sends", "ops_reports"):
+            res = await db[coll].update_many(q, {"$set": {"bounced": reason}})
+            if res.modified_count:
+                hit.append(coll)
+    if not hit:
+        async for lead in db.seq_leads.find({"email": b["recipient"], "status": {"$in": ["Active", "Scheduled", "active"]}}):
+            await stop_lead(lead["_id"], "Bounced", reason)
+            hit.append("lead-by-address")
+    await db.bounces.insert_one({**b, "matched": hit, "at": now_iso()})
+    return {"action": "bounce", "recipient": b["recipient"], "matched": hit}
+
+
+# ---------- pipeline ----------
+async def ingest(raw: bytes, source: str = "imap") -> dict:
+    """Returns {action, label?}. action: ignored, bounce, forwarding_confirmation, unmatched, triaged, over_cap, duplicate."""
+    from triage import process, label_of
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    frm_name, frm = parseaddr(str(msg.get("From") or ""))
+    frm = frm.lower()
+    own = (os.environ.get("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com").lower()
+    mid = str(msg.get("Message-ID") or "").strip().strip("<>") or f"nomid-{abs(hash(raw[:4000]))}"
+    if is_daemon(frm):
+        b = parse_dsn(msg)
+        return await handle_bounce(b) if b else {"action": "ignored", "reason": "mailer-daemon"}
+    if msg.get_content_type() == "multipart/report":
+        b = parse_dsn(msg)
+        if b:
+            return await handle_bounce(b)
+    own_domain = own.split("@")[1]
+    if frm == own or (frm.endswith("@" + own_domain) and frm.split("@")[0].split("+")[0] in (own.split("@")[0], "support")):
+        return {"action": "ignored", "reason": "own address"}
+    tag = find_tag(msg)
+    st = await db.triage_settings.find_one({"tag": tag}) if tag else None
+    doc = await db.users.find_one({"_id": st["_id"]}) if st else None
+    subject = str(msg.get("Subject") or "(no subject)")[:300]
+    if frm in ("forwarding-noreply@google.com",) or "forwarding confirmation" in subject.lower():
+        text, _ = _text_of(msg)
+        code = re.search(r"(?:Confirmation code|#)\s*:?\s*(\d{6,12})", subject + "\n" + text)
+        link = re.search(r"https://(?:mail-settings\.google\.com|mail\.google\.com|isolated\.mail\.google\.com)/\S+", text)
+        if doc:
+            await db.triage_settings.update_one({"_id": doc["_id"]}, {"$set": {"forwarding": {
+                "code": code.group(1) if code else "", "link": (link.group(0).rstrip(").,>") if link else ""), "from": frm, "at": now_iso()}}})
+            return {"action": "forwarding_confirmation", "client_id": doc["_id"], "label": label_of(doc)}
+        return await _unmatched(mid, frm, subject, tag, source)
+    if is_auto(msg):
+        return {"action": "ignored", "reason": "auto-reply"}
+    text, atts = _text_of(msg)
+    if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
+        return {"action": "ignored", "reason": "too large"}
+    if not doc:
+        return await _unmatched(mid, frm, subject, tag, source)
+    try:
+        when = parsedate_to_datetime(str(msg.get("Date"))).astimezone(timezone.utc).isoformat()
+    except Exception:
+        when = now_iso()
+    res = await process(doc, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "received_at": when,
+                              "body": clean_body(text), "attachments": atts[:20], "source": source,
+                              "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000]})
+    if res["action"] == "unmatched":
+        return await _unmatched(mid, frm, subject, tag, source)
+    return {**res, "client_id": doc["_id"], "label": label_of(doc)}
+
+
+async def _unmatched(mid, frm, subject, tag, source) -> dict:
+    await db.triage_unmatched.update_one({"message_id": mid}, {"$setOnInsert": {"message_id": mid, "from": frm, "subject": subject, "tag": tag,
+                                                                               "source": source, "at": now_iso()}}, upsert=True)
+    return {"action": "unmatched", "label": UNMATCHED}
+
+
+# ---------- IMAP reader ----------
+def imap_configured() -> bool:
+    return bool(os.environ.get("SMTP_USER") and os.environ.get("SMTP_PASSWORD"))
+
+
+def _quote(label: str) -> str:
+    return '"' + label.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+class ImapReader:
+    """Blocking imaplib calls, run in a worker thread. `conn_factory` lets tests inject a fake server."""
+
+    def __init__(self, conn_factory=None):
+        self.conn_factory = conn_factory or (lambda: imaplib.IMAP4_SSL(os.environ.get("IMAP_HOST", "imap.gmail.com"), int(os.environ.get("IMAP_PORT", "993"))))
+
+    def fetch_new(self) -> tuple:
+        c = self.conn_factory()
+        c.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        c.select("INBOX")
+        typ, data = c.uid("SEARCH", None, "UNSEEN")
+        uids = (data[0] or b"").split() if typ == "OK" else []
+        msgs = []
+        for uid in uids[:200]:
+            typ, d = c.uid("FETCH", uid, "(BODY.PEEK[] X-GM-MSGID)")
+            raw = next((x[1] for x in d if isinstance(x, tuple)), None) if typ == "OK" else None
+            if raw:
+                msgs.append((uid, raw))
+        return c, msgs
+
+    @staticmethod
+    def file(c, uid: bytes, label: Optional[str], seen_only: bool = False):
+        gmail = b"X-GM-EXT-1" in b" ".join(x if isinstance(x, bytes) else str(x).encode() for x in (getattr(c, "capabilities", ()) or ()))
+        if seen_only or not label:
+            c.uid("STORE", uid, "+FLAGS", "(\\Seen)")
+            return
+        if gmail:
+            c.uid("STORE", uid, "+X-GM-LABELS", f"({_quote(label)})")
+            c.uid("STORE", uid, "-X-GM-LABELS", "(\\Inbox)")
+            c.uid("STORE", uid, "+FLAGS", "(\\Seen)")
+        else:
+            c.create(_quote(label))
+            c.uid("COPY", uid, _quote(label))
+            c.uid("STORE", uid, "+FLAGS", "(\\Seen \\Deleted)")
+            c.expunge()
+
+
+async def poll_once(reader: Optional[ImapReader] = None) -> list:
+    reader = reader or ImapReader()
+    c, msgs = await asyncio.to_thread(reader.fetch_new)
+    results = []
+    try:
+        for uid, raw in msgs:
+            key = email.message_from_bytes(raw[:20000]).get("Message-ID") or f"uid-{uid.decode()}"
+            seen = await db.inbound_seen.find_one({"_id": str(key)[:300]})
+            if seen:
+                res = seen["result"]
+            else:
+                try:
+                    res = await ingest(raw)
+                except Exception:
+                    logger.exception("Inbound message failed")
+                    continue
+                await db.inbound_seen.insert_one({"_id": str(key)[:300], "result": {k: v for k, v in res.items() if k in ("action", "label", "client_id")}, "at": now_iso()})
+            label = res.get("label") if res.get("action") in ("triaged", "over_cap", "forwarding_confirmation", "unmatched", "duplicate") else None
+            await asyncio.to_thread(ImapReader.file, c, uid, label, label is None)
+            results.append(res)
+    finally:
+        try:
+            await asyncio.to_thread(c.logout)
+        except Exception:
+            pass
+    return results
+
+
+async def imap_loop():
+    while True:
+        if imap_configured():
+            try:
+                res = await poll_once()
+                if res:
+                    logger.info("IMAP processed %s message(s)", len(res))
+                await db.mailer_state.update_one({"_id": "imap"}, {"$set": {"last_poll": now_iso(), "last_error": None}}, upsert=True)
+            except imaplib.IMAP4.error as e:
+                logger.error("IMAP login or command failed: %s", e)
+                await db.mailer_state.update_one({"_id": "imap"}, {"$set": {"last_error": f"IMAP: {e}"[:300], "last_error_at": now_iso()}}, upsert=True)
+            except Exception as e:
+                logger.error("IMAP poll failed: %s", type(e).__name__)
+                await db.mailer_state.update_one({"_id": "imap"}, {"$set": {"last_error": f"IMAP: {type(e).__name__}", "last_error_at": now_iso()}}, upsert=True)
+        await asyncio.sleep(POLL_SECONDS)

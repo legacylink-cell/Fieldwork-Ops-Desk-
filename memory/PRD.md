@@ -92,3 +92,16 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Client Onboarding Docs: generated welcome pack and intake form (blanks never invented, must be filled before sending), templates, branded /onboard page with a validated form, Sent/Opened/Completed, PDF, reminders at 2 and 5 days.
 - Admin test timing (days become minutes). An append-only trial usage ledger. Northside seeds. All 7 tools are on the menu and Pricing.
 - Tested: iteration 17 (plus fixes).
+
+## 2026-10-30 Phase 9: Appointment Reminders, CRM Data Entry, Weekly Ops Report
+- Appointment Reminders: ICS feed sync (recurrence, timezone, EXDATE; moved and removed events handled), manual and CSV entry, 1-3 reminders on the shared scheduler, public Confirm and Reschedule pages, business timezone in the profile, an admin test ICS fixture.
+- CRM Data Entry: values the model extracts are checked against the source text, a contact list with search, filters, CSV export and duplicate handling, and HubSpot/Pipedrive sync with encrypted tokens. Sync is tested only against mocked HTTP.
+- Weekly Ops Report: deterministic Mon-Sun metrics, week-over-week change and estimated hours saved; the model writes only the summary. Sent Monday 08:00 local, once per week. Preview, archive, recipients, and your own numbers by CSV upload or link.
+- Social Scheduler removed (11 tools). Northside Phase 9 seeds. Tested in iteration 18 plus fixes (cancel resurrection, private-address URL blocking, greeting names).
+
+## 2026-10-30 Phase 10: Google Workspace SMTP + IMAP + Support Triage
+- SMTP mailer (aiosmtplib, STARTTLS 587) becomes the top-priority mailer once the Secrets are set. Daily cap 1,800, applied by priority (bulk, reminders, auth); over the cap, sends wait until the next day. Admin email status card with an 80% warning; falls back if the login fails.
+- IMAP reader (imaplib SSL 993, every 2 minutes, runs each message once): handles bounces, Gmail forwarding confirmations, support+tag routing and Gmail labels.
+- Support Triage tool: categories, grounded drafts, dashboard, gated Send reply, urgent alerts, 08:00 digest, admin RFC822 inject.
+- Ops report trial usage now recorded only after a successful send.
+- /app/memory/email_setup.md written. SMTP/IMAP tested with mocks only until the user adds credentials. Iteration 19: 49/49 backend and full frontend pass.

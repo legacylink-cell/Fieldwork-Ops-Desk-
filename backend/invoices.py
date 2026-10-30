@@ -483,6 +483,9 @@ async def deliver_one(send: dict):
         mid = await send_email(to=inv["customer_email"], subject=render(step["subject"], inv, link), html=html, text=text,
                                reply_to=prof.email or doc["email"], from_name=prof.business_name, idempotency_key=f"inv-{send['_id']}-{attempts}")
     except MailError as e:
+        if e.retry_at:
+            await db.inv_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {"status": "Scheduled", "due_at": e.retry_at, "error": str(e)}})
+            return
         if e.transient and attempts < 6:
             await db.inv_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {
                 "status": "Scheduled", "due_at": datetime.now(timezone.utc) + timedelta(minutes=2 ** attempts), "attempts": attempts, "error": "Retrying"}})

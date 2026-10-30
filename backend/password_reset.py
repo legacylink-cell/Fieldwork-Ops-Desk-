@@ -70,7 +70,7 @@ async def deliver(to: str, name: str, link: str) -> str:
     for i, delay in enumerate((0,) + RETRY_DELAYS):
         await asyncio.sleep(delay)
         try:
-            mid = await send_email(to=to, subject=SUBJECT, html=html, text=text)
+            mid = await send_email(to=to, subject=SUBJECT, html=html, text=text, priority="auth")
             logger.info("Reset email accepted: %s", mid)
             return mid
         except MailError as e:

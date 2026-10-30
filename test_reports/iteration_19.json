@@ -1,0 +1,34 @@
+{
+  "summary": "Phase 10 (Support Triage, SMTP/IMAP mock, mailer status) + Phase 9 ops-report trial fix tested end to end. Backend: 47/47 pass (new test_phase10_triage_api.py 14 tests, test_phase10_mail_mock.py 7, test_phase9_tools.py, test_crm_sync_mock.py) + test_phase10_trial.py 2/2 (failed ops preview not counted, successful one counted; triage trial cap 20 -> 21st 'over_cap'/'Over limit', reply 422). Frontend: Triage page (address/copy, guide tabs, alerts toggle persists, 6 seeded rows with pills, category/priority/status filters + search, message view, edit category/priority, [To confirm] send-block error, real send -> Done, Copy reply, Reopen/Mark done, ?open= deep link, forwarding code/link box), trial cap banner + meters + disabled Send, Tom ToolGate locked card, admin Email card (Managed, 0/1800), Pricing card ($129/mo + $2,000) all verified. Mobile 390px no overflow. No blocking bugs found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/portal/triage/messages/{mid}/reply", "issue": "idempotency_key is fixed 'triage-reply-{mid}'. After Reopen, a second (edited) reply reuses the key: on SMTP path smtp_sent dedupe returns the old message id without sending; Resend/managed may also dedupe. User sees 'sent' but nothing goes out. Include a draft hash or attempt counter in the key."},
+      {"endpoint": "inbound.ingest own-address check", "issue": "frm.split('+')[0] == own local part only matches hello+x@; mail from support+<tag>@fieldworkopsdesk.com (our own triage addresses) is not ignored, so a loop or self-forward could be triaged."},
+      {"endpoint": "triage.process", "issue": "Doesn't check doc.suspended, so a suspended client still gets inbound emails classified (and LLM cost). The digest loop does skip suspended clients."},
+      {"endpoint": "triage.classify summary", "issue": "The model's summary sometimes leaks reasoning, e.g. 'Asks the cost of a crown repair...; no crown pricing or timing in knowledge.' Tell the prompt to summarise only the customer's request."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase10_triage_api.py", "/app/backend/tests/test_phase10_trial.py", "/app/backend/tests/test_phase10_mail_mock.py", "/app/test_reports/pytest/p10_all.xml", "/app/test_reports/pytest/p10_trial.xml"],
+  "action_items": [
+    "Make the triage reply idempotency key unique per send (e.g. include a hash of the draft) so a reply after Reopen actually goes out",
+    "Optional: ignore inbound mail From any address at our own domain (support+*@), skip suspended clients in process(), and tighten the summary prompt"
+  ],
+  "critical_code_review_comments": [
+    "Ops report fix verified: send_preview/run_weekly call record_usage only when status == 'Sent'. A failed preview (undeliverable account email -> 'Not delivered') left the meter at 0; a successful preview took it to 1.",
+    "Grounding verified: $120 and 555-0142-7788 in drafts come from Northside's prices page and site. The ground() unit test replaces an invented $999, phone, email and 'within 2 days' with [To confirm: ...].",
+    "Bounce DSN matched by the original Message-ID: seq_send becomes Bounced and the lead is stopped (verified with a TEST_ lead and send, both removed afterwards).",
+    "mailer.send_email: on SmtpAuthError, unreserve runs through record_error(auth=True) and then falls back to Resend or managed sending. Covered by the mock tests."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase9_tools.py (catalog length 10 -> 11)", "/app/backend/tests/test_phase10_triage_api.py (new)", "/app/backend/tests/test_phase10_trial.py (new)"],
+  "success_rate": {"backend": "100% (49/49)", "frontend": "100%"},
+  "seed_data_creation": "Trial account delivered+p10trial1793369898@resend.dev / P10-Trial-Pass-2026 (user_ebdd4c1b5ff6) with 21 triage messages (20 triaged, 1 Over limit) and 1 Sent ops preview. Northside test messages deleted (6 seeded remain), forwarding cleared, test unmatched rows deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_phase10_triage_api.py cleans up after itself (Northside source='test' msgs, forwarding, unmatched). test_phase10_trial.py registers a new delivered+p10trial<ts>@resend.dev trial (clears trial_claims) and takes ~50s. Run it with -o addopts='' in the background if needed. The Northside draft may legitimately contain $120/$85 etc. from its prices page. Admin inject responses come back in about 2s."
+}
