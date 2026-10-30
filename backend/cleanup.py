@@ -11,12 +11,23 @@ PURE_TEST = ("test_feeds", "ops_seed", "demo_bots", "demo_runs", "login_attempts
 EMAIL_FIELDS = ("email", "to", "recipient", "from", "from_email", "customer_email", "_id")
 
 
+REMAINING = ("leads", "requests", "messages", "email_log", "conversations", "triage_msgs", "quotes", "chase_invoices",
+             "appointments", "crm_records", "trial_claims", "payment_transactions")
+
+
+def remaining(db, owner: str) -> dict:
+    out = {"users": db.users.count_documents({"email": {"$ne": owner}}),
+           "clients": db.users.count_documents({"role": "client"}),
+           "reports": db.reports.count_documents({"sample": {"$ne": True}})}
+    return out | {c: db[c].count_documents({}) for c in REMAINING}
+
+
 def run(db, apply: bool = False, everything: bool = False) -> dict:
     """db is a sync pymongo Database. Returns counts per collection (deleted when apply=True)."""
     owner = os.environ["OWNER_ADMIN_EMAIL"].lower()
     demo = {os.environ[k].lower() for k in DEMO_KEYS if os.environ.get(k)} - {owner}
     users = list(db.users.find({"email": {"$ne": owner}}, {"email": 1}))
-    gone = {u["_id"] for u in users if u["email"].lower() in demo or TEST_EMAIL.search(u["email"])}
+    gone = {u["_id"] for u in users if everything or u["email"].lower() in demo or TEST_EMAIL.search(u["email"])}
     keep_ids = [u["_id"] for u in db.users.find({}, {"_id": 1}) if u["_id"] not in gone]
     test_mail = {"$regex": TEST_EMAIL.pattern, "$options": "i"}
     plan = {"users": {"_id": {"$in": list(gone)}, "email": {"$ne": owner}}}
@@ -54,7 +65,8 @@ def run(db, apply: bool = False, everything: bool = False) -> dict:
     if apply:
         for c in counts:
             db[c].delete_many(plan[c])
-    return {"counts": counts, "total": sum(counts.values()), "applied": apply,
+    return {"counts": counts, "total": sum(counts.values()), "applied": apply, "mode": "full" if everything else "default",
+            "remaining": remaining(db, owner),
             "examples": sorted(u["email"] for u in users if u["_id"] in gone)[:8],
             "kept": {"catalog": db.catalog.count_documents({}), "sample_reports": db.reports.count_documents({"sample": True}),
                      "owner_admin": bool(db.users.find_one({"email": owner}, {"_id": 1}))}}

@@ -40,7 +40,7 @@ def merge_validate(model_in: Type[BaseModel], current: dict, patch: BaseModel) -
 @router.get("/overview")
 async def overview():
     leads, clients, open_req, unread = await asyncio.gather(
-        db.leads.count_documents({}), db.users.count_documents({"role": "client"}),
+        db.leads.count_documents({}), db.users.count_documents({"role": "client", "disabled_at": {"$exists": False}}),
         db.requests.count_documents({"status": {"$nin": ["Live", "Declined"]}}),
         db.messages.count_documents({"sender": "client", "read_by_admin": False}),
     )
@@ -94,7 +94,7 @@ async def client_row(u: User) -> ClientRow:
 
 @router.get("/clients", response_model=List[ClientRow], response_model_by_alias=False)
 async def list_clients():
-    users = [User.from_mongo(d) for d in await db.users.find({"role": "client"}).sort("created_at", -1).to_list(1000)]
+    users = [User.from_mongo(d) for d in await db.users.find({"role": "client", "disabled_at": {"$exists": False}}).sort("created_at", -1).to_list(1000)]
     return await asyncio.gather(*(client_row(u) for u in users))
 
 

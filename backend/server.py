@@ -636,28 +636,32 @@ async def meta():
 
 
 CLEANUP_ON = IS_PROD or env("ALLOW_PROD_CLEANUP").lower() == "true"
-CONFIRM_PHRASE = "DELETE TEST DATA"
+PHRASES = {"default": "DELETE TEST DATA", "full": "RESET ALL DATA"}
 
 
 class CleanupIn(BaseModel):
     confirm: str = ""
+    mode: Literal["default", "full"] = "default"
 
 
-def _cleanup(user, apply: bool):
-    if not CLEANUP_ON:
-        raise HTTPException(404, "Not Found")
+def _cleanup(user, apply: bool, mode: str = "default"):
     from pymongo import MongoClient
     from cleanup import run
     sync = MongoClient(os.environ["MONGO_URL"])
     try:
-        return run(sync[os.environ["DB_NAME"]], apply=apply) | {"is_owner": user.email == os.environ["OWNER_ADMIN_EMAIL"].lower(),
-                                                              "owner_email": os.environ["OWNER_ADMIN_EMAIL"].lower()}
+        db_ = sync[os.environ["DB_NAME"]]
+        owner = {"is_owner": user.email == os.environ["OWNER_ADMIN_EMAIL"].lower(), "owner_email": os.environ["OWNER_ADMIN_EMAIL"].lower()}
+        if apply:
+            return run(db_, apply=True, everything=mode == "full") | owner
+        return {"default": run(db_), "full": run(db_, everything=True)} | owner
     finally:
         sync.close()
 
 
 @app.get("/api/admin/prod-cleanup")
 async def prod_cleanup_preview(user=Depends(require_admin)):
+    if not CLEANUP_ON:
+        raise HTTPException(404, "Not Found")
     return await asyncio.to_thread(_cleanup, user, False)
 
 
@@ -667,10 +671,11 @@ async def prod_cleanup_apply(body: CleanupIn, user=Depends(require_admin)):
         raise HTTPException(404, "Not Found")
     if user.email != os.environ["OWNER_ADMIN_EMAIL"].lower():
         raise HTTPException(403, f"Only {os.environ['OWNER_ADMIN_EMAIL']} can run the cleanup")
-    if body.confirm.strip() != CONFIRM_PHRASE:
-        raise HTTPException(422, f'Type "{CONFIRM_PHRASE}" to confirm')
-    logger.warning("Production cleanup run by %s", user.email)
-    return await asyncio.to_thread(_cleanup, user, True)
+    if body.confirm.strip() != PHRASES[body.mode]:
+        raise HTTPException(422, f'Type "{PHRASES[body.mode]}" to confirm')
+    r = await asyncio.to_thread(_cleanup, user, True, body.mode)
+    logger.warning("Production cleanup (%s) by %s deleted %d: %s; remaining %s", body.mode, user.email, r["total"], r["counts"], r["remaining"])
+    return r
 
 SAMPLE_REQUEST = AuditRequest(
     email="sample@fieldwork.example",
