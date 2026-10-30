@@ -257,13 +257,34 @@ class CheckoutIn(BaseModel):
     tool: str = Field(max_length=60)
 
 
+MANAGED = {"managed_payments": {"enabled": False}}
+_managed_ok = {"value": True}
+
+
+def _unknown_managed(e: Exception) -> bool:
+    m = str(getattr(e, "user_message", None) or e).lower()
+    return "managed_payments" in m and ("unknown" in m or "unrecognized" in m or "not supported" in m)
+
+
+async def session_create(**kw):
+    """Every Checkout Session: DIY tax mode, so Managed Payments is always off. Older API versions without the param get it dropped."""
+    if _managed_ok["value"]:
+        try:
+            return await _s(stripe.checkout.Session.create, **kw, **MANAGED)
+        except stripe.error.InvalidRequestError as e:
+            if not _unknown_managed(e):
+                raise
+            logger.info("Stripe doesn't know managed_payments here (%s); sending without it", e.user_message)
+            _managed_ok["value"] = False
+    return await _s(stripe.checkout.Session.create, **kw)
+
+
 async def _create_session(kwargs: dict, legal: dict):
-    # DIY tax mode: Stripe only processes the payment (no managed payments, no automatic tax).
     try:
-        return await _s(stripe.checkout.Session.create, **kwargs, **legal)
+        return await session_create(**kwargs, **legal)
     except stripe.error.InvalidRequestError as e:
         logger.info("Terms consent unavailable (%s); plain checkout", e.user_message)
-    return await _s(stripe.checkout.Session.create, **kwargs)
+    return await session_create(**kwargs)
 
 
 CHECKOUT_PERM = ("Checkout isn't available right now because of a payment setup problem on our side. Nothing was charged. "
@@ -511,19 +532,20 @@ async def stripe_checkout_check():
         base, legal = _session_args(t, probe.id, "checkout-check", False)
         base["line_items"] = [{"price": prices[(t["slug"], "monthly")], "quantity": 1}, {"price": prices[(t["slug"], "setup")], "quantity": 1}]
         base["metadata"] = base["subscription_data"]["metadata"] = {"checkout_check": "1"}
-        sess = await _step(steps, "create checkout session (with Terms consent)", _s(stripe.checkout.Session.create, **base, **legal))
+        sess = await _step(steps, "create checkout session (with Terms consent)", session_create(**base, **legal))
         if not sess:
-            sess = await _step(steps, "create checkout session (plain)", _s(stripe.checkout.Session.create, **base))
+            sess = await _step(steps, "create checkout session (plain)", session_create(**base))
         if sess:
             await _step(steps, "expire checkout session", _s(stripe.checkout.Session.expire, sess.id))
         disc = dict(base, discounts=[{"coupon": BUNDLE_COUPON}])
-        s2 = await _step(steps, "create checkout session with bundle discount", _s(stripe.checkout.Session.create, **disc))
+        s2 = await _step(steps, "create checkout session with bundle discount", session_create(**disc))
         if s2:
             await _step(steps, "expire discounted session", _s(stripe.checkout.Session.expire, s2.id))
     if probe:
         await _step(steps, "delete throwaway customer", _s(stripe.Customer.delete, probe.id))
     failed = [s for s in steps if not s["ok"]]
-    return {"mode": mode, "ok": not failed, "checked_at": now_iso(), "failed": failed, "steps": steps}
+    managed = "Managed Payments: off for Fieldwork checkouts" if _managed_ok["value"] else "Managed Payments: not supported by this Stripe API version, sent without it"
+    return {"mode": mode, "ok": not failed, "checked_at": now_iso(), "failed": failed, "steps": steps, "managed_payments": managed}
 
 
 @admin.post("/stripe/resync")

@@ -20,6 +20,7 @@ const CheckoutCheck = ({ last }) => {
       {r && (
         <ul className="mt-3 font-mono text-xs" data-testid="admin-checkout-check-results">
           <li className={r.ok ? "text-ink" : "text-vermilion"} data-testid="admin-checkout-check-summary">{r.mode} mode: {r.ok ? "all steps passed" : `${r.failed.length} step(s) failed`}</li>
+          {r.managed_payments && <li className="text-ink-2" data-testid="admin-checkout-check-managed">{r.managed_payments}</li>}
           {(r.ok ? [] : r.failed).concat(r.ok ? r.steps.filter((x) => !x.step.startsWith("price")) : []).map((x) => (
             <li key={x.step} className="py-1 border-b border-rule break-words"><span className={x.ok ? "" : "text-vermilion"}>{x.ok ? "ok" : "failed"}</span> {x.step}{x.ok ? "" : `: ${x.detail}`}</li>
           ))}
