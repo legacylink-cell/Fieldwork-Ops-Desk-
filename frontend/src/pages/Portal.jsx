@@ -8,6 +8,7 @@ import { SavingsChart } from "@/components/app/SavingsChart";
 import { Thread } from "@/components/app/Thread";
 import { CatalogGrid } from "@/components/app/Catalog";
 import { useCatalog } from "@/pages/Automations";
+import { TrialBanner } from "@/components/app/Trial";
 
 const MenuLink = ({ testid = "portal-empty-menu-link" }) => <Link to="/portal/automations" className="btn-ink !py-2.5" data-testid={testid}>Browse the automation menu</Link>;
 
@@ -23,11 +24,13 @@ export function PortalLayout() {
     ["/portal", "Overview", "overview"], ["/portal/automations", "Automation menu", "menu"],
     ["/portal/requests", "My requests", "requests"], ["/portal/invoices", "Invoices", "invoices"],
     ["/portal/messages", "Messages", "messages", data.unread_messages], ["/portal/audits", "Your audits", "audits", data.audits.length || null],
-    ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/billing", "Plan & billing", "billing"],
+    ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/quotes", "Quotes", "quotes"], ["/portal/chaser", "Invoice chaser", "chaser"], ["/portal/onboarding", "Onboarding", "onboarding"],
+    ["/portal/profile", "Business profile", "profile"], ["/portal/billing", "Tools & billing", "billing"],
   ];
-  const plan = data.user.plan ? ` · ${data.user.plan[0].toUpperCase()}${data.user.plan.slice(1)} · ${data.user.plan_status}` : "";
+  const n = Object.values(data.user.tools || {}).filter((e) => ["active", "canceling"].includes(e?.status)).length;
+  const plan = n ? ` · ${n} tool${n > 1 ? "s" : ""} active` : "";
   return <Shell testid="portal-page" prefix="portal" tabs={tabs} ctx={{ data, reload }}
-    head={<AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" />} />;
+    head={<><AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" /><TrialBanner /></>} />;
 }
 
 const CompanyPrompt = ({ reload }) => {

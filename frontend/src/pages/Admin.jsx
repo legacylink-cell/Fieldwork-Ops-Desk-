@@ -93,7 +93,7 @@ export function AdminClients() {
             <Link to={`/admin/clients/${r.user.id}`} className="group grid grid-cols-12 gap-3 items-baseline" data-testid={`admin-client-link-${r.user.id}`}>
               <div className="col-span-12 sm:col-span-6 min-w-0"><p className="display text-2xl font-medium group-hover:text-vermilion transition-colors">{r.user.company || r.user.name || r.user.email}</p>
                 <p className="text-sm text-ink-2 break-all">{r.user.name} · {r.user.email}</p></div>
-              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{r.user.plan ? `${{ starter: "Starter", growth: "Growth", pro: "Pro" }[r.user.plan]} · ${r.user.plan_status}` : "No plan"}{r.user.suspended ? " · suspended" : ""}<br />{r.chats_used} chats</p>
+              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{(() => { const n = Object.values(r.user.tools || {}).filter((e) => ["active", "canceling"].includes(e?.status)).length; return n ? `${n} tool${n > 1 ? "s" : ""} active` : r.user.trial?.status === "running" && r.user.trial.ends_at > new Date().toISOString() ? `Trial · ends ${fmtDate(r.user.trial.ends_at)}` : "No tools"; })()}{r.user.suspended ? " · suspended" : ""}<br />{r.chats_used} chats</p>
               <p className="col-span-4 sm:col-span-2 figure">{num(r.totals.hours, 2)} h</p>
               <p className="col-span-4 sm:col-span-2 figure text-right">{money(r.totals.dollars)}</p>
             </Link>

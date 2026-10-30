@@ -30,6 +30,12 @@ from tools import router as tools_router, ensure_tools_indexes
 from sequences import router as sequences_router, leads as seq_leads_router, public as seq_public, scheduler, ensure_sequence_indexes
 from seed import run_seeds, link_demo_audit
 from stripe_bootstrap import bootstrap as stripe_bootstrap
+from trial import router as trial_router, admin as trial_admin, trial_loop, ensure_trial_indexes
+from business import router as business_router, public as business_public
+from quotes import router as quotes_router, notes as notes_router, public as quotes_public, quote_loop, ensure_quote_indexes
+from invoices import router as invoices_router, public as invoices_public, invoice_tick, ensure_invoice_indexes
+from onboarding import router as onboarding_router, public as onboarding_public, onb_loop, ensure_onboarding_indexes
+from storage import init_storage
 
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
 
@@ -535,6 +541,17 @@ app.include_router(admin_router)
 app.include_router(billing_router)
 app.include_router(billing_public)
 app.include_router(billing_admin)
+app.include_router(trial_router)
+app.include_router(trial_admin)
+app.include_router(business_router)
+app.include_router(business_public)
+app.include_router(quotes_router)
+app.include_router(notes_router)
+app.include_router(quotes_public)
+app.include_router(invoices_router)
+app.include_router(invoices_public)
+app.include_router(onboarding_router)
+app.include_router(onboarding_public)
 app.include_router(chatbot_router)
 app.include_router(widget_router)
 app.include_router(demo_router)
@@ -596,8 +613,17 @@ async def on_startup():
     await ensure_chatbot_indexes()
     await ensure_tools_indexes()
     await ensure_sequence_indexes()
+    await ensure_trial_indexes()
+    await ensure_quote_indexes()
+    await ensure_invoice_indexes()
+    await ensure_onboarding_indexes()
+    await init_storage()
     await run_seeds()
+    scheduler.extra.append(invoice_tick)
     scheduler.start()
+    asyncio.create_task(trial_loop())
+    asyncio.create_task(quote_loop())
+    asyncio.create_task(onb_loop())
     asyncio.create_task(seed_sample_report())
     asyncio.create_task(stripe_bootstrap())
 

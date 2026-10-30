@@ -110,19 +110,20 @@ def render_html(body: str, company: str, unsub_url: str) -> str:
 
 
 async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None, idempotency_key: Optional[str] = None,
-                     text: Optional[str] = None) -> str:
-    """Returns the provider message id or raises MailError(reason)."""
+                     text: Optional[str] = None, from_name: Optional[str] = None) -> str:
+    """Returns the provider message id or raises MailError(reason). from_name shows a client's business name as the sender."""
     try:
         _assert_safe_email(subject, html)
     except ValueError as e:
         raise MailError(f"Blocked by safety check: {e}")
+    name = (from_name or EMAIL_FROM_NAME).replace("<", "").replace(">", "").replace('"', "").strip()[:80] or EMAIL_FROM_NAME
     if os.environ.get("RESEND_API_KEY") and os.environ.get("EMAIL_FROM_ADDRESS"):
-        return await _send_resend(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text)
-    return await _send_managed(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text)
+        return await _send_resend(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
+    return await _send_managed(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
 
 
-async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None) -> str:
-    payload = {"from": f"{EMAIL_FROM_NAME} <{os.environ['EMAIL_FROM_ADDRESS']}>", "to": [to], "subject": subject, "html": html}
+async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME) -> str:
+    payload = {"from": f"{from_name} <{os.environ['EMAIL_FROM_ADDRESS']}>", "to": [to], "subject": subject, "html": html}
     if text:
         payload["text"] = text
     if reply_to:
@@ -152,8 +153,8 @@ async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=Non
     raise MailError(f"Email service rejected the send ({status}): {msg}")
 
 
-async def _send_managed(*, to, subject, html, reply_to, idempotency_key, text=None) -> str:
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
+async def _send_managed(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME) -> str:
+    payload = {"to": [to], "subject": subject, "html": html, "from_name": from_name}
     if text:
         payload["text"] = text
     if reply_to:

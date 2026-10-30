@@ -1,0 +1,33 @@
+{
+ "iteration": 8, "phase": "8", "passed": 13, "failed": 1, "flaky": 1,
+ "note": "8 criteria; 9 backend files (15 tests) + 5 browser checks. Backend run with -n0 (trial_claims clearing is not parallel-safe). Paid subscriptions simulated with real Stripe test-mode subs (pm_card_visa / pm_card_chargeCustomerFail) on tscheck users, entitlement sub_id seeded, then admin billing/sync.",
+ "bugs": [
+  {"severity": "medium", "criterion": "JRN-96 / REQ-121", "title": "Cancelling a tool so 2 remain does not remove the 15% discount from the next cycle",
+   "evidence": "3 paid Stripe subs, POST /api/billing/tools/lead-follow-up/cancel -> 200, status 'canceling'. GET /api/billing then still returns active_count=3, discount_active=true, and Stripe Subscription review-replies still has discounts=[fw_bundle_15]. Cause: active_count() counts 'canceling' as PAID, so rebalance_discount only drops the coupon when the cancelled sub actually ends. Any remaining tool that renews on or before that date is still billed at 15% off. Reproduced on rerun."},
+  {"severity": "low", "criterion": "JRN-94", "title": "Cancelled-checkout notice is missing its final period",
+   "evidence": "billing-notice reads \"Checkout cancelled, you haven't been charged\" but the spec wants \"...charged.\" (frontend/src/pages/Billing.jsx:8 CANCELLED). Backend MSG_CANCELLED does have the period."}
+ ],
+ "action_items": [
+  {"type": "note", "detail": "Trial reminder: the first send hit an email proxy 429. The backoff retry then sent exactly one reminder (reminder_message_id set and unchanged 35s later). Marked flaky because of the environment, not the app."},
+  {"type": "note", "detail": "Hosted Stripe checkout was not completed in headless. The $639 total (amount_total=63900, no discounts during the trial) was checked on the created Checkout Session through the Stripe API."},
+  {"type": "note", "detail": "The verify-link UI (/verify-email) was covered only at API level, because tokens come from a python helper that a browser check can't call. The trial banner and meters were checked through the API."}
+ ],
+ "retest_needed": true,
+ "checks": [
+  {"criterion": "JRN-91/128 menu", "name": "test_tscheck_p8_menu.py", "lane": "backend", "status": "passed", "evidence": "GET /api/tools/catalog 200: exactly 4 tools with the right setup/monthly prices; /api/catalog has no Starter/Growth/Pro plan"},
+  {"criterion": "JRN-91/128 menu", "name": "p8-honest-menu-trial-cta", "lane": "browser", "status": "passed", "evidence": "/pricing and /automations: 4 tools + prices, 15% rule, Start free trial + 14-day line, discovery call, no Starter/Quote Generator"},
+  {"criterion": "JRN-92/93/94 checkout", "name": "test_tscheck_p8_checkout.py", "lane": "backend", "status": "passed", "evidence": "POST /api/billing/checkout review-replies 200; Stripe session amount_total 63900; cancel_url ?checkout=cancelled; tool stays not active; unauth 401"},
+  {"criterion": "JRN-92/93/94 checkout", "name": "p8-tool-checkout-and-cancel", "lane": "browser", "status": "passed", "evidence": "Card shows $600 + $39; Get started redirects to checkout.stripe.com; cancel URL shows the notice and Get started still visible (copy missing its period, see the low bug)"},
+  {"criterion": "JRN-95/96/97 discount/cancel/fail", "name": "test_tscheck_p8_discount.py::test_three_paid_discount_then_cancel_removes", "lane": "backend", "status": "failed", "evidence": "3 subs -> discount_active true, fw_bundle_15 on each sub, coupon 15% applies_to monthly products. After cancel: discount_active still true (assert not True)"},
+  {"criterion": "JRN-95/96/97 discount/cancel/fail", "name": "test_tscheck_p8_discount.py::test_failed_payment_locks_only_that_tool", "lane": "backend", "status": "passed", "evidence": "Declined-card sub -> review-replies payment_issue with the exact message; drafter stays active; review draft refused"},
+  {"criterion": "JRN-98/99 comp/revoke + seeds", "name": "test_tscheck_p8_comp_seeds.py", "lane": "backend", "status": "passed", "evidence": "Comp -> drafter 200, revoke -> 402/403; Northside 4 active, Brightline chatbot only and chats_used>=limit, Tom none"},
+  {"criterion": "JRN-98/99 comp/revoke + seeds", "name": "p8-admin-comp-revoke", "lane": "browser", "status": "passed", "evidence": "Admin client page: Comp -> active, Revoke (2 clicks) -> Comp button back"},
+  {"criterion": "JRN-98/99 comp/revoke + seeds", "name": "p8-seeded-entitlements-ui", "lane": "browser", "status": "passed", "evidence": "Brightline: no Get started on chatbot, the other 3 locked; Northside: no Get started anywhere"},
+  {"criterion": "JRN-118..121 signup/verify", "name": "test_tscheck_p8_trial_verify.py", "lane": "backend", "status": "passed", "evidence": "verify -> running, 14 days, 4 meters, all tools 'trial'; reused link -> 'Your email is already verified. Sign in to continue.' with no new token row; expired unverified -> 'This link has expired. We've sent you a new one.'; Delivered+other@resend.dev gets no 2nd trial"},
+  {"criterion": "JRN-118..121 signup/verify", "name": "p8-signup-verify-prompt", "lane": "browser", "status": "passed", "evidence": "Signup shows the check-inbox message; /portal/tools shows 'Verify your email to start your free trial'"},
+  {"criterion": "JRN-122/123 caps", "name": "test_tscheck_p8_trial_caps.py", "lane": "backend", "status": "passed", "evidence": "11th draft 402 with the exact allowance copy; 2nd domain 422; 51st widget chat refused (resting)"},
+  {"criterion": "JRN-124/125/127 reminder/expiry/extend", "name": "test_tscheck_p8_trial_lifecycle.py::test_reminder_once", "lane": "backend", "status": "flaky", "evidence": "1st run: the email proxy returned 429 within the 120s wait; rerun (290s) passed, one reminder_message_id, stable"},
+  {"criterion": "JRN-124/125/127 reminder/expiry/extend", "name": "test_tscheck_p8_trial_lifecycle.py::test_expiry_locks_keeps_data_and_extend", "lane": "backend", "status": "passed", "evidence": "After expiry, draft and widget chat are refused and the bot doc is kept; extend adds exactly 7 days"},
+  {"criterion": "JRN-126 buy in trial", "name": "test_tscheck_p8_buy_in_trial.py", "lane": "backend", "status": "passed", "evidence": "Session amount_total 63900, no discount; after paying, review-replies active, others trial, active_count 1, discount_active false"}
+ ]
+}

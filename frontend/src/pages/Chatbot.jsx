@@ -5,20 +5,23 @@ import { http, errText, fmtDate, num } from "@/lib/api";
 import { Block, Empty, Figure } from "@/components/app/Ui";
 import { CrudList } from "@/components/app/CrudList";
 import { ChatPanel } from "@/components/app/ChatPanel";
-import { PlanButtons } from "@/pages/Billing";
+import { ToolCard } from "@/pages/Billing";
+import { VerifyGate, TrialMeters, useUnverified } from "@/components/app/Trial";
 import { MODELS } from "@/components/audit/Steps";
 
-export const NO_PLAN = "Pick a plan to switch on your chatbot";
+export const NO_PLAN = "Switch on your Website Chatbot";
 const FAQ_FIELDS = [{ key: "question", label: "Question", wide: true }, { key: "answer", label: "Answer", type: "textarea", wide: true }];
 
 const NoPlan = () => {
   const [billing, setBilling] = useState(null);
+  const unverified = useUnverified();
   useEffect(() => { http.get("/billing").then(({ data }) => setBilling(data)); }, []);
+  if (unverified) return <VerifyGate testid="chatbot-verify-gate" />;
   return (
     <div className="mt-10" data-testid="chatbot-no-plan">
       <h2 className="display text-4xl sm:text-5xl font-medium" data-testid="chatbot-no-plan-message">{NO_PLAN}</h2>
       <p className="mt-4 text-ink-2 max-w-xl">Your bot trains on your own website and FAQs, runs on our servers and only answers on the domains you list.</p>
-      <div className="mt-8">{billing ? <PlanButtons billing={billing} testidPrefix="chatbot-plan" /> : <p className="kicker">Loading plans…</p>}</div>
+      <div className="mt-8 max-w-xl border-t border-l border-ink">{billing ? <ToolCard t={billing.tools.find((x) => x.slug === "website-chatbot")} /> : <p className="kicker p-6">Loading…</p>}</div>
     </div>
   );
 };
@@ -189,6 +192,7 @@ export function PortalChatbot() {
   return (
     <div data-testid="portal-chatbot">
       {s.suspended && <p className="mt-8 border border-vermilion p-4" data-testid="chatbot-suspended-notice">Your tools are paused by the Fieldwork team, so the widget isn't showing on your site. Send us a message if that's unexpected.</p>}
+      <TrialMeters only={["website-chatbot"]} testid="chatbot-trial-meters" />
       <Knowledge s={s} setS={setS} />
       <Block n="02" title="FAQs" testid="chatbot-faqs">
         <CrudList prefix="chatbot-faq" basePath="/portal/chatbot/faqs" items={s.faqs} fields={FAQ_FIELDS} onChanged={load} addLabel="Add FAQ" emptyText="No FAQs yet. Add the questions you get asked most."

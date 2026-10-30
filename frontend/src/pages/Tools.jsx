@@ -1,52 +1,68 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Outlet, useOutletContext } from "react-router-dom";
+import { Link, Outlet, useLocation, useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
 import { Lock, Copy, RotateCcw } from "lucide-react";
 import { http, errText, fmtDate } from "@/lib/api";
 import { Block, Empty } from "@/components/app/Ui";
 import { AppTabs } from "@/components/app/AppShell";
 import { MODELS } from "@/components/audit/Steps";
+import { ToolCard, GetStarted } from "@/pages/Billing";
+import { VerifyGate, TrialMeters, useUnverified, usageChanged } from "@/components/app/Trial";
 
-export const LOCKED = "Available on Growth and Pro";
+export const LOCKED = "This tool isn't active yet";
 export const FAILED = "That didn't go through. Try again";
 const TONES = ["Friendly", "Professional", "Warm", "Concise", "Playful"];
-const TOOL_CARDS = [
-  ["email", "Email reply drafter", "Paste a customer email, pick what you want to say, get a reply in your voice."],
-  ["reviews", "Review replies", "Calm, specific replies to Google, Yelp and Facebook reviews, good or bad."],
-  ["followups", "Follow-ups", "Short email sequences that go out to every new lead, and stop the moment they reply."],
-];
 
 export const failText = (e) => (!e?.response || e.response.status >= 500 ? FAILED : errText(e, FAILED));
 
-const Locked = ({ t }) => (
-  <div className="mt-10" data-testid="tools-locked">
-    <h2 className="display text-4xl sm:text-5xl font-medium max-w-3xl">Three more tools, switched on with Growth.</h2>
-    <p className="mt-4 text-ink-2 max-w-xl">You're on {t.plan_name ? `${t.plan_name}${t.access ? "" : t.reason === "plan" && t.plan ? "" : ""}` : "no plan"}. These run on our servers, in your voice, with the model you choose.</p>
-    <div className="mt-10 grid grid-cols-1 md:grid-cols-3 border border-ink divide-y md:divide-y-0 md:divide-x divide-ink">
-      {TOOL_CARDS.map(([slug, name, desc]) => (
-        <div key={slug} className="p-6 bg-sheet flex flex-col" data-testid={`tools-locked-card-${slug}`}>
-          <Lock size={18} className="text-vermilion" />
-          <p className="display text-2xl font-medium mt-4">{name}</p>
-          <p className="mt-2 text-sm text-ink-2 flex-1">{desc}</p>
-          <p className="mt-5 font-mono text-xs uppercase tracking-[0.14em]" data-testid={`tools-locked-message-${slug}`}>{LOCKED}</p>
-          <Link to="/portal/billing" className="btn-accent mt-4 self-start" data-testid={`tools-upgrade-button-${slug}`}>Upgrade</Link>
-        </div>
-      ))}
-    </div>
+const SELF = ["email-reply-drafter", "review-replies", "lead-follow-up"];
+const PATH_TOOL = { "/portal/tools/email": "email-reply-drafter", "/portal/tools/reviews": "review-replies", "/portal/tools/follow-ups": "lead-follow-up" };
+
+const ErrLine = ({ err, slug, testid }) => (
+  <div>
+    <p className="err" data-testid={testid}>{err}</p>
+    {err.includes("trial allowance") && <GetStarted slug={slug} testid={`${testid}-get-started`} className="btn-accent mt-3" />}
   </div>
 );
 
+const ToolLocked = ({ slug }) => {
+  const [b, setB] = useState(null);
+  useEffect(() => { http.get("/billing").then(({ data }) => setB(data)); }, []);
+  const t = b?.tools.find((x) => x.slug === slug);
+  return <div className="mt-8 max-w-xl border-t border-l border-ink" data-testid={`tools-tool-locked-${slug}`}>{t ? <ToolCard t={t} /> : <p className="kicker p-6">Loading…</p>}</div>;
+};
+
+const Locked = () => {
+  const [b, setB] = useState(null);
+  const unverified = useUnverified();
+  useEffect(() => { http.get("/billing").then(({ data }) => setB(data)); }, []);
+  if (unverified) return <VerifyGate testid="tools-verify-gate" />;
+  return (
+    <div className="mt-10" data-testid="tools-locked">
+      <Lock size={18} className="text-vermilion" />
+      <h2 className="display text-4xl sm:text-5xl font-medium max-w-3xl mt-4">Writing tools, switched on one at a time.</h2>
+      <p className="mt-4 text-ink-2 max-w-xl">Pick only the ones you need. They write in your voice, with the model you choose.</p>
+      <div className="mt-10 grid grid-cols-1 md:grid-cols-3 border-t border-l border-ink">
+        {b ? b.tools.filter((x) => SELF.includes(x.slug)).map((x) => <ToolCard key={x.slug} t={x} />) : <p className="kicker p-6">Loading…</p>}
+      </div>
+    </div>
+  );
+};
+
 export function ToolsLayout() {
+  const { pathname } = useLocation();
   const [t, setT] = useState(null);
   const load = useCallback(() => http.get("/portal/tools").then(({ data }) => setT(data)), []);
   useEffect(() => { load(); }, [load]);
   if (!t) return <p className="kicker mt-8">Loading your tools…</p>;
-  if (!t.access && t.reason === "plan") return <Locked t={t} />;
+  if (!t.access && t.reason === "plan") return <Locked />;
   return (
     <div data-testid="portal-tools">
       {t.reason === "suspended" && <p className="mt-8 border border-vermilion p-4" data-testid="tools-suspended-notice">{t.message}. Drafting and follow-up sends are on hold. Send us a message if that's unexpected.</p>}
-      <AppTabs wrap prefix="tools" tabs={[["/portal/tools", "Voice & model", "voice"], ["/portal/tools/email", "Email drafter", "email"], ["/portal/tools/reviews", "Review replies", "reviews"], ["/portal/tools/follow-ups", "Follow-ups", "followups"]]} />
-      <Outlet context={{ t, setT, reload: load }} />
+      <AppTabs wrap prefix="tools" tabs={[["/portal/tools", "Voice & model", "voice"], ["/portal/tools/email", "Email drafter", "email", "email-reply-drafter"], ["/portal/tools/reviews", "Review replies", "reviews", "review-replies"], ["/portal/tools/follow-ups", "Follow-ups", "followups", "lead-follow-up"]].filter((x) => !x[3] || t.tools?.[x[3]]).map((x) => x.slice(0, 3))} />
+      {Object.values(t.tools || {}).some((v) => !v) && <p className="mt-4 text-sm text-ink-2" data-testid="tools-more-note">More writing tools are in <Link to="/portal/billing" className="underline underline-offset-4" data-testid="tools-more-link">Tools &amp; billing</Link>.</p>}
+      <TrialMeters only={["email-reply-drafter", "review-replies", "lead-follow-up"]} testid="tools-trial-meters" />
+      {PATH_TOOL[pathname] && !t.tools?.[PATH_TOOL[pathname]] ? <ToolLocked slug={PATH_TOOL[pathname]} /> : <Outlet context={{ t, setT, reload: load }} />}
     </div>
   );
 }
@@ -159,7 +175,7 @@ const useDraftTool = (tool) => {
   useEffect(() => { loadHist(); }, [loadHist]);
   const run = async (path, body) => {
     setBusy(true); setErr("");
-    try { const { data } = await http.post(path, body); setItem(data); loadHist(); } catch (e) { setErr(failText(e)); } finally { setBusy(false); }
+    try { const { data } = await http.post(path, body); setItem(data); loadHist(); usageChanged(); } catch (e) { setErr(failText(e)); } finally { setBusy(false); }
   };
   return { item, setItem, hist, busy, err, setErr, run };
 };
@@ -191,7 +207,7 @@ export function EmailDrafter() {
               className={`px-4 py-2 border text-sm transition-colors ${intent === x ? "bg-ink text-paper border-ink" : "border-ink/40 hover:border-ink"}`} data-testid={`email-intent-${x.toLowerCase().replace(/\s+/g, "-")}`}>{x}</button>))}</div>
           <button disabled={d.busy || off} className="btn-accent mt-6" data-testid="email-draft-button">{d.busy ? "Drafting…" : "Draft reply"}</button>
         </form>
-        {d.err && <p className="err" data-testid="email-error">{d.err}</p>}
+        {d.err && <ErrLine err={d.err} slug="email-reply-drafter" testid="email-error" />}
         {d.item && <Output item={d.item} busy={d.busy} onRegenerate={go} p="email" />}
       </Block>
       <History tool="email" items={d.hist} onPick={pick} p="email" />
@@ -231,7 +247,7 @@ export function ReviewWriter() {
           </div>
           <button disabled={d.busy || off} className="btn-accent mt-6" data-testid="review-draft-button">{d.busy ? "Writing…" : "Write reply"}</button>
         </form>
-        {d.err && <p className="err" data-testid="review-error">{d.err}</p>}
+        {d.err && <ErrLine err={d.err} slug="review-replies" testid="review-error" />}
         {d.item && <Output item={d.item} busy={d.busy} onRegenerate={go} p="review" />}
       </Block>
       <History tool="review" items={d.hist} onPick={pick} p="review" />

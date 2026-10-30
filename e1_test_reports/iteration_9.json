@@ -1,0 +1,38 @@
+{
+  "iteration": 9,
+  "phase": "8 Part B",
+  "passed": 15,
+  "failed": 0,
+  "flaky": 1,
+  "retest_needed": true,
+  "bugs": [
+    {
+      "severity": "low",
+      "title": "When the email service fails, a quote/onboarding send returns HTTP 502, the ingress swaps in its own HTML error page, and the UI shows 'Something went wrong. Try again.' instead of the spec copy",
+      "evidence": "Browser check p8b-public-quote-accept-390: POST https://<preview>/api/portal/quotes/{id}/send gave 502 with body '<!DOCTYPE html><!--[if lt IE 7]>...' (the ingress error page). On localhost:8001 the same call gives 502 {\"detail\":\"We couldn't send the email right now. Try again in a minute.\"}. In Quotes.jsx, errText(e) reads response.data.detail, finds nothing and falls back to 'Something went wrong. Try again.' Suggested fix: return a status the ingress passes through unchanged (e.g. 503 with Retry-After, or 409/429) for transient mail errors, for both quotes and onboarding sends."
+    }
+  ],
+  "action_items": [
+    {"type": "flaky", "detail": "test_tscheck_p8b_quotes.py::test_decline_and_expiry failed on the first run because the email proxy returned 502 on send three times. It passed on rerun. The expiry part now marks its own fixture quote as Sent in Mongo, so the result no longer depends on the email proxy."},
+    {"type": "note", "detail": "Seeded Northside data was not changed. Browser checks create tscheck-prefixed quotes, onboarding sends and invoices in Northside, and the imported chaser invoices are deleted at the end of the check. The public-quote and onboarding checks reuse their own tscheck Sent rows when present, so reruns don't depend on email sends."},
+    {"type": "note", "detail": "Not covered: logo rendering inside the PDF and the branded emails (email contents can't be read; the PDF was checked only for %PDF and for no em dash in its text streams), and chaser placeholder filling inside the sent email body (only send order and timing were checked). These need a human look."}
+  ],
+  "checks": [
+    {"criterion": "JRN-100 business profile + logo", "name": "test_tscheck_p8b_profile_logo.py", "lane": "backend", "status": "passed", "evidence": "POST /portal/business/logo PNG 200x80 -> 200 logo_width=200 logo_height=80; GET logo_url 200 PNG bytes; GIF -> 422 and 5MB+ PNG -> 422 'Use a PNG, JPG, SVG or WebP under 5 MB.' (first run test_error: my handmade PNG was invalid; fixed fixture)"},
+    {"criterion": "JRN-100 business profile + logo", "name": "p8b-profile-logo", "lane": "browser", "status": "passed", "evidence": "/portal/profile logo preview 224x96 visible; GIF upload shows profile-logo-error 'Use a PNG, JPG, SVG or WebP under 5 MB.'"},
+    {"criterion": "JRN-101/102 quote drafting", "name": "test_tscheck_p8b_quotes.py::test_draft_totals_send_block_accept", "lane": "backend", "status": "passed", "evidence": "draft: non-custom lines use own rate ids with qty>0, uncovered work is 'Custom, set a price' unit_price null; send -> 422 'Set a price for every line before sending.'; subtotal=sum(lines), total=subtotal+tax"},
+    {"criterion": "JRN-101/102 quote drafting", "name": "p8b-quote-draft-ui", "lane": "browser", "status": "passed", "evidence": "Northside draft for the plumbing job: 3 'Custom, set a price' lines (dental rate card); Send disabled with 'Set a price for every line before sending.'; price 100 x qty 2 -> subtotal $200.00"},
+    {"criterion": "JRN-103..106 send/view/accept/PDF", "name": "test_tscheck_p8b_quotes.py::test_draft_totals_send_block_accept(send+accept)", "lane": "backend", "status": "passed", "evidence": "send 200 Sent Q-0001; GET /public/quotes/{token} X-Robots-Tag noindex -> portal status Viewed; accept {name} -> Accepted with name+at; notification contains Q-number; public PDF starts %PDF"},
+    {"criterion": "JRN-103..106 decline/expiry/PDF", "name": "test_tscheck_p8b_quotes.py::test_decline_and_expiry", "lane": "backend", "status": "flaky", "evidence": "rerun passed: decline reason stored and status Declined; expired quote gives expired_message 'This quote has expired. Contact tscheck Plumb for an updated quote.', accept -> 409; PDF has no em dash"},
+    {"criterion": "JRN-103..106 public quote page", "name": "p8b-public-quote-accept-390", "lane": "browser", "status": "passed", "evidence": "/q/{token} at 390px: no overflow, meta robots noindex, total $100.10; typed-name accept shows public-quote-accepted; portal API shows Accepted with name 'tscheck Acc'"},
+    {"criterion": "JRN-107/108/109 onboarding", "name": "test_tscheck_p8b_onboarding.py", "lane": "backend", "status": "passed", "evidence": "generate gives welcome/timeline/checklist/faqs/contact with '[To confirm: ' blanks; send -> 422 'Fill in every [To confirm: ...] blank'; after fill + required date field send 201; empty submit 422 errors map covers required ids; full submit 200; portal send Completed with answers; notification shown"},
+    {"criterion": "JRN-107/108/109 onboarding public page", "name": "p8b-onboarding-public-390", "lane": "browser", "status": "passed", "evidence": "/onboard/{token} at 390px no overflow; empty submit shows onb-error-*; filled submit shows onb-public-done; portal send status Completed"},
+    {"criterion": "JRN-110/111 invoice add + CSV + reminders", "name": "test_tscheck_p8b_chaser_import.py", "lane": "backend", "status": "passed", "evidence": "manual add 201; import -> 'Imported 3, skipped 2' with 2 reasons; settings/write 200 -> 5 steps each with {invoice_number}/{amount}, no legal/fee/interest words, no em dash"},
+    {"criterion": "JRN-110/111 + JRN-115 chaser UI", "name": "p8b-chaser-import-dashboard", "lane": "browser", "status": "passed", "evidence": "CSV upload shows 'Imported 3, skipped 2' with duplicate reason, 3 rows listed; dashboard UI matches API: outstanding $4,400, overdue $3,810, buckets 590/1240/420/2150 (1 each), matches the 4 seeded invoices"},
+    {"criterion": "JRN-112..115 chaser sends + stop paths + dashboard", "name": "test_tscheck_p8b_chaser_sends.py", "lane": "backend", "status": "passed", "evidence": "test_timing on: step1 then step2 Sent in order (sent_at increasing); POST /public/invoices/{token}/paid -> Payment claimed, no Scheduled/Waiting left; paid/dispute/pause leave no pending sends; dashboard for the fixture totals correct (collected 250 after paid); Northside dashboard 4400/3810 matches its invoices"},
+    {"criterion": "JRN-116/117 isolation + gating caps", "name": "test_tscheck_p8b_isolation_gating.py::test_cross_client_404_and_trial_caps", "lane": "backend", "status": "passed", "evidence": "client B gets 404 on A's quote, quote pdf, chaser invoice, onboarding template PUT/pdf; random public token 404; trial caps: 4th quote draft 402 'trial allowance', 3rd onboarding generate 402, 6th invoice 402"},
+    {"criterion": "Gating + menu regression", "name": "test_tscheck_p8b_isolation_gating.py::test_locked_tool_402_and_catalog", "lane": "backend", "status": "passed", "evidence": "Tom: GET /portal/quotes, /portal/chaser, /portal/onboarding/templates -> 402; /api/tools/catalog lists 7 tools"},
+    {"criterion": "Gating + menu + JRN-117 mobile", "name": "p8b-menu-locked-and-390", "lane": "browser", "status": "passed", "evidence": "/pricing has 7 pricing-get-started cards incl. Quote Generator/Invoice Chaser/Client Onboarding Docs; Tom /portal/quotes shows Get started and API 402; /portal/quotes, chaser, onboarding, profile have 0px overflow at 390"},
+    {"criterion": "Part A billing regression", "name": "p8-seeded-entitlements-ui", "lane": "browser", "status": "passed", "evidence": "rerun of the existing check passed: Brightline/Northside per-tool billing states unchanged"}
+  ]
+}

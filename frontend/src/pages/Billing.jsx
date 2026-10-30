@@ -2,49 +2,58 @@ import { useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check } from "lucide-react";
-import { http, errText, num } from "@/lib/api";
-import { Block, Pill, Figure } from "@/components/app/Ui";
+import { http, errText, num, fmtDate } from "@/lib/api";
+import { Block, Pill } from "@/components/app/Ui";
 
-export const CANCELLED = "Checkout cancelled, you haven't been charged";
+export const CANCELLED = "Checkout cancelled, you haven't been charged.";
+const STATUS = { active: ["Live", "Active"], canceling: ["Ending", "Ends at period end"], payment_issue: ["Paused", "Payment issue"], trial: ["Trial", "Free trial"], inactive: [null, "Not active"] };
 
-export const startCheckout = async (plan) => {
-  const { data } = await http.post("/billing/checkout", { plan, origin_url: window.location.origin });
+export const startCheckout = async (tool) => {
+  const { data } = await http.post("/billing/checkout", { tool });
   if (data.checkout_url) window.location.href = data.checkout_url;
   return data;
 };
 
-export const PlanButtons = ({ billing, onChanged, testidPrefix = "plan" }) => {
-  const [busy, setBusy] = useState(null);
-  const [confirm, setConfirm] = useState(null);
-  const go = async (key) => {
-    if (billing.active && confirm !== key) { setConfirm(key); return; }
-    setBusy(key); setConfirm(null);
-    try {
-      const data = await startCheckout(key);
-      if (data.changed) { onChanged?.(data.billing, `You're now on ${data.billing.plan_name}. New limits apply right away.`); setBusy(null); }
-    } catch (e) { toast(errText(e)); setBusy(null); }
-  };
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 border border-ink divide-y md:divide-y-0 md:divide-x divide-ink" data-testid={`${testidPrefix}-buttons`}>
-      {billing.plans.map((p) => {
-        const current = billing.active && billing.plan === p.key;
-        const label = current ? "Current plan" : confirm === p.key ? `Confirm switch to ${p.name}` : billing.active ? `Switch to ${p.name}` : `Subscribe to ${p.name}`;
-        return (
-          <div key={p.key} className={`p-6 flex flex-col ${current ? "bg-ink text-paper" : "bg-sheet"}`} data-testid={`${testidPrefix}-card-${p.key}`}>
-            <p className="display text-3xl font-medium">{p.name}</p>
-            <p className="mt-3"><span className="figure text-4xl">${num(p.price)}</span><span className="font-mono text-sm"> / month</span></p>
-            <ul className="mt-5 space-y-2 text-sm flex-1">{p.features.map((f) => <li key={f} className="flex gap-2"><Check size={15} className="text-vermilion mt-0.5 shrink-0" />{f}</li>)}</ul>
-            <button disabled={current || !!busy} onClick={() => go(p.key)} className={`mt-6 ${current ? "btn-line !border-paper !text-paper" : "btn-accent"}`} data-testid={`${testidPrefix}-subscribe-${p.key}`}>
-              {busy === p.key ? "Opening…" : label}
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
+export const GetStarted = ({ slug, testid, className = "btn-accent" }) => {
+  const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await startCheckout(slug); } catch (e) { toast(errText(e)); setBusy(false); } };
+  return <button onClick={go} disabled={busy} className={className} data-testid={testid}>{busy ? "Opening checkout…" : "Get started"}</button>;
 };
 
-const statusPill = (b) => (b.plan_status ? <Pill status={b.plan_status === "Active" ? "Live" : "Paused"} testid="billing-status-pill" /> : null);
+export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
+  const [confirm, setConfirm] = useState(false);
+  const [pill, label] = STATUS[t.status] || STATUS.inactive;
+  const on = t.status === "active" || t.status === "canceling";
+  return (
+    <article className={`p-6 sm:p-7 flex flex-col border-b border-r border-ink ${highlight ? "bg-paper" : "bg-sheet"}`} data-testid={`billing-tool-${t.slug}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="display text-2xl sm:text-3xl">{t.name}</p>
+        {pill && <Pill status={pill} testid={`billing-tool-${t.slug}-pill`} />}
+      </div>
+      <p className="mt-3 text-sm text-ink-2">{t.summary}</p>
+      <ul className="mt-4 space-y-1.5 text-sm flex-1">{t.points.map((p) => <li key={p} className="flex gap-2"><Check size={15} className="text-vermilion mt-0.5 shrink-0" />{p}</li>)}</ul>
+      <p className="mt-5 font-mono text-sm" data-testid={`billing-tool-${t.slug}-price`}>
+        ${num(t.setup, 0)} setup + {t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month
+      </p>
+      <p className="mt-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2" data-testid={`billing-tool-${t.slug}-status`}>
+        {t.source === "comp" && on ? "Included by Fieldwork" : label}{t.period_end && on ? ` · ${t.status === "canceling" ? "until" : "renews"} ${fmtDate(new Date(t.period_end * 1000).toISOString())}` : ""}
+      </p>
+      {t.message && <p className="mt-3 border-l-2 border-vermilion pl-3 text-sm" data-testid={`billing-tool-${t.slug}-message`}>{t.message}</p>}
+      {t.trial_note && <p className="mt-3 border-l-2 border-ink pl-3 text-sm" data-testid={`billing-tool-${t.slug}-trial-note`}>{t.trial_note}</p>}
+      <div className="mt-5">
+        {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} testid={`billing-get-started-${t.slug}`} />}
+        {t.status === "active" && t.source === "stripe" && onCancel && (
+          <button onClick={() => (confirm ? onCancel(t.slug) : setConfirm(true))} className={confirm ? "btn-accent" : "btn-line"} data-testid={`billing-cancel-${t.slug}`}>
+            {confirm ? "Confirm: cancel at period end" : "Cancel this tool"}
+          </button>
+        )}
+        {t.status === "canceling" && t.source === "stripe" && onResume && (
+          <button onClick={() => onResume(t.slug)} className="btn-line" data-testid={`billing-resume-${t.slug}`}>Keep this tool</button>
+        )}
+      </div>
+    </article>
+  );
+};
 
 export function PortalBilling() {
   const { reload } = useOutletContext();
@@ -52,6 +61,7 @@ export function PortalBilling() {
   const [b, setB] = useState(null);
   const [note, setNote] = useState(params.get("checkout") === "cancelled" ? CANCELLED : "");
   const sessionId = params.get("session_id");
+  const focus = params.get("tool");
 
   useEffect(() => {
     let stop = false;
@@ -60,8 +70,9 @@ export function PortalBilling() {
       for (let i = 0; i < 15 && !stop; i++) {
         const { data } = await http.get(`/billing/session/${sessionId}`);
         setB(data.billing);
-        if (data.payment_status === "paid" && data.billing.active) {
-          setNote(`Payment confirmed. You're on ${data.billing.plan_name}.`);
+        const tool = data.billing.tools.find((x) => x.slug === data.tool);
+        if (data.payment_status === "paid" && tool && tool.status === "active") {
+          setNote(`Payment confirmed. ${tool.name} is on.`);
           setParams({}, { replace: true });
           reload();
           return;
@@ -74,30 +85,37 @@ export function PortalBilling() {
     return () => { stop = true; };
   }, [sessionId, setParams, reload]);
 
-  const changed = (billing, msg) => { setB(billing); setNote(msg); reload(); };
-
+  const cancel = async (slug) => {
+    try { const { data } = await http.post(`/billing/tools/${slug}/cancel`); setB(data); setNote("Cancelled. The tool keeps working until the end of the period you've paid for."); reload(); }
+    catch (e) { toast(errText(e)); }
+  };
+  const resume = async (slug) => {
+    try { const { data } = await http.post(`/billing/tools/${slug}/resume`); setB(data); setNote("Done. The tool keeps renewing as normal."); reload(); }
+    catch (e) { toast(errText(e)); }
+  };
   const manage = async () => {
-    try { const { data } = await http.post("/billing/portal", { origin_url: window.location.origin }); window.location.href = data.url; }
+    try { const { data } = await http.post("/billing/portal", {}); window.location.href = data.url; }
     catch (e) { toast(errText(e)); }
   };
 
   return (
-    <Block n="·" title="Plan & billing" testid="portal-billing">
+    <Block n="·" title="Tools & billing" testid="portal-billing">
       {note && <p className="mb-6 border-l-2 border-vermilion pl-4 py-1" data-testid="billing-notice">{note}</p>}
-      {!b ? <p className="kicker">Checking your plan…</p> : (
+      {!b ? <p className="kicker">Checking your tools…</p> : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-ink sm:divide-x divide-rule mb-10">
-            <div className="sm:pr-6"><Figure label="Plan" value={b.plan_name || "None"} testid="billing-plan-name" /></div>
-            <div className="sm:px-6 border-t sm:border-t-0 border-rule py-6">
-              <p className="kicker">Status</p>
-              <p className="display text-4xl mt-2" data-testid="billing-plan-status">{b.plan_status === "Active" ? "Active" : b.plan_status ? "Inactive" : "No plan"}</p>
-              <div className="mt-2">{statusPill(b)}</div>
-            </div>
-            <div className="sm:pl-6 border-t sm:border-t-0 border-rule"><Figure label="Chats this month" value={`${num(b.chats_used, 0)} / ${b.chats_limit === null ? "∞" : num(b.chats_limit, 0)}`} sub={`${b.domains_limit} domain${b.domains_limit === 1 ? "" : "s"} allowed`} testid="billing-chats" /></div>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <p className="text-ink-2 max-w-2xl" data-testid="billing-discount-note">
+              {b.discount_active ? `You pay for ${b.active_count} tools, so every monthly price is ${b.discount_percent}% off.` : `Pay for 3 or more renewing tools and every monthly price is ${b.discount_percent}% off. You pay for ${b.active_count} right now. Trial, included and cancelled tools don't count.`}
+            </p>
+            {b.can_manage && <button onClick={manage} className="btn-ink" data-testid="billing-manage-button">Manage billing</button>}
           </div>
-          {b.can_manage && <button onClick={manage} className="btn-ink mb-8" data-testid="billing-manage-button">Manage billing</button>}
-          <PlanButtons billing={b} onChanged={changed} testidPrefix="billing" />
-          <p className="mt-4 text-sm text-ink-2">Monthly, cancel any time from Manage billing. Payments run through Stripe; we never see your card.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-ink" data-testid="billing-tools">
+            {b.tools.map((t) => <ToolCard key={t.slug} t={t} onCancel={cancel} onResume={resume} highlight={focus === t.slug} />)}
+          </div>
+          <p className="mt-4 text-sm text-ink-2" data-testid="billing-usage">
+            Chats this month: {num(b.chats_used, 0)}{b.chats_limit ? ` / ${num(b.chats_limit, 0)}` : ""}. Follow-up emails this month: {num(b.emails_used, 0)}{b.emails_limit ? ` / ${num(b.emails_limit, 0)}` : ""}.
+            One setup fee per tool, then monthly. Payments run through Stripe; we never see your card.
+          </p>
         </>
       )}
     </Block>

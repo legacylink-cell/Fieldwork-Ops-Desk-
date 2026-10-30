@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { BookCall } from "@/components/site/BookCall";
+import { TrialCta } from "@/components/site/TrialCta";
 import { ArrowRight } from "lucide-react";
 import { IMG, SERVICES, PHASES } from "@/lib/content";
 import { SectionHead, PullQuote, SampleReportButton } from "@/components/site/Bits";
@@ -31,6 +32,7 @@ const Hero = () => (
           <SampleReportButton testid="home-hero-sample-report" />
         </div>
         <p className="mt-4 font-mono text-xs text-ink-3 rise d4">About ten minutes. You see the math before you talk to anyone.</p>
+        <TrialCta testid="home-trial" className="mt-8 pt-6 border-t border-rule rise d4" />
       </div>
       <figure className="lg:col-span-5 rise d2">
         <div className="group overflow-hidden border border-ink aspect-[4/5]">

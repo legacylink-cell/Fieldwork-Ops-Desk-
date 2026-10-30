@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { useAuth, homeFor } from "@/context/AuthContext";
+import { TrialCta } from "@/components/site/TrialCta";
 
 export const NAV = [
   ["/services", "Services", "services"],
@@ -28,6 +29,7 @@ const MobileMenu = ({ onClose, user, onSignOut }) => {
   return (
     <div className="xl:hidden fixed inset-x-0 top-[65px] bottom-0 z-40 bg-paper border-t border-ink overflow-y-auto" data-testid="mobile-menu">
       <nav className="wrap py-6 flex flex-col">
+        {!user && <TrialCta testid="mobile-nav-trial" className="mb-4 pb-5 border-b border-ink" btn="btn-accent" />}
         {[["/", "Home", "home"], ...NAV, ["/audit", "Free audit", "audit"]].map(([href, text, slug], i) => (
           <NavLink key={href} to={href} end onClick={onClose} data-testid={`mobile-nav-${slug}`}
             className={({ isActive }) => `flex items-baseline justify-between py-3.5 border-b border-rule display text-3xl ${isActive ? "text-vermilion" : "text-ink"}`}>
@@ -65,6 +67,9 @@ export const Header = () => {
               {label}
             </NavLink>
           ))}
+          {!user && (
+            <Link to="/signup" title="Try every tool free for 14 days. No card needed." className="text-[13.5px] font-semibold text-vermilion link-u pl-5 border-l border-rule" data-testid="nav-trial-cta">Start free trial</Link>
+          )}
           {user !== null && (
             <NavLink to={authTo} data-testid="nav-auth" className="text-[14px] font-semibold pl-5 border-l border-rule link-u">{authLabel}</NavLink>
           )}

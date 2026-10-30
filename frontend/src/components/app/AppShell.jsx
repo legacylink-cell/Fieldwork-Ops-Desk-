@@ -49,7 +49,7 @@ export const useLoader = (fn) => {
 export const Shell = ({ head, tabs, prefix, ctx, testid }) => (
   <div className="wrap pb-10" data-testid={testid}>
     {head}
-    <AppTabs tabs={tabs} prefix={prefix} />
+    <AppTabs tabs={tabs} prefix={prefix} wrap={tabs.length > 9} />
     <Outlet context={ctx} />
   </div>
 );

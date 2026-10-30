@@ -12,9 +12,12 @@ from pymongo.errors import DuplicateKeyError
 
 from core import db, now_iso, oid_or_404, current_month, EMAIL_RE, undash
 from auth import require_client
-from billing import email_limit_for, emails_used
+from billing import email_limit_for, emails_used, cap_msg
+from tool_catalog import in_trial
 from models import User
-from tools import tools_client, tools_access, write_step
+from tools import tool_client, tools_access, write_step
+
+followup_client = tool_client("lead-follow-up")
 from mailer import send_email, render_html, MailError
 
 logger = logging.getLogger("fieldwork.sequences")
@@ -26,7 +29,7 @@ DUP = "That email is invalid or already enrolled"
 LIMIT = "You've reached this month's email limit"
 TURN_ON = "Switch the sequence On to enroll leads"
 UNSUBSCRIBED = "You're unsubscribed."
-BUSY = "Email service is busy. Try again in a minute"
+BUSY = "We couldn't send the email right now. Try again in a minute."
 RETRYING = "Retrying shortly"
 BACKOFF = [60, 120, 240, 480, 900]  # transient retries: ~30 min total before it counts as a real attempt
 UNIT = {"minutes": 60, "hours": 3600, "days": 86400}
@@ -207,7 +210,7 @@ async def enroll(user_doc: dict, seq: dict, name: str, email: str, company: str,
 
 async def auto_enroll(client_id: str, name: str, email: str, source: str = "chatbot"):
     user_doc = await db.users.find_one({"_id": client_id})
-    if not user_doc or not tools_access(user_doc)[0]:
+    if not user_doc or not tools_access(user_doc, "lead-follow-up")[0]:
         return
     seq = await db.sequences.find_one({"client_id": client_id, "on": True})
     if not seq:
@@ -233,7 +236,7 @@ async def lead_out(lead: dict) -> LeadOut:
 
 # ---------- routes ----------
 @router.get("", response_model=List[SequenceOut])
-async def list_sequences(doc: dict = Depends(tools_client)):
+async def list_sequences(doc: dict = Depends(followup_client)):
     return [await seq_out(await get_or_create(doc["_id"]), doc)]
 
 
@@ -244,7 +247,7 @@ async def get_sequence(sid: str, user: User = Depends(require_client)):
 
 
 @router.put("/{sid}", response_model=SequenceOut)
-async def save_sequence(sid: str, body: SequenceIn, doc: dict = Depends(tools_client)):
+async def save_sequence(sid: str, body: SequenceIn, doc: dict = Depends(followup_client)):
     seq = await owned_sequence(sid, doc["_id"])
     steps = [s.model_dump() for s in body.steps]
     await db.sequences.update_one({"_id": seq["_id"]}, {"$set": {"name": body.name.strip(), "steps": steps, "updated_at": now_iso()}})
@@ -254,14 +257,14 @@ async def save_sequence(sid: str, body: SequenceIn, doc: dict = Depends(tools_cl
 
 
 @router.post("/{sid}/state", response_model=SequenceOut)
-async def set_state(sid: str, body: StateIn, doc: dict = Depends(tools_client)):
+async def set_state(sid: str, body: StateIn, doc: dict = Depends(followup_client)):
     seq = await owned_sequence(sid, doc["_id"])
     await db.sequences.update_one({"_id": seq["_id"]}, {"$set": {"on": body.on, "updated_at": now_iso()}})
     return await seq_out(await db.sequences.find_one({"_id": seq["_id"]}), doc)
 
 
 @router.post("/{sid}/write")
-async def write_for_me(sid: str, body: WriteIn, doc: dict = Depends(tools_client)):
+async def write_for_me(sid: str, body: WriteIn, doc: dict = Depends(followup_client)):
     await owned_sequence(sid, doc["_id"])
     total = max(len(body.steps), body.index + 1)
     others = [s.subject for i, s in enumerate(body.steps) if i != body.index and s.subject.strip()]
@@ -271,9 +274,11 @@ async def write_for_me(sid: str, body: WriteIn, doc: dict = Depends(tools_client
 
 
 @router.post("/{sid}/test", response_model=SequenceOut)
-async def send_test(sid: str, doc: dict = Depends(tools_client)):
+async def send_test(sid: str, doc: dict = Depends(followup_client)):
     seq = await owned_sequence(sid, doc["_id"])
     if await emails_used(doc["_id"]) >= email_limit_for(doc):
+        if in_trial(doc, "lead-follow-up"):
+            raise HTTPException(402, cap_msg("lead-follow-up"))
         raise HTTPException(429, LIMIT)
     step = seq["steps"][0]
     me = {"first_name": (doc.get("name") or "").split(" ")[0], "company": doc.get("company", "")}
@@ -286,7 +291,7 @@ async def send_test(sid: str, doc: dict = Depends(tools_client)):
         rec |= {"status": "Sent", "message_id": mid, "error": None}
     except MailError as e:
         if e.transient:
-            raise HTTPException(429, BUSY)
+            raise HTTPException(429, BUSY, headers={"Retry-After": "60"})
         rec |= {"status": "Failed", "message_id": None, "error": str(e)}
     await db.sequences.update_one({"_id": seq["_id"]}, {"$set": {"last_test": rec}})
     return await seq_out(await db.sequences.find_one({"_id": seq["_id"]}), doc)
@@ -300,7 +305,7 @@ async def list_leads(sid: str, user: User = Depends(require_client)):
 
 
 @router.post("/{sid}/leads", response_model=LeadOut, status_code=201)
-async def add_lead(sid: str, body: LeadIn, doc: dict = Depends(tools_client)):
+async def add_lead(sid: str, body: LeadIn, doc: dict = Depends(followup_client)):
     seq = await owned_sequence(sid, doc["_id"])
     if not EMAIL_RE.match(body.email.strip()):
         raise HTTPException(422, DUP)
@@ -349,7 +354,7 @@ def due_query(now: datetime) -> dict:
 
 async def can_send(client_id: str) -> bool:
     user = await db.users.find_one({"_id": client_id})
-    if not user or not tools_access(user)[0]:
+    if not user or not tools_access(user, "lead-follow-up")[0]:
         return False
     if not await db.sequences.find_one({"client_id": client_id, "on": True}, {"_id": 1}):
         return False
@@ -412,6 +417,7 @@ class Scheduler:
         self.last_send = 0.0
         self.cooldown_until = 0.0
         self.busy_streak = 0
+        self.extra = []  # other send queues (Invoice Chaser) sharing pacing and cooldown
 
     async def pace(self):
         # Global rate limit: at most one send every SEND_GAP seconds.
@@ -455,6 +461,8 @@ class Scheduler:
         while not self.stopping:
             try:
                 await self.tick()
+                for fn in self.extra:
+                    await fn(self)
             except Exception:
                 logger.exception("Scheduler tick failed")
             for _ in range(int(INTERVAL * 4)):

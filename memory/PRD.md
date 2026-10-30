@@ -75,3 +75,20 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Google sign-in removed (frontend button/callback, backend managed exchange + direct OAuth routes, env). 1 legacy Google-only account (design@mozeid.com) kept; admin client detail has "Set temporary password".
 - Forgot/reset password: backend/password_reset.py (hashed single-use 1h tokens, newer supersedes older, 5 per email/IP per 15 min, sessions revoked via token_version in JWT), pages /forgot-password and /reset-password (noindex), email "Reset your Fieldwork password" through mailer (managed service now; direct Resend when RESEND_API_KEY + EMAIL_FROM_ADDRESS set).
 - Headline line-height raised site-wide (1.07 large / 1.12 others), OG images re-rendered.
+
+
+## 2026-10-29 Phase 8 Part A: per-tool billing + 14-day free trial
+- Plans removed. 12-tool catalog (backend/tool_catalog.py), 4 built and visible: Website Chatbot $900+$79, Email Reply Drafter $300+$29, Review Replies $600+$39, Lead Follow-up $1,200+$79. Stripe product per tool (metadata fieldwork_tool), one subscription per tool, setup on the first invoice, 15% bundle coupon on monthly only with 3+ paid tools, cancel at period end and resume, payment issue locks one tool, admin Comp/Revoke, seed migration to comped entitlements.
+- Honest menu: /pricing and /automations show only built tools with "Get started".
+- Free trial: email verification starts 14 days of every built tool on one shared clock. Caps per tool, meters, banner, one trial per normalised email, 3-day reminder, expiry lock, admin Extend 7 days and a test "set days left". "Start free trial" CTAs on Home, Pricing, /automations and the header.
+- Tested: iterations 14, 15 and 16 (all pass).
+- Next: Part B (Quote Generator, Client Onboarding Docs, Invoice Chaser, Business Profile with logo). See /app/memory/phase8_handoff.md.
+
+
+## 2026-10-30 Phase 8 Part B: Business Profile + 3 new tools
+- Business Profile with logo upload (Object Storage), client-branded customer emails and PDFs.
+- Quote Generator: rate card, drafts priced only from the rate card (custom lines flagged), exact totals, branded /q page (view, accept with name and IP, decline), PDF, reminders at 3 and 7 days.
+- Invoice Chaser: manual or CSV import, a 5-step reminder schedule in the client's voice on the shared scheduler, Paid/Pause/Dispute/"I've already paid" stops, aging dashboard, PDF attach.
+- Client Onboarding Docs: generated welcome pack and intake form (blanks never invented, must be filled before sending), templates, branded /onboard page with a validated form, Sent/Opened/Completed, PDF, reminders at 2 and 5 days.
+- Admin test timing (days become minutes). An append-only trial usage ledger. Northside seeds. All 7 tools are on the menu and Pricing.
+- Tested: iteration 17 (plus fixes).

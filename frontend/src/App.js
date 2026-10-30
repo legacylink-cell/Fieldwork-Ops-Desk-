@@ -24,6 +24,7 @@ const Login = named(() => import("@/pages/AuthPages"), "Login");
 const Signup = named(() => import("@/pages/AuthPages"), "Signup");
 const ForgotPassword = named(() => import("@/pages/PasswordReset"), "ForgotPassword");
 const ResetPassword = named(() => import("@/pages/PasswordReset"), "ResetPassword");
+const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const portal = () => import("@/pages/Portal");
 const PortalLayout = named(portal, "PortalLayout");
 const PortalOverview = named(portal, "PortalOverview");
@@ -43,6 +44,13 @@ const AdminCatalog = named(adminMod, "AdminCatalog");
 const AdminMessages = named(adminMod, "AdminMessages");
 const PortalBilling = named(() => import("@/pages/Billing"), "PortalBilling");
 const PortalChatbot = named(() => import("@/pages/Chatbot"), "PortalChatbot");
+const BusinessProfile = named(() => import("@/pages/BusinessProfile"), "BusinessProfile");
+const PortalQuotes = named(() => import("@/pages/Quotes"), "PortalQuotes");
+const QuotePublic = lazy(() => import("@/pages/QuotePublic"));
+const PortalChaser = named(() => import("@/pages/Chaser"), "PortalChaser");
+const InvoicePaid = lazy(() => import("@/pages/InvoicePaid"));
+const PortalOnboarding = named(() => import("@/pages/Onboarding"), "PortalOnboarding");
+const OnboardingPublic = lazy(() => import("@/pages/OnboardingPublic"));
 const tools = () => import("@/pages/Tools");
 const ToolsLayout = named(tools, "ToolsLayout");
 const ToolsHome = named(tools, "ToolsHome");
@@ -61,6 +69,9 @@ function AppRoutes() {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
     <Routes>
+      <Route path="q/:token" element={<QuotePublic />} />
+      <Route path="invoice-paid/:token" element={<InvoicePaid />} />
+      <Route path="onboard/:token" element={<OnboardingPublic />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="services" element={<Services />} />
@@ -82,6 +93,7 @@ function AppRoutes() {
         <Route path="signup" element={<Signup />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
         <Route path="portal" element={client(<PortalLayout />)}>
           <Route index element={<PortalOverview />} />
           <Route path="automations" element={<PortalMenu />} />
@@ -91,6 +103,10 @@ function AppRoutes() {
           <Route path="audits" element={<PortalAudits />} />
           <Route path="billing" element={<PortalBilling />} />
           <Route path="chatbot" element={<PortalChatbot />} />
+          <Route path="profile" element={<BusinessProfile />} />
+          <Route path="quotes" element={<PortalQuotes />} />
+          <Route path="chaser" element={<PortalChaser />} />
+          <Route path="onboarding" element={<PortalOnboarding />} />
           <Route path="tools" element={<ToolsLayout />}>
             <Route index element={<ToolsHome />} />
             <Route path="email" element={<EmailDrafter />} />

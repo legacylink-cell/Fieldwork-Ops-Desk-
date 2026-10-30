@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, Send } from "lucide-react";
-import { http, errText, num } from "@/lib/api";
+import { http, errText, num, SEND_FAIL } from "@/lib/api";
 import { Block, Empty } from "@/components/app/Ui";
 import { VoiceStrip, failText } from "@/pages/Tools";
 
@@ -117,7 +117,7 @@ export function FollowUps() {
   };
   const test = async () => {
     setBusy("test");
-    try { const { data } = await http.post(`/portal/sequences/${seq.id}/test`); setSeq(data); toast(data.last_test.status === "Sent" ? `Test sent to ${data.last_test.to}.` : data.last_test.error); } catch (e) { toast(errText(e)); } finally { setBusy(""); }
+    try { const { data } = await http.post(`/portal/sequences/${seq.id}/test`); setSeq(data); toast(data.last_test.status === "Sent" ? `Test sent to ${data.last_test.to}.` : data.last_test.error); } catch (e) { toast(errText(e, SEND_FAIL)); } finally { setBusy(""); }
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify({ name: seq.name, steps: seq.steps });
   return (

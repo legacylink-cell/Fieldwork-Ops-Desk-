@@ -9,6 +9,18 @@ const TONE = {
   Requested: "border-ink/50 text-ink",
   Paused: "border-rule text-ink-3",
   Declined: "border-rule text-ink-3 line-through",
+  Draft: "border-ink/40 text-ink-2",
+  Sent: "border-ink text-ink",
+  Viewed: "border-vermilion text-vermilion",
+  Accepted: "bg-ink text-paper border-ink",
+  Expired: "border-rule text-ink-3",
+  Opened: "border-vermilion text-vermilion",
+  Completed: "bg-ink text-paper border-ink",
+  Paid: "bg-ink text-paper border-ink",
+  Paused: "border-ink/40 text-ink-2",
+  Disputed: "border-vermilion text-vermilion",
+  "Payment claimed": "border-vermilion text-vermilion",
+  "Not due": "border-ink/40 text-ink-2",
 };
 
 export const Pill = ({ status, testid }) => (
@@ -27,7 +39,7 @@ export const Empty = ({ children, action, testid }) => (
 export const Block = ({ n, title, children, right, testid }) => (
   <section className="mt-14" data-testid={testid}>
     <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-ink">
-      <h2 className="display text-3xl sm:text-4xl font-medium"><span className="figure text-sm text-vermilion align-top mr-3">{n}</span>{title}</h2>
+      <h2 className="display text-3xl sm:text-4xl font-medium">{n && n !== "·" && <span className="figure text-sm text-vermilion align-top mr-3">{n}</span>}{title}</h2>
       {right}
     </div>
     <div className="mt-6">{children}</div>

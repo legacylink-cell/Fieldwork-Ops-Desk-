@@ -86,7 +86,7 @@ export function Signup() {
   };
   const nextQ = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
-    <Shell n="10" kicker="Create an account" title="Open your client portal." aside={<>Use the same email you ran the audit with and your reports will be waiting. Already have an account? <Link to={`/login${nextQ}`} className="text-ink underline underline-offset-4" data-testid="signup-login-link">Sign in</Link>.</>}>
+    <Shell n="10" kicker="Create an account" heading="Create your account" title="Open your client portal." aside={<>New accounts get a 14-day free trial of every tool once you verify your email. No card needed. Use the same email you ran the audit with and your reports will be waiting. Already have an account? <Link to={`/login${nextQ}`} className="text-ink underline underline-offset-4" data-testid="signup-login-link">Sign in</Link>.</>}>
       <form onSubmit={submit} noValidate className="space-y-7" data-testid="signup-form">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-7">
           <Field id="name" label="Your name" autoComplete="name" value={f.name} onChange={set("name")} error={errors.name} />

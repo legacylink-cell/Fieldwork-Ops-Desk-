@@ -1,0 +1,62 @@
+{
+  "summary": "First test of Phase 8 Part B (Business Profile/logo, Quote Generator, Invoice Chaser, Client Onboarding Docs, gating, trial caps). Backend: a new pytest suite (28 tests) all pass, and 3 E2E scripts for test timing pass. Covered: profile CRUD; PNG logo upload served from /api/public/logo; rejection of gif, txt, files over 5MB, SVG with script or onload, and fake PNGs (422 with the exact message); rate card CRUD; an LLM draft using exact rate card prices plus a 'Custom, set a price' line for the crown; send returns 422 while unpriced; 8.25% tax on 1525 is 125.81; reorder persists; PDF is a valid %PDF; send gives Sent and Q-000N; public view gives Viewed with the noindex header and meta; accept needs a name and records name, time and IP; a second accept returns 409; decline records the reason; expired copy is exact and accept returns 409; portal notifications work. Chaser: dashboard buckets, add, duplicate 409, bad email 422, pause/resume/dispute/paid, the public 'I've already paid' gives Payment claimed and stops steps, CSV import report (bad email, duplicate, invalid date) and quoted amounts, 'Write my reminders' gives 5 undashed steps with placeholders and no legal or late-fee wording, settings validation. Test timing: steps went out one a minute in order (1, 2, 3 sent), Mark paid set 4 and 5 to Stopped, and nothing was sent in the next 100s. Onboarding reminders 2 and 5 and quote reminders 3 and 7 fired in minutes. Test timing is OFF again. Onboarding: generate (about 15s) has every section, '[To confirm: ...]' blanks and the 'Has a blank to fill' highlight; option validation; field add, type and required; save; PDF; send (201); public page goes to Opened; per-field required errors (onb-error-<id>); a valid submit gives Completed, answers in onb-send-<id>-detail, and a notification. Gating: Tom gets 402 on all new APIs and locked cards with 'Get started' in the UI. Brightline (temporarily comped, then reverted) gets 404 on Northside quote, invoice and template ids. A new trial user has 7 meters; the 4th quote draft returns 402 with the exact copy. Pricing and /automations list all 7 tools with no dashes and no 'Emergent', and the CTA is unchanged. Mobile 390px: no page-level overflow on the quotes, chaser, onboarding, profile and public pages; portal tabs scroll horizontally. Main bug found: deleting items frees trial allowance (cap bypass).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "billing.tool_usage / COUNTED (quotes, chase_invoices, onboarding_templates)", "issue": "Trial caps count the documents that still exist, so deleting frees allowance. Verified: a trial user added 5 invoices, the 6th returned 402, they deleted one, and the next add returned 201. The same applies to DELETE /api/portal/quotes/{id} (drafts) and DELETE /api/portal/onboarding/templates/{tid}. Unlimited trial use is possible. Fix: count from an append-only usage ledger (e.g. db.tool_usage_events or a counter per trial), not from live docs.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/public/onboarding/{token}/submit, POST /api/public/invoices/{token}/paid", "issue": "notify() is awaited inline, including the email to the client with 0/3/10s retries on 429. The customer's submit can hang for 13s or more when the mailer is rate limited. quotes.py uses _spawn(notify(...)); do the same here."},
+      {"endpoint": "POST /api/portal/quotes/{id}/send", "issue": "Blocks for up to about 13s on mailer 429 retries, then returns 502. During testing the managed mailer was rate limited (429) and the UI send of Q-0004 failed twice with the button on 'Sending...'. This is environmental, but consider queuing the send."},
+      {"endpoint": "POST /api/portal/onboarding/templates/{tid}/send", "issue": "A pack that still has unresolved '[To confirm: ...]' blanks is sent as is. The customer-facing /onboard page shows the raw '[To confirm: ...]' text. Suggest a warning or confirm step before sending (REQ-151 makes the blanks visible to the client, not the customer)."},
+      {"endpoint": "Chaser default/written step 1 body", "issue": "The written reminder says 'You can pay securely here: {pay_link}'. With no pay link, it renders as 'You can pay securely here: Reply to this email for payment details', which reads awkwardly."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Onboarding.jsx gen()", "issue": "Intermittent: on the first UI generate the backend returned 201 (template created and counted toward the cap) but the UI showed 'Something went wrong. Try again.' and the new template didn't appear until reload. The retry worked in 14.9s. Likely cause: setTpls([data, ...tpls]) throws when tpls is still null (the generate was clicked before the templates GET resolved; the templates count was 0 at click time), or a dropped proxy response. Make it defensive with [data, ...(tpls || [])] and move the state updates out of the try that maps errors to the generic copy.", "selector": "[data-testid=onb-generate-error]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal tab bar (desktop 1920)", "issues": ["With 13 tabs the last tab ('Business profile') is clipped at the container edge ('Busin') with no scroll hint. Users may not find Business profile. Consider wrapping, a 'More' menu or a fade/arrow affordance."]},
+      {"screen": "Quote editor 'Valid until', Chaser add-invoice issue/due dates", "issues": ["These use the browser's native date input (mm/dd/yyyy with the native picker), which doesn't match the design system's calendar component."]},
+      {"screen": "/invoice-paid/<token>", "issues": ["Unlike /q and /onboard, there's no 'Sent with Fieldwork' credit (minor consistency)."]},
+      {"screen": "Onboarding sent-pack detail", "issues": ["An unanswered optional multiple-choice question shows an empty value instead of '(blank)', as the other fields do."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase8b_tools.py",
+    "/app/backend/tests/chaser_test_timing_e2e.py",
+    "/app/backend/tests/chaser_test_timing_finish.py",
+    "/app/backend/tests/reminders_test_timing.py",
+    "/app/backend/tests/trial_cap_delete_bypass.py",
+    "/app/test_reports/pytest/pytest_phase8b.xml"
+  ],
+  "action_items": [
+    "HIGH: Fix trial cap bypass. Count trial usage for quote-generator, invoice-chaser and client-onboarding-docs from an append-only record so deleting drafts, invoices or templates doesn't restore allowance. CSV import _trial_room has the same issue.",
+    "Make Onboarding gen() robust: [data, ...(tpls || [])]; consider disabling Generate until the templates list has loaded.",
+    "Run notify() in the background (_spawn) in onboarding submit and invoice claim, so public customer actions don't wait on the client email or its retries.",
+    "Warn the client before sending an onboarding pack that still contains '[To confirm: ...]' blanks.",
+    "Portal tab bar: make the clipped 'Business profile' tab reachable or visible on desktop.",
+    "Optional: adjust the reminder copy when there's no pay link; add the 'Sent with Fieldwork' credit to /invoice-paid."
+  ],
+  "critical_code_review_comments": [
+    "billing.COUNTED counts live docs, so deletes undo trial usage (verified bypass).",
+    "invoices.planned() with test_timing ignores the due-date offsets and schedules steps at now + k minutes. That's fine for testing, but switching timing on or off doesn't reschedule existing invoices.",
+    "onboarding check_answer: a non-required checkbox left unticked is stored as '' rather than False.",
+    "The public quote accept button is enabled with an empty name. The server returns 422 'Type your full name to accept.'; the UI could disable it until 2 or more characters are entered.",
+    "Notifications to the client email (maya@northsidedental.co) fail with 422 undeliverable, which is expected for seed data. Logged only, OK."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase8b_tools.py",
+    "/app/backend/tests/chaser_test_timing_e2e.py",
+    "/app/backend/tests/chaser_test_timing_finish.py",
+    "/app/backend/tests/reminders_test_timing.py",
+    "/app/backend/tests/trial_cap_delete_bypass.py"
+  ],
+  "success_rate": {"backend": "97% (28/28 pytest + 3/3 E2E scripts pass; 1 HIGH logic bug, trial cap bypass, found by a separate check)", "frontend": "92% (all flows worked except one intermittent onboarding generate error; quote UI send blocked by mailer 429, which is environmental)"},
+  "seed_data_creation": "A trial user delivered+test_b013a85@resend.dev (password Trial-Test-2026) was created, and db.trial_claims was cleared. All TEST quotes, invoices, templates, sends and notifications created for Northside were deleted. Northside's seeded logo was restored (unset, then seed_part_b re-ran). Draft quote Q-0004 was deleted in cleanup. Brightline comps were reverted. Northside test_timing = False.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The Part B suite is tests/test_phase8b_tools.py; it runs under xdist and the ns fixture cleans up per worker. The managed mailer often returns 429 after a few sends, so space out email-sending tests. The quote counter has moved past Q-0004 (numbers have gaps). Retest: trial cap bypass via delete (tests/trial_cap_delete_bypass.py should show 'capped' after the fix), onboarding generate UI robustness, and quote UI send with copy link (quote-copy-link wasn't verified in the UI because of 429; the backend send was verified in pytest).",
+  "rca of the issue": "Trial cap bypass: billing.tool_usage() runs count_documents on quotes, chase_invoices or onboarding_templates with created_at >= trial start, and enforce_trial_cap compares that against TRIAL_CAPS. The delete endpoints hard-delete docs, which lowers the count. Repro: in a trial, add 5 chaser invoices; the 6th gets 402; DELETE one; POST again gets 201. Mitigation: increment a per-user trial usage counter (e.g. user.trial.usage.<slug>) atomically on create, and check it in enforce_trial_cap and the import room."
+}

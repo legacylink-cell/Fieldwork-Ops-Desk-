@@ -13,18 +13,17 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from core import db, now_iso, oid_or_404, MODELS, ModelLabel, BaseDocument, NO_DASH_RULE, undash, deep_undash
 from auth import require_client
-from billing import PLANS, limits_for, email_limit_for, emails_used
+from billing import email_limit_for, emails_used, enforce_trial_cap
+from tool_catalog import BY_SLUG, SELF_SERVE, tool_active
 from models import User
 
 logger = logging.getLogger("fieldwork.tools")
 EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 
-LOCKED = "Available on Growth and Pro"
 PAUSED = "Your tools are paused by the Fieldwork team"
 FAILED = "That didn't go through. Try again"
 EMPTY_EMAIL = "Paste the email you want to reply to"
 EMPTY_REVIEW = "Paste the review you want to reply to"
-TOOL_PLANS = {"growth", "pro"}
 HISTORY_KEEP = 20
 
 Tone = Literal["Friendly", "Professional", "Warm", "Concise", "Playful"]
@@ -59,8 +58,7 @@ class ToolsOut(BaseModel):
     access: bool
     reason: Optional[str] = None
     message: Optional[str] = None
-    plan: Optional[str] = None
-    plan_name: Optional[str] = None
+    tools: dict = {}
     model: str
     voice: VoiceIn
     emails_used: int
@@ -98,27 +96,35 @@ def model_of(doc: dict) -> str:
     return m if m in MODELS else "Claude Sonnet 5.5"
 
 
-def tools_access(doc: dict):
-    active, _, _ = limits_for(doc)
-    if not active or doc.get("plan") not in TOOL_PLANS:
-        return False, "plan", LOCKED
+def locked_msg(slug: str) -> str:
+    t = BY_SLUG[slug]
+    return f"{t['name']} isn't active yet. ${t['setup']:,} setup + ${t['monthly']}/month"
+
+
+def tools_access(doc: dict, slug: Optional[str] = None):
+    if not (tool_active(doc, slug) if slug else any(tool_active(doc, s) for s in SELF_SERVE)):
+        return False, "plan", locked_msg(slug or "email-reply-drafter")
     if doc.get("suspended"):
         return False, "suspended", PAUSED
     return True, None, None
 
 
-async def tools_client(user: User = Depends(require_client)) -> dict:
-    doc = await db.users.find_one({"_id": user.id})
-    ok, reason, msg = tools_access(doc)
-    if not ok:
-        raise HTTPException(402 if reason == "plan" else 423, msg)
-    return doc
+def tool_client(slug: Optional[str] = None):
+    async def dep(user: User = Depends(require_client)) -> dict:
+        doc = await db.users.find_one({"_id": user.id})
+        ok, reason, msg = tools_access(doc, slug)
+        if not ok:
+            raise HTTPException(402 if reason == "plan" else 423, msg)
+        return doc
+    return dep
+
+
+tools_client = tool_client()
 
 
 async def tools_state(doc: dict) -> ToolsOut:
     ok, reason, msg = tools_access(doc)
-    plan = doc.get("plan")
-    return ToolsOut(access=ok, reason=reason, message=msg, plan=plan, plan_name=PLANS[plan]["name"] if plan in PLANS else None,
+    return ToolsOut(access=ok, reason=reason, message=msg, tools={s: tool_active(doc, s) for s in SELF_SERVE},
                     model=model_of(doc), voice=voice_of(doc), emails_used=await emails_used(doc["_id"]), emails_limit=email_limit_for(doc))
 
 
@@ -239,10 +245,11 @@ async def save_model(body: ModelIn, doc: dict = Depends(tools_client)):
 
 
 @router.post("/email/draft", response_model=HistoryItem, response_model_by_alias=False)
-async def draft_email(body: EmailDraftIn, doc: dict = Depends(tools_client)):
+async def draft_email(body: EmailDraftIn, doc: dict = Depends(tool_client("email-reply-drafter"))):
     email = body.email.strip()
     if not email:
         raise HTTPException(422, EMPTY_EMAIL)
+    await enforce_trial_cap(doc, "email-reply-drafter")
     prompt = f'''A customer sent this email:
 """
 {email}
@@ -254,10 +261,11 @@ Write the reply email body only. Start with a greeting using their first name if
 
 
 @router.post("/review/draft", response_model=HistoryItem, response_model_by_alias=False)
-async def draft_review(body: ReviewDraftIn, doc: dict = Depends(tools_client)):
+async def draft_review(body: ReviewDraftIn, doc: dict = Depends(tool_client("review-replies"))):
     review = body.review.strip()
     if not review:
         raise HTTPException(422, EMPTY_REVIEW)
+    await enforce_trial_cap(doc, "review-replies")
     prompt = f'''A customer left this {body.stars}-star review on {body.platform}:
 """
 {review}

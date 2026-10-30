@@ -1,0 +1,37 @@
+{
+  "summary": "Retest of the iteration_15 fixes plus a light trial regression. All 10 fixes PASS. API: a new pytest file, 12/12 passing. test_phase8_tool_billing.py also passes, 21/21. UI: Playwright, all checks pass. (1) For used or expired links, /auth/verify now shares the 5-an-hour limit: with 4 requests already counted, one old-link hit sends 1 new link and the count reaches 5. After that, expired and used links still return 400 'This link has expired. We've sent you a new one.' but send nothing, and Resend returns 429. (2) Reminder retry: I made the mailer's safety check fail by setting the name to 'cvv', so no email was sent. Attempts went 1,2,3,4 with reminded=false, then 5 with reminded=true, then it stopped. A real reminder then sent a message id. After Extend 7 days, ends-at +10d and then 2.8d, it was not re-sent: same message id, reminded stays true. (3) 2 canceling Stripe tools + 1 active Stripe tool + 1 comped tool gives active_count=3, discount on, the email drafter at $24.65 and the comped chatbot at $79. Switching one to comped gives 2 and no discount. (4) At the Lead Follow-up trial cap (25 seeded email_log rows), POST /sequences/{sid}/test returns 402 with the exact trial allowance copy. The paid limit (Northside, override 0) still returns 429. (5) For a client with only Lead Follow-up comped and no trial, opening /portal/tools/email or /reviews shows tools-tool-locked-<slug> with billing-get-started-<slug> and no form. /follow-ups shows the form. (6) email-error-get-started and review-error-get-started show under the 402 copy, and clicking one opens Stripe Checkout. (7) All 4 billing-tool-<slug>-trial-note texts are correct. (8) The admin tool rows read 'Free trial' for a trialling client and 'Active · comped' / 'Off' for the others. (9) mobile-nav-trial is the first item in the mobile menu, at y=90 on a 390x844 screen. (10) The /signup heading reads 'Create your account'. Regression: the Home, Pricing and Automations trial CTAs link to /signup with the trial line. Pricing shows 4 tools. A UI signup shows the verify banner. Verifying with the script token starts the trial, the banner reads 14 days left and there are 3 tool meters. A real LLM email draft moved the meter from 0 of 10 to 1 of 10. The seeded accounts (Northside 4, Brightline 1, Tom 0 active; no trial) are unchanged.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/verify (used token, already-verified user)", "issue": "_auto_resend sends a new verification email even when the user is already verified, for example when they click the used link again after verifying. That email is pointless and still uses the shared mailer quota and the 5/hour budget. Consider skipping the resend when email_verified is true (and maybe returning a friendlier 'already verified' message)."},
+      {"endpoint": "trial.send_reminder (give-up path)", "issue": "After 5 failed attempts it leaves reminded=true with no reminder_message_id. The admin trial line then shows '· reminder sent' even though nothing was delivered. Consider a reminder_failed flag, and only show 'reminder sent' when reminder_message_id is set."},
+      {"endpoint": "trial.tick retry cadence", "issue": "The retries have no backoff beyond the 30s loop (plus the 0/5/20/60s retries inside _deliver for transient errors). A long mailer outage can use up all 5 attempts in about 10 minutes. This is low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal Tools & billing", "issues": ["Still not fixed from iteration_15: a stray small dot or marker shows before the 'Tools & billing' section heading (the section number is missing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase8_trial_fixes.py", "/app/backend/tests/test_phase8_tool_billing.py", "/app/test_reports/pytest/pytest_iter16.xml"],
+  "action_items": [
+    "Optional: skip the auto-resend in /auth/verify when the user is already verified.",
+    "Optional: don't show 'reminder sent' in admin when reminder_message_id is empty (the give-up case).",
+    "Optional: fix the stray dot or marker before the 'Tools & billing' heading."
+  ],
+  "critical_code_review_comments": [
+    "trial._auto_resend: it reads the count and then inserts, so it isn't atomic. Concurrent old-link hits could go a little past 5 per hour. Low risk.",
+    "The admin 'reminder sent' label uses trial.reminded, which also means 'gave up after 5 failures'.",
+    "The trial ends_at comparisons are still lexical ISO strings (as noted in iteration_15)."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase8_trial_fixes.py (new)"],
+  "success_rate": {"backend": "100% (12/12 new + 21/21 tool billing)", "frontend": "100% of the fixes verified"},
+  "seed_data_creation": "Temporary delivered+test_fixu*/fixv*/test_ui16a@resend.dev users with seeded tool_history, email_log and verify_requests. All were deleted, and db.trial_claims was cleared at the end. Northside's email_limit_override was set to 0 for a moment and then restored to its original value (None). One Stripe checkout session was opened (and abandoned) from review-error-get-started.",
+  "test_credentials": "From /app/memory/test_credentials.md (admin, Northside, Brightline, Tom). Test user password: Trial-Test-2026.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend; export REACT_APP_BACKEND_URL=...; pytest tests/test_phase8_trial_fixes.py -n 0 -s. -n 0 is required: pytest runs xdist by default and the module fixtures would create two users that clash on trial_claims. Set KEEP_USERS=1 to keep the users for UI checks. Then clean up with the regex delivered+test_fix* and clear trial_claims. The reminder failure path is simulated without sending email by setting the user's name to 'cvv', which trips the mailer safety check. The suite sends about 3 real emails: register x2 plus 1 reminder, and 1 old-link resend.",
+  "rca of the issue": "No new bugs. All iteration_15 findings are fixed."
+}

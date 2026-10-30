@@ -29,7 +29,7 @@ EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 PUBLIC_BASE = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 
 RESTING = "This chat is resting for now. Please use the contact details on this site"
-NO_PLAN = "Pick a plan to switch on your chatbot"
+NO_PLAN = "Website Chatbot isn't active yet. $900 setup + $79/month"
 CRAWL_FAIL = "We couldn't read that site. Add your FAQs below instead"
 DEMO_LIMIT = "You've hit the demo limit. Book a 20-minute discovery call and we'll set one up properly"
 DEMO_SPENT = "This demo has used its 10 messages. Book a 20-minute discovery call and we'll set one up properly"
@@ -122,8 +122,6 @@ class ChatIn(BaseModel):
 class BuilderOut(BaseModel):
     active: bool
     suspended: bool
-    plan: Optional[str]
-    plan_status: Optional[str]
     chats_limit: Optional[int]
     domains_limit: int
     chats_used: int
@@ -313,7 +311,7 @@ async def builder_state(doc: dict, message: Optional[str] = None) -> BuilderOut:
     active, chats, domains = limits_for(doc)
     bot = await get_bot(doc["_id"])
     pid = bot.public_id
-    return BuilderOut(active=active, suspended=bool(doc.get("suspended")), plan=doc.get("plan"), plan_status=doc.get("plan_status"),
+    return BuilderOut(active=active, suspended=bool(doc.get("suspended")), 
                       chats_limit=chats, domains_limit=domains, chats_used=await chats_used(doc["_id"]),
                       bot=bot_out(bot, doc), faqs=await faqs_for(doc["_id"]), message=message,
                       snippet=f'<script src="{PUBLIC_BASE}/api/widget/{pid}.js" async></script>', embed_origin=PUBLIC_BASE,
@@ -394,7 +392,7 @@ async def add_domain(body: DomainIn, doc: dict = Depends(active_client)):
     if host in bot.domains:
         return await builder_state(doc)
     if len(bot.domains) >= limit:
-        raise HTTPException(422, f"Your plan allows {limit} domain{'s' if limit != 1 else ''}. Upgrade to add more")
+        raise HTTPException(422, f"Website Chatbot covers {limit} website{'s' if limit != 1 else ''}. Remove one to add another")
     await db.bots.update_one({"client_id": doc["_id"]}, {"$push": {"domains": host}, "$set": {"updated_at": now_iso()}})
     return await builder_state(doc)
 

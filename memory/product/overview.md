@@ -39,6 +39,10 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 - **Phase 2**: Accounts, client portal, automation menu, admin panel → F-7, F-8, F-9, F-10. [requirement](phase2/requirement.md) · [journeys](phase2/journeys.md)
 - **Phase 3**: Stripe plans + embeddable chatbot + public demo + model choice → F-11, F-12, F-13, F-14, F-18. [requirement](phase3/requirement.md) · [journeys](phase3/journeys.md)
 - **Phase 4**: Email drafter, review replies, lead follow-up sequences → F-15, F-16, F-17. [requirement](phase4/requirement.md) · [journeys](phase4/journeys.md)
+- **Phase 5-7**: White-label, SEO, fonts, Cal.com, legal, direct Stripe, email-only auth + password reset.
+- **Phase 8**: Plans replaced by 12 standalone tools (setup + monthly, 15% off monthly at 3+ active tools); honest menu; Quote Generator, Client Onboarding Docs, Invoice Chaser. [requirement](phase8/requirement.md) · [journeys](phase8/journeys.md)
+- **Phase 9**: Appointment Reminders (email; calendar via private ICS link or manual), CRM Data Entry (built-in + HubSpot/Pipedrive via client's own token), Weekly Ops Report.
+- **Phase 10**: Support Triage (per-client forwarding address via the user's own Resend inbound), Social Scheduler with automatic posting via Ayrshare (user's account).
 
 ## UI/UX Rules
 - Editorial, magazine-style. Big bold serif display headlines (e.g. a high-contrast serif like Fraunces, GT Sectra-style or Instrument Serif), a clean grotesk for body text and a mono font for figures. Warm paper background (off-white/cream ~#F3EEE4), ink near-black text and ONE sharp accent color (e.g. signal vermilion ~#E5482B). Asymmetric grid, generous whitespace, rules/hairlines, numbered sections, pull quotes, large figures.

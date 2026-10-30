@@ -143,7 +143,11 @@ async def register(body: RegisterIn, response: Response):
                 role="client", providers=["password"], created_at=now_iso())
     doc = user.to_mongo()
     doc["password_hash"] = hash_password(body.password)
+    doc["email_verified"] = False
     await db.users.insert_one(doc)
+    from trial import send_verification
+    await send_verification(doc)
+    user.email_verified = False
     return AuthOut(user=user, access_token=issue_tokens(response, user.id))
 
 

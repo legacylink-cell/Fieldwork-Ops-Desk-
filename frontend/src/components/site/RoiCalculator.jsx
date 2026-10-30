@@ -55,7 +55,7 @@ export const RoiCalculator = ({ testid = "roi-calculator" }) => {
         <Output label="Saved per year" value={money(r.annual)} testid="roi-annual" />
         <Output label="Payback" value={r.payback === null ? "Not yet" : `${num(r.payback, 1)} mo`} testid="roi-payback" />
         <p className="mt-auto pt-6 text-[13px] leading-relaxed text-paper/60" data-testid="roi-assumption">
-          Payback assumes a typical build of {money(SETUP_COST)} one-time plus the ${PLAN_MONTHLY}/mo Growth plan, paid from monthly savings. Your audit gives a tighter number.
+          Payback assumes a typical build of {money(SETUP_COST)} one-time plus ${PLAN_MONTHLY}/mo in running costs, paid from monthly savings. Your audit gives a tighter number.
         </p>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { http, errText, money, num } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
+import { TrialCta } from "@/components/site/TrialCta";
 import { CatalogGrid } from "@/components/app/Catalog";
 
 export const useCatalog = () => {
@@ -16,8 +17,9 @@ export default function Automations() {
   return (
     <div data-testid="automations-page">
       <PageHero n="08" label="Done-for-you automations" testid="automations-hero"
-        title={<>The menu. <em className="font-normal">Pick one</em>, we build it.</>}
-        intro="Fixed setup price, small monthly fee for hosting and upkeep, and an honest estimate of the hours it gives back. Request one and we'll scope it with you within a week." />
+        title={<>The menu. <em className="font-normal">Pick only</em> what you need.</>}
+        intro="Every tool here is built and running today. One setup fee, then monthly, with an honest estimate of the hours it gives back. 15% off every monthly price once you run 3 or more."
+        aside={<TrialCta testid="automations-trial" className="mt-6" btn="btn-accent" />} />
       <section className="wrap">
         {items === null ? <p className="kicker min-h-[150vh]">Loading the menu…</p> : <CatalogGrid items={items} />}
       </section>

@@ -1,0 +1,42 @@
+{
+  "summary": "Phase 8 Part A per-tool billing tested end to end. Backend: 21/21 pytest pass (catalog, billing state, checkout incl. 404/409, cancel guards, per-tool gating 402, admin comp/revoke, stripe status). Real Stripe test-mode checkout via UI for Tom: Review Replies ($639 = $600 setup + $39 monthly), Email Reply Drafter ($329), Lead Follow-up (3rd tool: $1,267.15, 15% off monthly only, setup not discounted). After 3 paid tools, all 3 Stripe subs carry fw_bundle_15, billing shows discount_active and monthly_effective 24.65/33.15/67.15. Cancel at period end (2-click) set Review Replies to canceling, still usable, and dropped the discount from the other subs (2 active). Admin UI Comp/Revoke works and is reflected immediately in /api/portal/tools (revoked Review Replies -> draft returns 402, Stripe sub canceled). Admin client list shows 'N tools active'. Re-sync Stripe setup OK. Public /pricing and /automations show exactly 4 tools with correct prices, 'Get started' links to /portal/billing?tool=<slug>, rules block present; no Starter/Growth/Pro, no unbuilt tool names, no em/en dashes, no 'Emergent' on 12 public routes + 6 portal routes; booking CTA label intact. Brightline: tools locked with 3 per-tool Get started cards, chatbot works (limit 2), widget chat 402 when chatbot revoked. Northside: all 4 tabs, follow-ups page loads. Tom reverted to no tools at the end (all entitlements inactive, Stripe subs canceled).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "billing.rebalance_discount / active_count", "issue": "Comped tools count toward the 3+ bundle. Tom with 2 paid tools + 1 comp got fw_bundle_15 applied to his 2 Stripe subs. Confirm whether this is intended."},
+      {"endpoint": "POST /api/admin/clients/{cid}/tools/{slug}/comp (on:false)", "issue": "Race with the customer.subscription.deleted webhook: rebalance tries to modify a sub that is already canceled, which logs the warning 'A canceled subscription can only update its cancellation_details and metadata'. Harmless, but admin_comp should set status inactive (or skip canceled subs) before rebalancing."},
+      {"endpoint": "POST /api/widget/{id}/chat", "issue": "For a client with no domains (Tom), an inactive chatbot returns 403 (domain check runs first) instead of 402. 402 only shows up when the client has allowed domains (verified with Brightline after revoke). Probably fine, but noted against the spec."},
+      {"endpoint": "cancel flow", "issue": "There is no way to undo 'cancel at period end' (no resume button). Checkout returns 409 while the tool is canceling, so the user can't come back until the period ends unless they use the Stripe portal."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Billing.jsx tool card pill", "issue": "A tool that is canceling (still works until period end) shows a 'PAUSED' pill, which is misleading. Use something like 'Ending' instead.", "selector": "[data-testid=billing-tool-<slug>-pill]", "priority": "LOW"},
+      {"component": "Portal header kicker vs billing note", "issue": "With one tool canceling, the header says '3 TOOLS ACTIVE' (counts canceling) while the discount note says 'You run 2'. The two counts disagree.", "selector": "portal header / [data-testid=billing-discount-note]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal Tools & billing", "issues": ["The block heading uses n='·', which renders as a tiny stray dot before 'Tools & billing'. Same on admin Clients."]},
+      {"screen": "Admin client Tools & billing", "issues": ["Revoke on a Stripe-paid tool cancels the subscription immediately with one click and no confirmation (unlike 'Cancel all paid tools', which needs 2 clicks)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase8_tool_billing.py", "/app/backend/tests/_stripe_inspect.py", "/app/test_reports/pytest/pytest_phase8.xml"],
+  "action_items": [
+    "Change the 'Paused' pill for canceling tools to an accurate label",
+    "Align the portal header tool count with the billing active_count (or label canceling separately)",
+    "Decide whether comped tools should count toward the 15% bundle",
+    "Add a confirm step to admin Revoke for Stripe-paid tools",
+    "Optional: offer a resume option for canceling tools; avoid rebalance on already-canceled subs"
+  ],
+  "critical_code_review_comments": [
+    "billing.admin_comp(on=false) writes {status:inactive, source} but the webhook later rewrites it with sub_id, which is fine. rebalance_discount still iterates entries whose status hasn't flipped yet, so it modifies canceled subs.",
+    "active_count excludes canceling, so cancelling one of 3 tools removes the discount immediately from the remaining subs, even though the cancelled tool is still running until period end. This is a business decision; document it in the pricing rules if it's intended.",
+    "Startup log earlier showed WriteError 'Updating the path description would create a conflict' from sync_catalog. The current code has no conflict and the backend is healthy now, so this looks historical."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase8_tool_billing.py", "/app/backend/tests/_stripe_inspect.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "~95% (all flows work; minor label issues)"},
+  "seed_data_creation": "Tom went through 3 real test-mode Stripe subscriptions (all now canceled). He has a stripe_customer_id and inactive tools entries, and is back to no active tools. One unpaid checkout session was left from pytest.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Stripe checkout automation: click 'input[value=card], #payment-method-accordion-item-title-card', fill #cardNumber/#cardExpiry/#cardCvc/#billingName/#billingPostalCode, UNCHECK #enableStripePass (Link wants a phone number), check #termsOfServiceConsentCheckbox, click [data-testid=hosted-payment-submit-button]. To inspect Stripe for a user, run python3 /app/backend/tests/_stripe_inspect.py <uid>. Tom=user_4e972a9de9af, Brightline=user_7de67cdec320 (bot_rPAafF8r3pe8rw), Northside=user_ec9c6b94c866."
+}

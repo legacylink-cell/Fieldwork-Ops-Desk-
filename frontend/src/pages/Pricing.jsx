@@ -1,51 +1,58 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookCall } from "@/components/site/BookCall";
 import { Check } from "lucide-react";
-import { PLANS } from "@/lib/content";
+import { http } from "@/lib/api";
 import { PageHero, SectionHead } from "@/components/site/Bits";
+import { TrialCta } from "@/components/site/TrialCta";
 
-const Plan = ({ p }) => (
-  <div className={`flex flex-col p-6 sm:p-8 border-ink ${p.featured ? "bg-ink text-paper" : "bg-sheet"}`} data-testid={`plan-${p.key}`}>
-    <div className="flex items-baseline justify-between">
-      <h2 className="display text-4xl font-medium">{p.name}</h2>
-      {p.featured && <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-vermilion">Most picked</span>}
-    </div>
-    <p className={`mt-3 text-sm leading-relaxed ${p.featured ? "text-paper/70" : "text-ink-2"}`}>{p.blurb}</p>
-    <p className="mt-8 flex items-baseline gap-2">
-      <span className="figure text-6xl" data-testid={`plan-${p.key}-price`}>${p.price}</span>
-      <span className={`font-mono text-sm ${p.featured ? "text-paper/60" : "text-ink-2"}`}>/ month</span>
+const ToolPrice = ({ t, i }) => (
+  <article className="flex flex-col p-6 sm:p-8 border-b border-r border-ink bg-sheet" data-testid={`pricing-tool-${t.slug}`}>
+    <span className="figure text-sm text-vermilion">{String(i + 1).padStart(2, "0")}</span>
+    <h2 className="display text-3xl sm:text-4xl mt-3">{t.name}</h2>
+    <p className="mt-3 text-sm leading-relaxed text-ink-2">{t.summary}</p>
+    <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="figure text-4xl" data-testid={`pricing-tool-${t.slug}-monthly`}>${t.monthly}</span>
+      <span className="font-mono text-sm text-ink-2">/ month</span>
+      <span className="font-mono text-sm text-ink-2" data-testid={`pricing-tool-${t.slug}-setup`}>+ ${t.setup.toLocaleString("en-US")} one-time setup</span>
     </p>
-    <ul className={`mt-8 border-t ${p.featured ? "border-paper/20" : "border-rule"}`}>
-      {p.features.map((f) => (
-        <li key={f} className={`py-3 border-b flex gap-3 text-[15px] ${p.featured ? "border-paper/20" : "border-rule"}`}>
-          <Check size={16} className="mt-1 shrink-0 text-vermilion" />{f}
-        </li>
-      ))}
+    <ul className="mt-6 border-t border-rule flex-1">
+      {t.points.map((f) => <li key={f} className="py-2.5 border-b border-rule flex gap-3 text-[15px]"><Check size={16} className="mt-1 shrink-0 text-vermilion" />{f}</li>)}
     </ul>
-    <div className="mt-auto pt-8 flex flex-col gap-2">
-      <Link to="/portal/billing" className={p.featured ? "btn-accent" : "btn-ink"} data-testid={`plan-${p.key}-subscribe-cta`}>Subscribe to {p.name}</Link>
-      <Link to="/audit" className={`text-center text-sm py-2 link-u ${p.featured ? "text-paper/80" : "text-ink-2"}`} data-testid={`plan-${p.key}-audit-cta`}>Or start with the free audit</Link>
-    </div>
-  </div>
+    <Link to={`/portal/billing?tool=${t.slug}`} className="btn-accent mt-8" data-testid={`pricing-get-started-${t.slug}`}>Get started</Link>
+  </article>
 );
 
+const RULES = [
+  "The setup fee is charged once, with your first month.",
+  "Run 3 or more tools and every monthly price is 15% off. Setup fees are never discounted.",
+  "Cancel any tool on its own. It keeps working until the end of the month you've paid for.",
+];
+
 export default function Pricing() {
+  const [tools, setTools] = useState(null);
+  useEffect(() => { http.get("/tools/catalog").then(({ data }) => setTools(data)).catch(() => setTools([])); }, []);
   return (
     <div data-testid="pricing-page">
       <PageHero n="04" label="Pricing" testid="pricing-hero"
-        title={<>Plain prices. <em className="font-normal">No seats</em>, no surprises.</>}
-        intro="Self-serve tools on a monthly plan, plus done-for-you work quoted as a fixed price after the audit. Cancel the plans whenever you like." />
+        title={<>One setup fee, <em className="font-normal">then monthly.</em></>}
+        intro="Pick only the tools you need. One setup fee, then monthly. 15% off every monthly price once you run 3 or more."
+        aside={<TrialCta testid="pricing-trial" className="mt-6" btn="btn-accent" />} />
 
       <section className="wrap">
-        <div className="grid grid-cols-1 md:grid-cols-3 border border-ink divide-y md:divide-y-0 md:divide-x divide-ink">
-          {PLANS.map((p) => <Plan key={p.key} p={p} />)}
+        <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-ink" data-testid="pricing-tools">
+          {(tools || []).map((t, i) => <ToolPrice key={t.slug} t={t} i={i} />)}
         </div>
-        <p className="mt-4 font-mono text-xs text-ink-2" data-testid="pricing-note">Subscribe from your client portal. Payments run through Stripe, monthly, cancel any time. Want to see it first? <Link to="/try" className="underline underline-offset-4" data-testid="pricing-try-link">Try the chatbot on your own site</Link>.</p>
+        {!tools && <p className="kicker mt-6">Loading prices…</p>}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs text-ink-2" data-testid="pricing-rules">
+          {RULES.map((r, i) => <p key={r}><span className="text-vermilion">{String(i + 1).padStart(2, "0")}</span> &nbsp;{r}</p>)}
+        </div>
+        <p className="mt-6 font-mono text-xs text-ink-2" data-testid="pricing-note">Start from your client portal. Payments run through Stripe. Want to see it first? <Link to="/try" className="underline underline-offset-4" data-testid="pricing-try-link">Try the chatbot on your own site</Link>.</p>
       </section>
 
       <section className="wrap mt-24" data-testid="pricing-dfy">
         <SectionHead n="05" label="Done for you" title="Custom work, priced as a fixed project.">
-          For the jobs a plan can't cover: invoice chasing wired into your accounts, CRM rescues, order hand-offs, weekly reporting. We quote after the audit, in writing, with the hours each piece should save.
+          For the jobs a self-serve tool can't cover: work that lives inside your own accounting, booking or job software. We quote after the audit, in writing, with the hours each piece should save.
         </SectionHead>
         <div className="mt-12 grid grid-cols-1 md:grid-cols-12 gap-8 border-t border-rule pt-10">
           <div className="md:col-span-4">

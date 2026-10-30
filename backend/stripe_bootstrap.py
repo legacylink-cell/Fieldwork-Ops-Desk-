@@ -8,15 +8,11 @@ import stripe
 from cryptography.fernet import Fernet
 
 from core import db, now_iso
+from tool_catalog import TOOLS, BUNDLE_COUPON, BUNDLE_PERCENT, monthly_lookup, setup_lookup
 
 logger = logging.getLogger("fieldwork.stripe")
 PLACEHOLDER = "sk_test_emergent"
 DESCRIPTOR = "FIELDWORK"
-PLANS = [
-    ("starter", "Fieldwork Starter", 4900, "Website chat assistant trained on your site. 500 chats a month, 1 domain."),
-    ("growth", "Fieldwork Growth", 14900, "All self-serve tools: chat assistant, reply drafting, review replies and lead follow-ups. 3,000 chats and 1,000 follow-up emails a month, 3 domains."),
-    ("pro", "Fieldwork Pro", 39900, "All self-serve tools with unlimited chats, 10,000 follow-up emails a month and 10 domains."),
-]
 EVENTS = ["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_failed",
           "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
           "invoice.paid", "invoice.payment_failed"]
@@ -50,59 +46,89 @@ async def _s(fn, *a, **kw):
     return await asyncio.to_thread(fn, *a, **kw)
 
 
-async def _ensure_product(plan, name, desc):
-    want = {"name": name, "description": desc, "statement_descriptor": DESCRIPTOR}
-    found = None
-    for p in (await _s(stripe.Product.list, active=True, limit=100)).auto_paging_iter():
+async def _products_by_meta() -> dict:
+    out = {}
+    for p in (await _s(stripe.Product.list, limit=100)).auto_paging_iter():
         meta = p.to_dict().get("metadata", {})
-        if meta.get("fieldwork_plan") == plan:
-            found = p
-            break
-        if not found and meta.get("emergent_product_id") == f"fieldwork_{plan}":
-            found = p
+        if meta.get("fieldwork_tool"):
+            out[(meta["fieldwork_tool"], meta.get("kind", "monthly"))] = p
+        elif meta.get("fieldwork_plan") or meta.get("emergent_product_id"):
+            out[("legacy_plan", p.id)] = p
+    return out
+
+
+async def _ensure_product(existing, slug, kind, name, desc):
+    want = {"name": name, "description": desc, "statement_descriptor": DESCRIPTOR, "active": True}
+    meta = {"fieldwork_tool": slug, "kind": kind}
+    found = existing.get((slug, kind))
     if not found:
-        return await _s(stripe.Product.create, **want, metadata={"fieldwork_plan": plan}), "created"
-    if any(found.get(k) != v for k, v in want.items()) or found.to_dict().get("metadata", {}).get("fieldwork_plan") != plan:
-        return await _s(stripe.Product.modify, found.id, **want, metadata={"fieldwork_plan": plan}), "updated"
+        return await _s(stripe.Product.create, **want, metadata=meta), "created"
+    if any(found.get(k) != v for k, v in want.items()):
+        return await _s(stripe.Product.modify, found.id, **want, metadata=meta), "updated"
     return found, "ok"
 
 
-async def _ensure_price(plan, product, amount):
-    lk = f"fw_{plan}_monthly"
+async def _ensure_price(lk, product, amount, recurring):
     existing = (await _s(stripe.Price.list, lookup_keys=[lk], active=True, limit=1)).data
     if existing:
         p = existing[0]
-        if p.unit_amount == amount and p.currency == "usd" and p.recurring and p.recurring.interval == "month" and p.product == product.id:
+        same_kind = bool(p.recurring) == recurring and (not recurring or p.recurring.interval == "month")
+        if p.unit_amount == amount and p.currency == "usd" and same_kind and p.product == product.id:
             return p, "ok"
         await _s(stripe.Price.modify, p.id, active=False)
+    extra = {"recurring": {"interval": "month"}} if recurring else {}
     p = await _s(stripe.Price.create, product=product.id, unit_amount=amount, currency="usd", lookup_key=lk,
-                 transfer_lookup_key=True, recurring={"interval": "month"}, metadata={"fieldwork_plan": plan})
+                 transfer_lookup_key=True, metadata={"fieldwork_price": lk}, **extra)
     return p, "created"
 
 
-async def _ensure_portal(pairs, return_url):
-    products = [{"product": prod.id, "prices": [price.id], "adjustable_quantity": {"enabled": False}} for prod, price in pairs]
+async def _archive_legacy(existing) -> int:
+    n = 0
+    for (k, _), p in existing.items():
+        if k != "legacy_plan" or not p.active:
+            continue
+        for pr in (await _s(stripe.Price.list, product=p.id, active=True, limit=100)).auto_paging_iter():
+            await _s(stripe.Price.modify, pr.id, active=False)
+        await _s(stripe.Product.modify, p.id, active=False)
+        n += 1
+    return n
+
+
+async def _ensure_coupon(monthly_ids) -> str:
+    try:
+        c = (await _s(stripe.Coupon.retrieve, BUNDLE_COUPON, expand=["applies_to"])).to_dict()
+        if c.get("percent_off") == BUNDLE_PERCENT and set((c.get("applies_to") or {}).get("products") or []) == set(monthly_ids):
+            return "ok"
+        await _s(stripe.Coupon.delete, BUNDLE_COUPON)
+    except stripe.error.InvalidRequestError:
+        pass
+    await _s(stripe.Coupon.create, id=BUNDLE_COUPON, name="3+ tools: 15% off monthly", percent_off=BUNDLE_PERCENT,
+             duration="forever", applies_to={"products": monthly_ids})
+    return "created"
+
+
+async def _ensure_portal(return_url):
+    """Own portal configuration (the default one may still reference archived plan prices)."""
     features = {
         "invoice_history": {"enabled": True},
         "payment_method_update": {"enabled": True},
-        "subscription_cancel": {"enabled": True, "mode": "immediately"},
-        "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "create_prorations", "products": products},
+        "subscription_cancel": {"enabled": True, "mode": "at_period_end"},
+        "subscription_update": {"enabled": False},
     }
-    existing = (await _s(stripe.billing_portal.Configuration.list, is_default=True, active=True, limit=1)).data
-    if not existing:
-        await _s(stripe.billing_portal.Configuration.create, business_profile={"headline": "Fieldwork billing"},
-                 features=features, default_return_url=return_url)
+    mine = [c for c in (await _s(stripe.billing_portal.Configuration.list, active=True, limit=50)).auto_paging_iter()
+            if (c.get("metadata") or {}).get("fieldwork") == "tools"]
+    if not mine:
+        c = await _s(stripe.billing_portal.Configuration.create, business_profile={"headline": "Fieldwork billing"},
+                     features=features, default_return_url=return_url, metadata={"fieldwork": "tools"})
+        STATUS["portal_config"] = c.id
         return "created"
-    cfg = (await _s(stripe.billing_portal.Configuration.retrieve, existing[0].id, expand=["features.subscription_update.products"])).to_dict()
-    f = cfg["features"]
-
-    def key(p):
-        return (p["product"], tuple(p["prices"]), p["adjustable_quantity"]["enabled"])
-    same = ({key(p) for p in f["subscription_update"].get("products") or []} == {key(p) for p in products}
-            and f["subscription_cancel"]["enabled"] and f["subscription_update"]["enabled"] and cfg.get("default_return_url") == return_url)
-    if same:
+    c = mine[0]
+    STATUS["portal_config"] = c.id
+    f = c.to_dict()["features"]
+    if (f["subscription_cancel"]["enabled"] and f["subscription_cancel"].get("mode") == "at_period_end"
+            and not f["subscription_update"]["enabled"] and c.get("default_return_url") == return_url):
         return "ok"
-    await _s(stripe.billing_portal.Configuration.modify, cfg["id"], features=features, default_return_url=return_url)
+    await _s(stripe.billing_portal.Configuration.modify, c.id, features=features, default_return_url=return_url)
     return "updated"
 
 
@@ -142,14 +168,21 @@ async def bootstrap() -> dict:
         acct = await _s(stripe.Account.retrieve)
         status["account"] = mask(acct.id)
         base = os.environ["PUBLIC_BASE_URL"].rstrip("/")
-        pairs = []
-        for plan, name, amount, desc in PLANS:
-            prod, ps = await _ensure_product(plan, name, desc)
-            price, pr = await _ensure_price(plan, prod, amount)
-            status["items"][f"{plan} product"] = ps
-            status["items"][f"{plan} price"] = pr
-            pairs.append((prod, price))
-        status["items"]["billing portal"] = await _ensure_portal(pairs, f"{base}/portal/billing")
+        existing = await _products_by_meta()
+        counts = {"created": 0, "updated": 0, "ok": 0}
+        monthly_ids = []
+        for t in TOOLS:
+            mp, r1 = await _ensure_product(existing, t["slug"], "monthly", f"Fieldwork {t['name']}", t["summary"] or t["name"])
+            sp, r2 = await _ensure_product(existing, t["slug"], "setup", f"Fieldwork {t['name']} setup", f"One-time setup for {t['name']}")
+            _, r3 = await _ensure_price(monthly_lookup(t["slug"]), mp, t["monthly"] * 100, True)
+            _, r4 = await _ensure_price(setup_lookup(t["slug"]), sp, t["setup"] * 100, False)
+            monthly_ids.append(mp.id)
+            for r in (r1, r2, r3, r4):
+                counts[r] += 1
+        status["items"]["tool products + prices"] = "ok" if counts["ok"] == 4 * len(TOOLS) else f"{counts['created']} created, {counts['updated']} updated"
+        status["items"]["legacy plans archived"] = str(await _archive_legacy(existing))
+        status["items"]["bundle discount"] = await _ensure_coupon(monthly_ids)
+        status["items"]["billing portal"] = await _ensure_portal(f"{base}/portal/billing")
         status["items"]["webhook"], status["webhook_secret"] = await _ensure_webhook(
             f"{base}/api/stripe/webhook", acct.id, status["mode"], source == "STRIPE_SECRET_KEY" and bool(os.environ.get("STRIPE_WEBHOOK_SECRET")))
     except Exception as e:  # noqa: BLE001

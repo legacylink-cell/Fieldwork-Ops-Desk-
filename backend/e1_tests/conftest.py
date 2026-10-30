@@ -74,3 +74,41 @@ def wait_steps(c, lid, pred, timeout=240):
         if pred([s["status"] for s in last["steps"]]): return last
         time.sleep(5)
     raise AssertionError(f"timeout: {last}")
+
+# ---- phase 8 helpers ----
+import subprocess, os  # noqa: F401
+from datetime import datetime, timezone, timedelta  # noqa: F401
+def trial_user(slug, verify=True):
+    """Fresh resend.dev signup; clears trial_claims (all resend inboxes normalise to one email)."""
+    s = sfx(); email = f"delivered+tscheck-{slug}-{s}@resend.dev"
+    mdb().trial_claims.delete_many({})
+    c = httpx.Client(base_url=BASE, timeout=120)
+    r = c.post("/auth/register", json={"name": "Tess", "company": f"tscheck-{slug}-{s}", "email": email, "password": "Passw0rd!x"})
+    assert r.status_code in (200, 201), r.text
+    c.headers["Authorization"] = "Bearer " + r.json()["access_token"]; c.cookies.clear()
+    uid = r.json()["user"]["id"]
+    if verify:
+        v = c.post("/auth/verify", json={"token": vtoken(email)}); assert v.status_code == 200, v.text
+    return c, email, uid
+def vtoken(email, expired=False):
+    a = ["python", "/app/scripts/verify_token.py", email] + (["--expired"] if expired else [])
+    return subprocess.check_output(a).decode().strip()
+def stripe_mod():
+    import stripe
+    from dotenv import dotenv_values
+    v = dotenv_values("/app/backend/.env"); stripe.api_key = v.get("STRIPE_API_KEY") or v["STRIPE_SECRET_KEY"]
+    return stripe
+def fake_paid(uid, slug, pm="pm_card_visa"):
+    """Create a real test-mode Stripe subscription for a tool on OUR fixture user, then admin-sync it."""
+    st = stripe_mod(); u = mdb().users.find_one({"_id": uid})
+    cus = u.get("stripe_customer_id") or st.Customer.create(email=u["email"], metadata={"user_id": uid}).id
+    mdb().users.update_one({"_id": uid}, {"$set": {"stripe_customer_id": cus}})
+    p = st.PaymentMethod.attach(pm, customer=cus) if pm == "pm_card_visa" else st.PaymentMethod.attach(pm, customer=cus)
+    st.Customer.modify(cus, invoice_settings={"default_payment_method": p.id})
+    price = st.Price.list(lookup_keys=[f"fw_tool_{slug.replace('-', '_')}_monthly"], active=True).data[0]
+    kw = dict(customer=cus, items=[{"price": price.id}], metadata={"user_id": uid, "tool": slug})
+    if pm != "pm_card_visa": kw["payment_behavior"] = "allow_incomplete"
+    sub = st.Subscription.create(**kw)
+    mdb().users.update_one({"_id": uid}, {"$set": {f"tools.{slug}": {"status": "active", "source": "stripe", "sub_id": sub.id}}})
+    r = admin_c().post(f"/admin/clients/{uid}/billing/sync"); assert r.status_code == 200, r.text
+    return sub.id

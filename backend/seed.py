@@ -35,6 +35,22 @@ async def seed_catalog():
     logger.info("Seeded catalog")
 
 
+async def sync_catalog():
+    """Honest menu: the catalog mirrors the tool list; only built tools are visible."""
+    from tool_catalog import TOOLS
+    cats = {"website-chatbot": "Support", "email-reply-drafter": "Support"}
+    now = now_iso()
+    for i, t in enumerate(TOOLS):
+        upd = {"name": t["name"], "setup_price": t["setup"], "monthly_price": t["monthly"], "hidden": not t["built"], "sort": i, "updated_at": now}
+        ins = {"category": cats.get(t["slug"], "Admin"), "hours_per_week": 3, "created_at": now}
+        if t["summary"]:
+            upd["description"] = t["summary"]
+        else:
+            ins["description"] = t["name"]
+        await db.catalog.update_one({"slug": t["slug"]}, {"$set": upd, "$setOnInsert": ins}, upsert=True)
+    await db.catalog.update_many({"slug": {"$nin": [t["slug"] for t in TOOLS]}}, {"$set": {"hidden": True}})
+
+
 async def seed_admin():
     email = os.environ["ADMIN_EMAIL"].lower()
     if await db.users.find_one({"email": email}):
@@ -93,7 +109,7 @@ async def seed_demo_client():
         {**base, "number": "FW-1041", "date": (today - timedelta(days=160)).isoformat(), "amount": 4500, "status": "Paid",
          "description": "Invoice & reminder flow: build"},
         {**base, "number": "FW-1058", "date": (today - timedelta(days=40)).isoformat(), "amount": 149, "status": "Paid",
-         "description": "Growth plan, monthly"},
+         "description": "Fieldwork tools, monthly"},
         {**base, "number": "FW-1063", "date": (today - timedelta(days=6)).isoformat(), "amount": 1850, "status": "Due",
          "description": "Job intake sync: milestone 1"},
     ])
@@ -121,10 +137,14 @@ async def run_seeds():
     await seed_admin()
     await seed_catalog()
     await seed_demo_client()
-    await seed_chatbot_client("NORTHSIDE", "Maya Okafor", "Northside Dental", "growth", None, NORTHSIDE, 0)
-    await seed_chatbot_client("BRIGHTLINE", "Sam Reyes", "Brightline Bikes", "starter", 2, BRIGHTLINE, 2)
-    await seed_chatbot_client("JUNIPER", "Ana Ruiz", "Juniper & Fern Florist", "pro", None, JUNIPER, 0)
+    await migrate_plans()
+    await sync_catalog()
+    await seed_chatbot_client("NORTHSIDE", "Maya Okafor", "Northside Dental", ALL_FOUR, None, NORTHSIDE, 0)
+    await seed_chatbot_client("BRIGHTLINE", "Sam Reyes", "Brightline Bikes", ["website-chatbot"], 2, BRIGHTLINE, 2)
+    await seed_chatbot_client("JUNIPER", "Ana Ruiz", "Juniper & Fern Florist", ALL_FOUR, None, JUNIPER, 0)
     await seed_tools()
+    from seed_b import seed_part_b
+    await seed_part_b()
     await undash_stored()
 
 
@@ -191,15 +211,34 @@ JUNIPER = {
 }
 
 
-async def seed_chatbot_client(key, name, company, plan, limit_override, data, convos):
+ALL_FOUR = ["website-chatbot", "email-reply-drafter", "review-replies", "lead-follow-up"]
+PLAN_TOOLS = {"starter": ["website-chatbot"], "growth": ALL_FOUR, "pro": ALL_FOUR}
+
+
+def comped(slugs) -> dict:
+    return {s: {"status": "active", "source": "comp", "updated_at": now_iso()} for s in slugs}
+
+
+async def migrate_plans():
+    """REQ-127: plans are gone. Comped plan holders keep the matching tools; plan fields are removed."""
+    async for u in db.users.find({"plan": {"$exists": True}}, {"plan": 1, "plan_status": 1, "tools": 1}):
+        upd = {}
+        if u.get("plan_status") == "Active" and u.get("plan") in PLAN_TOOLS and not u.get("tools"):
+            upd["tools"] = comped(PLAN_TOOLS[u["plan"]])
+        await db.users.update_one({"_id": u["_id"]}, {"$set": upd, "$unset": {"plan": "", "plan_status": "", "billing_source": "", "stripe_status": "", "plan_updated_at": ""}} if upd
+                                  else {"$unset": {"plan": "", "plan_status": "", "billing_source": "", "stripe_status": "", "plan_updated_at": ""}})
+    logger.info("Plan migration done")
+
+
+async def seed_chatbot_client(key, name, company, tools, limit_override, data, convos):
     from chatbot import new_public_id
     email = os.environ[f"{key}_EMAIL"].lower()
     if await db.users.find_one({"email": email}):
         return
     uid = new_user_id()
-    user = User(_id=uid, email=email, name=name, company=company, role="client", providers=["password"], plan=plan,
-                plan_status="Active", chat_limit_override=limit_override, tools_model="Claude Sonnet 5.5", created_at=now_iso())
-    doc = user.to_mongo() | {"password_hash": hash_password(os.environ[f"{key}_PASSWORD"]), "billing_source": "comped"}
+    user = User(_id=uid, email=email, name=name, company=company, role="client", providers=["password"], tools=comped(tools),
+                chat_limit_override=limit_override, tools_model="Claude Sonnet 5.5", created_at=now_iso())
+    doc = user.to_mongo() | {"password_hash": hash_password(os.environ[f"{key}_PASSWORD"])}
     await db.users.insert_one(doc)
     now = now_iso()
     await db.bots.insert_one({"client_id": uid, "public_id": new_public_id(), **data["bot"], "site_url": data["pages"][0]["url"],

@@ -58,21 +58,6 @@ export const PHASES = [
   { n: "04", name: "Measure", when: "Every month", body: "Hours and dollars saved, reported monthly. If an automation isn't paying for itself, we fix it or switch it off." },
 ];
 
-export const PLANS = [
-  {
-    key: "starter", name: "Starter", price: 49, blurb: "For a business that wants its website to answer questions after hours.",
-    features: ["Website assistant trained on your site", "500 chats a month", "1 domain", "Email support"],
-  },
-  {
-    key: "growth", name: "Growth", price: 149, featured: true, blurb: "The full self-serve kit for a busy front desk.",
-    features: ["Everything in Starter", "Email reply drafter", "Review reply writer", "Lead follow-up emails, 1,000 a month", "3,000 chats a month", "3 domains"],
-  },
-  {
-    key: "pro", name: "Pro", price: 399, blurb: "For multi-site businesses and agencies running several brands.",
-    features: ["Everything in Growth", "10,000 follow-up emails a month", "Unlimited chats", "10 domains", "Priority support with a named contact"],
-  },
-];
-
 export const TASK_COPY = {
   leads: { q: "How many new leads or enquiries come in each week?", m: "Minutes to answer and follow up each one", hint: "Web forms, calls returned, quote requests." },
   invoices: { q: "How many invoices go out each week?", m: "Minutes to raise and chase each one", hint: "Count the reminders and the 'just checking in' emails too." },

@@ -1,6 +1,6 @@
-from typing import Annotated, List, Optional, Literal, Type
+from typing import List, Optional, Literal, Type
 
-from pydantic import BaseModel, BeforeValidator, Field, create_model
+from pydantic import BaseModel, Field, create_model
 
 from core import BaseDocument
 
@@ -19,12 +19,14 @@ class User(BaseDocument):
     role: Literal["client", "admin"] = "client"
     picture: Optional[str] = None
     providers: List[str] = Field(default_factory=list)
-    plan: Optional[Annotated[Literal["starter", "growth", "pro"], BeforeValidator(lambda v: v.lower() if isinstance(v, str) else v)]] = None
-    plan_status: Optional[Literal["Active", "Inactive"]] = None
+    tools: dict = Field(default_factory=dict)
+    email_verified: Optional[bool] = None
+    trial: Optional[dict] = None
     suspended: bool = False
     tools_model: str = "Claude Sonnet 5.5"
     chat_limit_override: Optional[int] = None
     email_limit_override: Optional[int] = None
+    test_timing: bool = False
     created_at: str
 
 

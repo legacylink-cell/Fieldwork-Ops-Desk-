@@ -25,9 +25,11 @@ http.interceptors.response.use(
   },
 );
 
+export const SEND_FAIL = "We couldn't send the email right now. Try again in a minute.";
+
 export function errText(e, fallback = "Something went wrong. Try again.") {
   const d = e?.response?.data?.detail;
-  if (!d) return fallback;
+  if (!d) return e?.response?.status === 429 ? SEND_FAIL : fallback;
   if (typeof d === "string") return d;
   if (Array.isArray(d)) return d.map((x) => x?.msg || "").filter(Boolean).join(" ") || fallback;
   if (d.errors) return Object.values(d.errors).join(" ");
