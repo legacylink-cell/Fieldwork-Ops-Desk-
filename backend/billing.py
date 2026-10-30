@@ -288,7 +288,10 @@ async def _complete_session(s) -> Optional[dict]:
             {"session_id": s["id"], "payment_status": {"$ne": "paid"}},
             {"$set": {"status": "completed", "payment_status": "paid", "stripe_subscription_id": s.get("subscription"), "updated_at": now_iso()}})
         if uid and s.get("subscription"):
-            return await apply_sub(uid, await _s(stripe.Subscription.retrieve, s["subscription"]))
+            doc = await apply_sub(uid, await _s(stripe.Subscription.retrieve, s["subscription"]))
+            from sale_alerts import sale_alert
+            await sale_alert(s, doc)
+            return doc
     return None
 
 

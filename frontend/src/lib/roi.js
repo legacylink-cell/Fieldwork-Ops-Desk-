@@ -1,6 +1,30 @@
 export const SETUP_COST = 4500;
 export const PLAN_MONTHLY = 149;
 
+// Slider ranges, shared by the calculator and the URL restore.
+export const RANGES = {
+  team: { min: 1, max: 50, step: 1, param: "team" },
+  rate: { min: 20, max: 200, step: 1, param: "rate" },
+  volume: { min: 10, max: 500, step: 5, param: "tasks" },
+  minutes: { min: 1, max: 120, step: 1, param: "mins" },
+  pct: { min: 10, max: 90, step: 5, param: "pct" },
+};
+export const DEFAULTS = { team: 6, rate: 38, volume: 60, minutes: 8, pct: 50 };
+
+const clamp = (n, { min, max, step }) => Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step));
+
+// Restore the five values from a query string; anything missing or invalid falls back to the default.
+export function parseRoiParams(search) {
+  const q = new URLSearchParams(search || "");
+  return Object.fromEntries(Object.entries(RANGES).map(([k, r]) => {
+    const raw = q.get(r.param);
+    const n = raw === null || raw.trim() === "" ? NaN : Number(raw);
+    return [k, Number.isFinite(n) ? clamp(n, r) : DEFAULTS[k]];
+  }));
+}
+
+export const roiQuery = (v) => new URLSearchParams(Object.entries(RANGES).map(([k, r]) => [r.param, String(v[k])])).toString();
+
 export function computeRoi({ team, rate, volume, minutes, pct }) {
   const hoursWeek = (team * volume * minutes * (pct / 100)) / 60;
   const annual = hoursWeek * 52 * rate;

@@ -1,13 +1,14 @@
-import { useMemo, useState } from "react";
-import { computeRoi, roiSentence, SETUP_COST, PLAN_MONTHLY } from "@/lib/roi";
+import { useEffect, useMemo, useState } from "react";
+import { computeRoi, roiSentence, roiQuery, parseRoiParams, RANGES, SETUP_COST, PLAN_MONTHLY } from "@/lib/roi";
 import { money, num } from "@/lib/api";
+import { RoiShare } from "@/components/site/RoiShare";
 
 const SLIDERS = [
-  { key: "team", label: "People on the team", min: 1, max: 50, step: 1, fmt: (v) => `${v} ${v === 1 ? "person" : "people"}` },
-  { key: "rate", label: "Hourly cost of a team member ($)", min: 20, max: 200, step: 1, fmt: (v) => `$${v}/h`, say: (v) => `${v} dollars an hour` },
-  { key: "volume", label: "Repetitive tasks per person, per week", min: 10, max: 500, step: 5, fmt: (v) => `${v} ${v === 1 ? "task" : "tasks"}` },
-  { key: "minutes", label: "Minutes each task takes by hand", min: 1, max: 120, step: 1, fmt: (v) => `${v} min`, say: (v) => `${v} minute${v === 1 ? "" : "s"}` },
-  { key: "pct", label: "How much automation takes over", hint: "Most clients start around 40 to 60%.", min: 10, max: 90, step: 5, fmt: (v) => `${v}%`, say: (v) => `${v} percent` },
+  { key: "team", label: "People on the team", ...RANGES.team, fmt: (v) => `${v} ${v === 1 ? "person" : "people"}` },
+  { key: "rate", label: "Hourly cost of a team member ($)", ...RANGES.rate, fmt: (v) => `$${v}/h`, say: (v) => `${v} dollars an hour` },
+  { key: "volume", label: "Repetitive tasks per person, per week", ...RANGES.volume, fmt: (v) => `${v} ${v === 1 ? "task" : "tasks"}` },
+  { key: "minutes", label: "Minutes each task takes by hand", ...RANGES.minutes, fmt: (v) => `${v} min`, say: (v) => `${v} minute${v === 1 ? "" : "s"}` },
+  { key: "pct", label: "How much automation takes over", hint: "Most clients start around 40 to 60%.", ...RANGES.pct, fmt: (v) => `${v}%`, say: (v) => `${v} percent` },
 ];
 
 const Slider = ({ s, value, onChange }) => {
@@ -37,20 +38,28 @@ const Output = ({ label, value, testid, big }) => (
   </div>
 );
 
-export const RoiCalculator = ({ testid = "roi-calculator" }) => {
-  const [v, setV] = useState({ team: 6, rate: 38, volume: 60, minutes: 8, pct: 50 });
+export const RoiCalculator = ({ testid = "roi-calculator", syncUrl = false }) => {
+  const [v, setV] = useState(() => parseRoiParams(window.location.search));
   const r = useMemo(() => computeRoi(v), [v]);
   const set = (k, val) => setV((p) => ({ ...p, [k]: val }));
+  const query = roiQuery(v);
+  useEffect(() => {
+    if (syncUrl) window.history.replaceState(window.history.state, "", `${window.location.pathname}?${query}`);
+  }, [syncUrl, query]);
+  const sentence = roiSentence(v, r);
+  const link = `${window.location.origin}/roi-calculator?${query}`;
+  const auditHref = `/audit?${new URLSearchParams({ from: "calculator", team_size: v.team, hourly_cost: v.rate, tasks: v.volume })}`;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 border border-ink" data-testid={testid}>
       <div className="lg:col-span-7 p-5 sm:p-8 bg-sheet">
         <p className="kicker-accent">Inputs: drag to change</p>
         <div className="mt-2">{SLIDERS.map((s) => <Slider key={s.key} s={s} value={v[s.key]} onChange={set} />)}</div>
-        <p className="mt-6 text-[15px] sm:text-base leading-relaxed" data-testid="roi-summary">{roiSentence(v, r)}</p>
+        <p className="mt-6 text-[15px] sm:text-base leading-relaxed" data-testid="roi-summary">{sentence}</p>
         <p className="mt-3 font-mono text-[12px] leading-relaxed text-ink-2" data-testid="roi-formula">
           {v.team} × {v.volume} × {v.minutes} min × {v.pct}% ÷ 60 = {num(r.hoursWeek, 2)} h/wk · × 52 × ${v.rate} = {money(r.annual)}/yr
         </p>
+        <RoiShare sentence={sentence} link={link} auditHref={auditHref} />
       </div>
       <div className="lg:col-span-5 p-5 sm:p-8 bg-ink text-paper flex flex-col">
         <p className="kicker !text-vermilion-bright">Estimate</p>

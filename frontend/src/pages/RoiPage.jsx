@@ -9,7 +9,7 @@ export default function RoiPage() {
         title={<>What's the busywork <em className="font-normal">actually</em> costing you?</>}
         intro="Pick one repetitive job (chasing invoices, retyping orders, answering the same email) and drag the sliders. Figures update as you move them." />
       <section className="wrap">
-        <RoiCalculator />
+        <RoiCalculator syncUrl />
         <div className="mt-10 grid grid-cols-1 md:grid-cols-12 gap-8 border-t border-rule pt-8">
           <div className="md:col-span-5">
             <p className="kicker-accent">The formula</p>

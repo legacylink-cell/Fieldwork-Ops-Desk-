@@ -74,9 +74,19 @@ const ErrorPanel = ({ onRetry, onEdit }) => (
   </div>
 );
 
+// From the ROI calculator: only team size and hourly cost map directly. Per-task volumes are never invented.
+const calcPrefill = () => {
+  const q = new URLSearchParams(window.location.search);
+  if (q.get("from") !== "calculator") return null;
+  const team = Math.round(Number(q.get("team_size"))), rate = Number(q.get("hourly_cost")), tasks = Math.round(Number(q.get("tasks")));
+  if (!(team >= 1) || !(rate >= 1)) return null;
+  return { team_size: String(team), hourly_cost: String(rate), tasks: tasks >= 1 ? tasks : null };
+};
+
 export default function Audit() {
   const nav = useNavigate();
-  const [a, setA] = useState(loadDraft);
+  const [prefill] = useState(calcPrefill);
+  const [a, setA] = useState(() => (prefill ? { ...loadDraft(), tasks: blankTasks(), team_size: prefill.team_size, hourly_cost: prefill.hourly_cost } : loadDraft()));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
@@ -130,6 +140,11 @@ export default function Audit() {
           {status === "error" && <ErrorPanel onRetry={submit} onEdit={() => { setStatus("idle"); setStep(0); }} />}
           {status === "idle" && (
             <form onSubmit={(e) => { e.preventDefault(); next(); }} noValidate data-testid={`audit-step-${s.key}`}>
+              {prefill && (
+                <p className="mb-8 border-l-2 border-vermilion bg-sheet px-4 py-3 text-[15px] leading-relaxed" data-testid="audit-calc-note">
+                  We've filled in your team size and hourly cost from the calculator. Next, tell us which tasks make up your {prefill.tasks ?? "repetitive"} tasks a week.
+                </p>
+              )}
               <Progress step={step} />
               <div className="mt-10 rise" key={s.key}>
                 {s.key === "business" && <BusinessStep a={a} set={set} />}
