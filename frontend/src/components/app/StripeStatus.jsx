@@ -8,7 +8,7 @@ export const StripeStatus = () => {
   useEffect(() => { http.get("/admin/stripe/status").then((r) => setS(r.data)).catch(() => setS({ error: "Couldn't load Stripe status" })); }, []);
   const resync = async () => {
     setBusy(true);
-    try { const { data } = await http.post("/admin/stripe/resync"); setS(data); toast(data.error ? "Stripe setup has a problem." : "Stripe setup is in sync."); }
+    try { const { data } = await http.post("/admin/stripe/resync"); setS(data); toast(data.error ? (data.error.startsWith("Stripe key is missing permission") ? data.error : "Stripe setup has a problem.") : "Stripe setup is in sync."); }
     catch (e) { toast(errText(e)); }
     finally { setBusy(false); }
   };

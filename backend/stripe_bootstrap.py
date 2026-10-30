@@ -1,4 +1,5 @@
 import os
+import re
 import base64
 import asyncio
 import hashlib
@@ -25,6 +26,31 @@ def active_key() -> tuple:
     if byok and byok != PLACEHOLDER:
         return byok, "STRIPE_API_KEY"
     return os.environ.get("STRIPE_SECRET_KEY", ""), "STRIPE_SECRET_KEY"
+
+
+def key_mode(key: str):
+    """Mode from the key prefix: sk_/rk_ live or test. None if unrecognised."""
+    for p, m in (("sk_live_", "live"), ("rk_live_", "live"), ("sk_test_", "test"), ("rk_test_", "test")):
+        if (key or "").startswith(p):
+            return m
+    return None
+
+
+RESOURCE_NAMES = {"product": "Products", "plan": "Prices", "price": "Prices", "coupon": "Coupons", "customer": "Customers",
+                  "checkout_session": "Checkout Sessions", "subscription": "Subscriptions", "invoice": "Invoices",
+                  "invoice_item": "Invoice items", "webhook": "Webhook endpoints", "webhook_endpoint": "Webhook endpoints",
+                  "billing_portal_configuration": "Customer portal (configurations)", "billing_portal_session": "Customer portal (sessions)",
+                  "portal_configuration": "Customer portal (configurations)", "event": "Events", "charge": "Charges",
+                  "payment_intent": "PaymentIntents", "account": "Account"}
+
+
+def permission_message(e: Exception):
+    """Plain message for a restricted key missing a permission, else None."""
+    if getattr(e, "http_status", None) != 403 and not isinstance(e, stripe.PermissionError):
+        return None
+    m = re.search(r"rak_([a-z_]+?)_(read|write)", str(getattr(e, "user_message", None) or e))
+    res = f"{RESOURCE_NAMES.get(m.group(1), m.group(1).replace('_', ' ').title())} ({m.group(2).title()})" if m else "unknown resource"
+    return f"Stripe key is missing permission: {res}. Add it in Stripe → Developers → API keys."
 
 
 def mask(v: str) -> str:
@@ -165,9 +191,14 @@ async def bootstrap() -> dict:
         if not key:
             raise RuntimeError("No Stripe secret key configured")
         stripe.api_key = key
-        status["mode"] = "live" if key.startswith(("sk_live", "rk_live")) else "test"
-        acct = await _s(stripe.Account.retrieve)
-        status["account"] = mask(acct.id)
+        status["mode"] = key_mode(key) or "test"
+        try:
+            acct_id = (await _s(stripe.Account.retrieve)).id
+        except stripe.StripeError as e:  # restricted keys may not read the account: optional
+            if not permission_message(e):
+                raise
+            acct_id = os.environ.get("STRIPE_ACCOUNT_ID") or "account"
+        status["account"] = mask(acct_id)
         base = os.environ["PUBLIC_BASE_URL"].rstrip("/")
         existing = await _products_by_meta()
         counts = {"created": 0, "updated": 0, "ok": 0}
@@ -180,14 +211,20 @@ async def bootstrap() -> dict:
             monthly_ids.append(mp.id)
             for r in (r1, r2, r3, r4):
                 counts[r] += 1
+        if monthly_ids:
+            # Confirm the mode from Stripe itself (livemode on a real object), not only the key prefix.
+            api_mode = "live" if mp.get("livemode") else "test"
+            if api_mode != status["mode"]:
+                logger.warning("Stripe key prefix says %s but the API says %s; using %s", status["mode"], api_mode, api_mode)
+            status["mode"] = api_mode
         status["items"]["tool products + prices"] = "ok" if counts["ok"] == 4 * len(TOOLS) else f"{counts['created']} created, {counts['updated']} updated"
         status["items"]["legacy plans archived"] = str(await _archive_legacy(existing))
         status["items"]["bundle discount"] = await _ensure_coupon(monthly_ids)
         status["items"]["billing portal"] = await _ensure_portal(f"{base}/portal/billing")
         status["items"]["webhook"], status["webhook_secret"] = await _ensure_webhook(
-            f"{base}/api/stripe/webhook", acct.id, status["mode"], source == "STRIPE_SECRET_KEY" and bool(os.environ.get("STRIPE_WEBHOOK_SECRET")))
+            f"{base}/api/stripe/webhook", acct_id, status["mode"], source == "STRIPE_SECRET_KEY" and bool(os.environ.get("STRIPE_WEBHOOK_SECRET")))
     except Exception as e:  # noqa: BLE001
-        status["error"] = str(getattr(e, "user_message", None) or e)[:200]
+        status["error"] = permission_message(e) or str(getattr(e, "user_message", None) or e)[:200]
     STATUS.clear()
     STATUS.update(status)
     items = " ".join(f"{k.replace(' ', '_')}={v}" for k, v in status["items"].items())
