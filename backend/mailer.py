@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import httpx
 
 import core  # noqa: F401  (loads .env)
+from core import env
 import smtp_mailer as smtp
 
 logger = logging.getLogger("fieldwork.mailer")
@@ -136,7 +137,7 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str
             await smtp.unreserve()
             await smtp.record_error(str(e))
             raise
-    if os.environ.get("RESEND_API_KEY") and os.environ.get("EMAIL_FROM_ADDRESS"):
+    if env("RESEND_API_KEY") and env("EMAIL_FROM_ADDRESS"):
         return await _send_resend(**kw, headers=hdrs)
     if hdrs:
         logger.info("Managed mailer has no custom headers; sending without threading headers")
@@ -144,14 +145,14 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str
 
 
 async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME, headers=None) -> str:
-    payload = {"from": f"{from_name} <{os.environ['EMAIL_FROM_ADDRESS']}>", "to": [to], "subject": subject, "html": html}
+    payload = {"from": f"{from_name} <{env('EMAIL_FROM_ADDRESS')}>", "to": [to], "subject": subject, "html": html}
     if headers:
         payload["headers"] = headers
     if text:
         payload["text"] = text
     if reply_to:
         payload["reply_to"] = reply_to
-    headers = {"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"}
+    headers = {"Authorization": f"Bearer {env('RESEND_API_KEY')}"}
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key[:256]
     try:

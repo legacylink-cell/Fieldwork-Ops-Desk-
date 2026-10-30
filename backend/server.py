@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash, IS_PROD
+from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash, IS_PROD, env
 from auth import router as auth_router, require_admin, ensure_auth_indexes
 from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
@@ -635,7 +635,7 @@ async def meta():
     return {"test_tools": not IS_PROD, "build": BUILD, "started_at": STARTED_AT, "cleanup_panel": CLEANUP_ON}
 
 
-CLEANUP_ON = IS_PROD or os.environ.get("ALLOW_PROD_CLEANUP", "").strip().lower() == "true"
+CLEANUP_ON = IS_PROD or env("ALLOW_PROD_CLEANUP").lower() == "true"
 CONFIRM_PHRASE = "DELETE TEST DATA"
 
 

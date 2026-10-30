@@ -1,6 +1,5 @@
 """Google Workspace SMTP sending (STARTTLS 587) with a daily cap, priority reservation and admin status."""
 import logging
-import os
 import uuid
 from datetime import datetime, timezone, timedelta
 from email.message import EmailMessage
@@ -8,7 +7,7 @@ from email.utils import formataddr, formatdate
 
 import aiosmtplib
 
-from core import db
+from core import db, env
 
 logger = logging.getLogger("fieldwork.smtp")
 DAILY_CAP = 1800      # normal sends stop here (Google's limit is about 2,000/day)
@@ -26,7 +25,7 @@ class SmtpAuthError(Exception):
 
 
 def configured() -> bool:
-    return all(os.environ.get(k) for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "EMAIL_FROM_ADDRESS"))
+    return all(env(k) for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "EMAIL_FROM_ADDRESS"))
 
 
 def auth_blocked() -> bool:
@@ -37,7 +36,7 @@ def auth_blocked() -> bool:
 def active_mailer() -> str:
     if configured() and not auth_blocked():
         return "SMTP"
-    if os.environ.get("RESEND_API_KEY") and os.environ.get("EMAIL_FROM_ADDRESS"):
+    if env("RESEND_API_KEY") and env("EMAIL_FROM_ADDRESS"):
         return "Resend"
     return "Managed"
 
@@ -94,11 +93,11 @@ async def status() -> dict:
     return {"active": active_mailer(), "smtp_configured": configured(), "today": d.get("count", 0), "cap": DAILY_CAP, "hard_cap": HARD_CAP,
             "warn": d.get("count", 0) >= WARN_AT, "deferred": d.get("deferred", {}), "by_priority": d.get("by", {}),
             "last_error": st.get("last_error"), "last_error_at": st.get("last_error_at"), "auth_failed": auth_blocked(),
-            "from_address": os.environ.get("EMAIL_FROM_ADDRESS", "")}
+            "from_address": env("EMAIL_FROM_ADDRESS")}
 
 
 def build_message(*, to, subject, html, text, reply_to, from_name, headers=None) -> EmailMessage:
-    frm = os.environ["EMAIL_FROM_ADDRESS"]
+    frm = env("EMAIL_FROM_ADDRESS")
     m = EmailMessage()
     m["From"] = formataddr((from_name, frm))
     m["To"] = to
@@ -122,8 +121,8 @@ async def send(*, to, subject, html, reply_to, idempotency_key, text=None, from_
         if dup:
             return dup["message_id"]
     try:
-        await aiosmtplib.send(msg, hostname=os.environ["SMTP_HOST"], port=int(os.environ["SMTP_PORT"]), start_tls=True,
-                              username=os.environ["SMTP_USER"], password=os.environ["SMTP_PASSWORD"], timeout=30)
+        await aiosmtplib.send(msg, hostname=env("SMTP_HOST"), port=int(env("SMTP_PORT")), start_tls=True,
+                              username=env("SMTP_USER"), password=env("SMTP_PASSWORD"), timeout=30)
     except aiosmtplib.SMTPAuthenticationError as e:
         raise SmtpAuthError(str(e))
     except aiosmtplib.SMTPResponseException as e:

@@ -71,3 +71,18 @@ def test_api_livemode_overrides_prefix():
             mock.patch.object(sb, "_archive_legacy", mock.AsyncMock(side_effect=RuntimeError("stop"))):
         st = asyncio.run(sb.bootstrap())
     assert st["mode"] == "test" and st["account"] == sb.mask("acct_1")
+
+
+def test_unset_values_are_not_configured():
+    import core
+    import inbound
+    import smtp_mailer
+    for v in ("", "   ", "unset", "UNSET", " Unset "):
+        with mock.patch.dict(os.environ, {"STRIPE_API_KEY": v, "STRIPE_SECRET_KEY": "sk_test_sandbox", "SMTP_HOST": v, "SMTP_PORT": v,
+                                          "SMTP_USER": v, "SMTP_PASSWORD": v, "EMAIL_FROM_ADDRESS": v, "IMAP_USER": v, "IMAP_PASSWORD": v}):
+            assert core.env("SMTP_HOST") == ""
+            assert sb.active_key() == ("sk_test_sandbox", "STRIPE_SECRET_KEY")
+            assert not smtp_mailer.configured() and smtp_mailer.active_mailer() != "SMTP"
+            assert not inbound.imap_configured()
+    with mock.patch.dict(os.environ, {"STRIPE_API_KEY": "rk_live_x"}):
+        assert sb.active_key() == ("rk_live_x", "STRIPE_API_KEY")

@@ -18,6 +18,12 @@ load_dotenv(Path(__file__).parent / '.env')
 
 IS_PROD = os.environ.get("APP_ENV", "preview").strip().lower() == "production"
 
+
+def env(name: str) -> str:
+    """Optional secret: empty, whitespace or the literal 'unset' (any case) means not configured."""
+    v = (os.environ.get(name) or "").strip()
+    return "" if v.lower() == "unset" else v
+
 NO_DASH_RULE = "Never use em dashes or en dashes (the long dash characters). Use commas, periods, colons or parentheses instead; for number ranges write 'to' or a plain hyphen."
 _DASH = re.compile("[\u2013\u2014]")
 

@@ -4,13 +4,12 @@ import email
 import email.policy
 import imaplib
 import logging
-import os
 import re
 from datetime import timezone
 from email.utils import parseaddr, getaddresses, parsedate_to_datetime
 from typing import Optional
 
-from core import db, now_iso
+from core import db, now_iso, env
 
 logger = logging.getLogger("fieldwork.inbound")
 MAX_TEXT = 2 * 1024 * 1024
@@ -151,7 +150,7 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     frm_name, frm = parseaddr(str(msg.get("From") or ""))
     frm = frm.lower()
-    own = (os.environ.get("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com").lower()
+    own = (env("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com").lower()
     mid = str(msg.get("Message-ID") or "").strip().strip("<>") or f"nomid-{abs(hash(raw[:4000]))}"
     if is_daemon(frm):
         b = parse_dsn(msg)
@@ -202,8 +201,12 @@ async def _unmatched(mid, frm, subject, tag, source) -> dict:
 
 
 # ---------- IMAP reader ----------
+def imap_creds() -> tuple:
+    return env("IMAP_USER") or env("SMTP_USER"), env("IMAP_PASSWORD") or env("SMTP_PASSWORD")
+
+
 def imap_configured() -> bool:
-    return bool(os.environ.get("SMTP_USER") and os.environ.get("SMTP_PASSWORD"))
+    return bool(imap_creds()[0] and imap_creds()[1])
 
 
 def _quote(label: str) -> str:
@@ -214,11 +217,11 @@ class ImapReader:
     """Blocking imaplib calls, run in a worker thread. `conn_factory` lets tests inject a fake server."""
 
     def __init__(self, conn_factory=None):
-        self.conn_factory = conn_factory or (lambda: imaplib.IMAP4_SSL(os.environ.get("IMAP_HOST", "imap.gmail.com"), int(os.environ.get("IMAP_PORT", "993"))))
+        self.conn_factory = conn_factory or (lambda: imaplib.IMAP4_SSL((env("IMAP_HOST") or "imap.gmail.com"), int(env("IMAP_PORT") or "993")))
 
     def fetch_new(self) -> tuple:
         c = self.conn_factory()
-        c.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        c.login(*imap_creds())
         c.select("INBOX")
         typ, data = c.uid("SEARCH", None, "UNSEEN")
         uids = (data[0] or b"").split() if typ == "OK" else []

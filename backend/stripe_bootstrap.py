@@ -8,7 +8,7 @@ import logging
 import stripe
 from cryptography.fernet import Fernet
 
-from core import db, now_iso
+from core import db, now_iso, env
 from tool_catalog import TOOLS, BUNDLE_COUPON, BUNDLE_PERCENT, monthly_lookup, setup_lookup
 
 logger = logging.getLogger("fieldwork.stripe")
@@ -22,7 +22,7 @@ _stored_secret: dict = {}
 
 
 def active_key() -> tuple:
-    byok = os.environ.get("STRIPE_API_KEY", "")
+    byok = env("STRIPE_API_KEY")
     if byok and byok != PLACEHOLDER:
         return byok, "STRIPE_API_KEY"
     return os.environ.get("STRIPE_SECRET_KEY", ""), "STRIPE_SECRET_KEY"

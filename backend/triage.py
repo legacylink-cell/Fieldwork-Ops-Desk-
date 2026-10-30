@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from auth import require_admin
 from billing import record_usage, tool_usage, cap_msg
 from business import profile_of, deliver, send_failed, PUBLIC_BASE
-from core import db, now_iso, current_month, undash
+from core import db, now_iso, current_month, undash, env
 from mailer import MailError
 from tool_catalog import tool_active, in_trial, TRIAL_CAPS, BY_SLUG
 from tools import tool_client, llm, model_of, voice_of, SELF_REF
@@ -33,8 +33,7 @@ CONFIRM = re.compile(r"\[to confirm", re.I)
 
 
 def support_domain() -> str:
-    import os
-    addr = os.environ.get("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com"
+    addr = env("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com"
     return addr.split("@")[1]
 
 
