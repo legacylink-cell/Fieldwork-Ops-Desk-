@@ -92,3 +92,6 @@ mobile/.metro-cache/
 credentials.json
 *.key
 .credentials
+.env
+.env.*
+*.env
