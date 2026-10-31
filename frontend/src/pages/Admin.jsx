@@ -14,6 +14,7 @@ import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
 import { FreeAccess } from "@/components/app/FreeAccess";
 import { AdminLeadsView } from "@/components/app/AdminLeadsView";
+import { AdminBrandKit } from "@/components/app/AdminBrand";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -22,7 +23,7 @@ export function AdminLayout() {
   const fetcher = useMemo(() => get("/admin/overview"), []);
   const { data, reload } = useLoader(fetcher);
   const tabs = [
-    ["/admin", "Overview", "overview"], ["/admin/leads", "Leads", "leads"], ["/admin/clients", "Clients", "clients"],
+    ["/admin", "Overview", "overview"], ["/admin/leads", "Leads", "leads"], ["/admin/brand", "Brand kit", "brand"], ["/admin/clients", "Clients", "clients"],
     ["/admin/requests", "Requests", "requests", data?.open_requests || null], ["/admin/catalog", "Catalog", "catalog"],
     ["/admin/messages", "Messages", "messages", data?.unread_messages || null],
   ];
@@ -51,6 +52,10 @@ export function AdminOverview() {
     <MailerStatus />
     </>
   );
+}
+
+export function AdminBrand() {
+  return <AdminBrandKit />;
 }
 
 export function AdminLeads() {

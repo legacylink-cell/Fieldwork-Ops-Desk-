@@ -1,0 +1,813 @@
+{
+ "files": [
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-ink.svg",
+   "label": "Wordmark with Ops desk, ink (SVG, outlined)",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 7958,
+   "preview": "logos/fieldwork-wordmark-ops-desk-ink.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-ink@1x.png",
+   "label": "Wordmark with Ops desk, ink, 1x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 19548,
+   "size": [
+    600,
+    108
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-ink@2x.png",
+   "label": "Wordmark with Ops desk, ink, 2x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 41177,
+   "size": [
+    1200,
+    215
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-ink@4x.png",
+   "label": "Wordmark with Ops desk, ink, 4x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 85425,
+   "size": [
+    2400,
+    430
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-paper.svg",
+   "label": "Wordmark with Ops desk, paper (SVG, outlined)",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 7958,
+   "preview": "logos/fieldwork-wordmark-ops-desk-paper.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-paper@1x.png",
+   "label": "Wordmark with Ops desk, paper, 1x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 23227,
+   "size": [
+    600,
+    108
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-paper@2x.png",
+   "label": "Wordmark with Ops desk, paper, 2x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 48255,
+   "size": [
+    1200,
+    215
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-paper@4x.png",
+   "label": "Wordmark with Ops desk, paper, 4x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 99262,
+   "size": [
+    2400,
+    430
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-vermilion.svg",
+   "label": "Wordmark with Ops desk, vermilion (SVG, outlined)",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 7958,
+   "preview": "logos/fieldwork-wordmark-ops-desk-vermilion.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-vermilion@1x.png",
+   "label": "Wordmark with Ops desk, vermilion, 1x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 22319,
+   "size": [
+    600,
+    108
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-vermilion@2x.png",
+   "label": "Wordmark with Ops desk, vermilion, 2x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 46359,
+   "size": [
+    1200,
+    215
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ops-desk-vermilion@4x.png",
+   "label": "Wordmark with Ops desk, vermilion, 4x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 95726,
+   "size": [
+    2400,
+    430
+   ],
+   "preview": "logos/fieldwork-wordmark-ops-desk-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ink.svg",
+   "label": "Wordmark only, ink (SVG, outlined)",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 4790,
+   "preview": "logos/fieldwork-wordmark-ink.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ink@1x.png",
+   "label": "Wordmark only, ink, 1x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 20889,
+   "size": [
+    600,
+    166
+   ],
+   "preview": "logos/fieldwork-wordmark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ink@2x.png",
+   "label": "Wordmark only, ink, 2x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 43668,
+   "size": [
+    1200,
+    333
+   ],
+   "preview": "logos/fieldwork-wordmark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-ink@4x.png",
+   "label": "Wordmark only, ink, 4x PNG",
+   "note": "Ink on transparent, for light backgrounds",
+   "bytes": 94027,
+   "size": [
+    2400,
+    665
+   ],
+   "preview": "logos/fieldwork-wordmark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-paper.svg",
+   "label": "Wordmark only, paper (SVG, outlined)",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 4790,
+   "preview": "logos/fieldwork-wordmark-paper.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-paper@1x.png",
+   "label": "Wordmark only, paper, 1x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 25963,
+   "size": [
+    600,
+    166
+   ],
+   "preview": "logos/fieldwork-wordmark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-paper@2x.png",
+   "label": "Wordmark only, paper, 2x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 53520,
+   "size": [
+    1200,
+    333
+   ],
+   "preview": "logos/fieldwork-wordmark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-paper@4x.png",
+   "label": "Wordmark only, paper, 4x PNG",
+   "note": "Paper on transparent, for dark backgrounds",
+   "bytes": 114343,
+   "size": [
+    2400,
+    665
+   ],
+   "preview": "logos/fieldwork-wordmark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-vermilion.svg",
+   "label": "Wordmark only, vermilion (SVG, outlined)",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 4790,
+   "preview": "logos/fieldwork-wordmark-vermilion.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-vermilion@1x.png",
+   "label": "Wordmark only, vermilion, 1x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 25526,
+   "size": [
+    600,
+    166
+   ],
+   "preview": "logos/fieldwork-wordmark-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-vermilion@2x.png",
+   "label": "Wordmark only, vermilion, 2x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 53200,
+   "size": [
+    1200,
+    333
+   ],
+   "preview": "logos/fieldwork-wordmark-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-wordmark-vermilion@4x.png",
+   "label": "Wordmark only, vermilion, 4x PNG",
+   "note": "Vermilion on transparent, accent use",
+   "bytes": 113206,
+   "size": [
+    2400,
+    665
+   ],
+   "preview": "logos/fieldwork-wordmark-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-ink.svg",
+   "label": "Square mark, ink tile (SVG)",
+   "note": "Use where the wordmark is too small: avatars, app icons",
+   "bytes": 305,
+   "preview": "logos/fieldwork-mark-ink.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-ink@1x.png",
+   "label": "Square mark, ink tile, 1x PNG",
+   "note": "",
+   "bytes": 1574,
+   "size": [
+    256,
+    256
+   ],
+   "preview": "logos/fieldwork-mark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-ink@2x.png",
+   "label": "Square mark, ink tile, 2x PNG",
+   "note": "",
+   "bytes": 2732,
+   "size": [
+    512,
+    512
+   ],
+   "preview": "logos/fieldwork-mark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-ink@4x.png",
+   "label": "Square mark, ink tile, 4x PNG",
+   "note": "",
+   "bytes": 6637,
+   "size": [
+    1024,
+    1024
+   ],
+   "preview": "logos/fieldwork-mark-ink@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-paper.svg",
+   "label": "Square mark, paper tile (SVG)",
+   "note": "Use where the wordmark is too small: avatars, app icons",
+   "bytes": 305,
+   "preview": "logos/fieldwork-mark-paper.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-paper@1x.png",
+   "label": "Square mark, paper tile, 1x PNG",
+   "note": "",
+   "bytes": 1553,
+   "size": [
+    256,
+    256
+   ],
+   "preview": "logos/fieldwork-mark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-paper@2x.png",
+   "label": "Square mark, paper tile, 2x PNG",
+   "note": "",
+   "bytes": 2724,
+   "size": [
+    512,
+    512
+   ],
+   "preview": "logos/fieldwork-mark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-paper@4x.png",
+   "label": "Square mark, paper tile, 4x PNG",
+   "note": "",
+   "bytes": 6625,
+   "size": [
+    1024,
+    1024
+   ],
+   "preview": "logos/fieldwork-mark-paper@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-vermilion.svg",
+   "label": "Square mark, vermilion tile (SVG)",
+   "note": "Use where the wordmark is too small: avatars, app icons",
+   "bytes": 305,
+   "preview": "logos/fieldwork-mark-vermilion.svg"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-vermilion@1x.png",
+   "label": "Square mark, vermilion tile, 1x PNG",
+   "note": "",
+   "bytes": 1459,
+   "size": [
+    256,
+    256
+   ],
+   "preview": "logos/fieldwork-mark-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-vermilion@2x.png",
+   "label": "Square mark, vermilion tile, 2x PNG",
+   "note": "",
+   "bytes": 2619,
+   "size": [
+    512,
+    512
+   ],
+   "preview": "logos/fieldwork-mark-vermilion@1x.png"
+  },
+  {
+   "group": "Logos",
+   "path": "logos/fieldwork-mark-vermilion@4x.png",
+   "label": "Square mark, vermilion tile, 4x PNG",
+   "note": "",
+   "bytes": 6527,
+   "size": [
+    1024,
+    1024
+   ],
+   "preview": "logos/fieldwork-mark-vermilion@1x.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/favicon-16.png",
+   "label": "16 x 16 PNG",
+   "note": "Favicon and app icon",
+   "bytes": 517,
+   "size": [
+    16,
+    16
+   ],
+   "preview": "icons/favicon-16.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/favicon-32.png",
+   "label": "32 x 32 PNG",
+   "note": "Favicon and app icon",
+   "bytes": 654,
+   "size": [
+    32,
+    32
+   ],
+   "preview": "icons/favicon-32.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/apple-touch-icon-180.png",
+   "label": "180 x 180 PNG",
+   "note": "Favicon and app icon",
+   "bytes": 1304,
+   "size": [
+    180,
+    180
+   ],
+   "preview": "icons/apple-touch-icon-180.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/icon-192.png",
+   "label": "192 x 192 PNG",
+   "note": "Favicon and app icon",
+   "bytes": 1324,
+   "size": [
+    192,
+    192
+   ],
+   "preview": "icons/icon-192.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/icon-512.png",
+   "label": "512 x 512 PNG",
+   "note": "Favicon and app icon",
+   "bytes": 2732,
+   "size": [
+    512,
+    512
+   ],
+   "preview": "icons/icon-512.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/favicon.ico",
+   "label": "favicon.ico (16, 32, 48)",
+   "note": "Browser tab icon",
+   "bytes": 2092,
+   "preview": "icons/favicon-32.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/favicon.svg",
+   "label": "favicon.svg",
+   "note": "Scalable browser icon",
+   "bytes": 305,
+   "preview": "icons/favicon.svg"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/avatar-1080-paper.png",
+   "label": "Social avatar 1080 x 1080, paper background",
+   "note": "Mark sits inside the centre circle, safe for round crops",
+   "bytes": 5732,
+   "size": [
+    1080,
+    1080
+   ],
+   "preview": "icons/avatar-1080-paper.png"
+  },
+  {
+   "group": "Icons",
+   "path": "icons/avatar-1080-ink.png",
+   "label": "Social avatar 1080 x 1080, ink background",
+   "note": "Mark sits inside the centre circle, safe for round crops",
+   "bytes": 5776,
+   "size": [
+    1080,
+    1080
+   ],
+   "preview": "icons/avatar-1080-ink.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/linkedin-company-1128x191.png",
+   "label": "Linkedin Company (1128 x 191)",
+   "note": "LinkedIn company cover. Logo overlaps bottom left on mobile.",
+   "bytes": 24360,
+   "size": [
+    1128,
+    191
+   ],
+   "preview": "social/linkedin-company-1128x191.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/safe-area-guides/linkedin-company-1128x191-guide.png",
+   "label": "Safe area guide: linkedin company",
+   "note": "Dashed box shows the safe area",
+   "bytes": 24609,
+   "size": [
+    1128,
+    191
+   ],
+   "preview": "social/safe-area-guides/linkedin-company-1128x191-guide.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/linkedin-personal-1584x396.png",
+   "label": "Linkedin Personal (1584 x 396)",
+   "note": "LinkedIn profile banner. Photo covers the bottom left.",
+   "bytes": 31423,
+   "size": [
+    1584,
+    396
+   ],
+   "preview": "social/linkedin-personal-1584x396.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/safe-area-guides/linkedin-personal-1584x396-guide.png",
+   "label": "Safe area guide: linkedin personal",
+   "note": "Dashed box shows the safe area",
+   "bytes": 31813,
+   "size": [
+    1584,
+    396
+   ],
+   "preview": "social/safe-area-guides/linkedin-personal-1584x396-guide.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/x-header-1500x500.png",
+   "label": "X Header (1500 x 500)",
+   "note": "X header. Avatar overlaps bottom left; top and bottom may crop.",
+   "bytes": 34222,
+   "size": [
+    1500,
+    500
+   ],
+   "preview": "social/x-header-1500x500.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/safe-area-guides/x-header-1500x500-guide.png",
+   "label": "Safe area guide: x header",
+   "note": "Dashed box shows the safe area",
+   "bytes": 34681,
+   "size": [
+    1500,
+    500
+   ],
+   "preview": "social/safe-area-guides/x-header-1500x500-guide.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/facebook-cover-1640x624.png",
+   "label": "Facebook Cover (1640 x 624)",
+   "note": "Facebook cover. Keep content in the centre, sides crop on mobile.",
+   "bytes": 40871,
+   "size": [
+    1640,
+    624
+   ],
+   "preview": "social/facebook-cover-1640x624.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/safe-area-guides/facebook-cover-1640x624-guide.png",
+   "label": "Safe area guide: facebook cover",
+   "note": "Dashed box shows the safe area",
+   "bytes": 41394,
+   "size": [
+    1640,
+    624
+   ],
+   "preview": "social/safe-area-guides/facebook-cover-1640x624-guide.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/youtube-banner-2560x1440.png",
+   "label": "Youtube Banner (2560 x 1440)",
+   "note": "YouTube banner. Only the centre 1546 x 423 shows on every device.",
+   "bytes": 63061,
+   "size": [
+    2560,
+    1440
+   ],
+   "preview": "social/youtube-banner-2560x1440.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/safe-area-guides/youtube-banner-2560x1440-guide.png",
+   "label": "Safe area guide: youtube banner",
+   "note": "Dashed box shows the safe area",
+   "bytes": 63678,
+   "size": [
+    2560,
+    1440
+   ],
+   "preview": "social/safe-area-guides/youtube-banner-2560x1440-guide.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/audit.png",
+   "label": "Share image: audit (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 19367,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/audit.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/automations.png",
+   "label": "Share image: automations (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 23079,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/automations.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/default.png",
+   "label": "Share image: default (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 22926,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/default.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/faq.png",
+   "label": "Share image: faq (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 38596,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/faq.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/home.png",
+   "label": "Share image: home (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 23351,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/home.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/pricing.png",
+   "label": "Share image: pricing (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 46132,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/pricing.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/roi-calculator.png",
+   "label": "Share image: roi calculator (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 22206,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/roi-calculator.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/services.png",
+   "label": "Share image: services (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 24568,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/services.png"
+  },
+  {
+   "group": "Social",
+   "path": "social/og/try.png",
+   "label": "Share image: try (1200 x 630)",
+   "note": "Used when a page is shared",
+   "bytes": 19699,
+   "size": [
+    1200,
+    630
+   ],
+   "preview": "social/og/try.png"
+  },
+  {
+   "group": "Colours",
+   "path": "colours/fieldwork-colour-sheet.png",
+   "label": "Colour sheet (PNG)",
+   "note": "HEX, RGB and CMYK for every brand colour",
+   "bytes": 135766,
+   "size": [
+    1600,
+    1490
+   ],
+   "preview": "colours/fieldwork-colour-sheet.png"
+  },
+  {
+   "group": "Colours",
+   "path": "colours/fieldwork-colours.json",
+   "label": "Colours (JSON)",
+   "note": "For design tools and scripts",
+   "bytes": 2441,
+   "preview": null
+  },
+  {
+   "group": "Colours",
+   "path": "colours/fieldwork-colours.css",
+   "label": "Colours (CSS variables)",
+   "note": "Paste into any stylesheet",
+   "bytes": 238,
+   "preview": null
+  },
+  {
+   "group": "Guidelines",
+   "path": "guidelines/fieldwork-type-sheet.png",
+   "label": "Type sheet (PNG)",
+   "note": "Gambarino, Schibsted Grotesk, IBM Plex Mono",
+   "bytes": 119198,
+   "size": [
+    1600,
+    1100
+   ],
+   "preview": "guidelines/fieldwork-type-sheet.png"
+  },
+  {
+   "group": "Guidelines",
+   "path": "guidelines/typography.txt",
+   "label": "Typography and font links (TXT)",
+   "note": "Official free download pages and licence notes",
+   "bytes": 752,
+   "preview": null
+  },
+  {
+   "group": "Guidelines",
+   "path": "guidelines/fieldwork-brand-guidelines.pdf",
+   "label": "Brand guidelines (PDF, 7 pages)",
+   "note": "Logo, colours, type, voice and image style",
+   "bytes": 217852,
+   "preview": null
+  },
+  {
+   "group": "Email signature",
+   "path": "email-signature/signature.html",
+   "label": "Email signature (HTML)",
+   "note": "For hello@fieldworkopsdesk.com",
+   "bytes": 1168,
+   "preview": null
+  },
+  {
+   "group": "Email signature",
+   "path": "email-signature/fieldwork-signature@2x.png",
+   "label": "Signature logo (PNG)",
+   "note": "Hosted on the public site for email clients",
+   "bytes": 9081,
+   "size": [
+    280,
+    40
+   ],
+   "preview": "email-signature/fieldwork-signature@2x.png"
+  },
+  {
+   "group": "Email signature",
+   "path": "email-signature/gmail-steps.txt",
+   "label": "Gmail setup steps (TXT)",
+   "note": "",
+   "bytes": 611,
+   "preview": null
+  }
+ ],
+ "zip_bytes": 1991593
+}

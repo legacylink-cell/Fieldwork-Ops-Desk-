@@ -44,6 +44,7 @@ from crm import router as crm_router, ensure_crm_indexes
 from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
 from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
 from connect import router as connect_router, public as connect_public, ensure_connect_indexes
+from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
 from inbound import imap_loop
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
@@ -580,6 +581,8 @@ app.include_router(triage_router)
 app.include_router(triage_admin)
 app.include_router(connect_router)
 app.include_router(leads_admin)
+app.include_router(brand_admin)
+app.include_router(brand_public)
 app.include_router(leads_public)
 app.include_router(connect_public)
 

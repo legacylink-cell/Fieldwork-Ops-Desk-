@@ -1,0 +1,18 @@
+{
+  "summary": "Phase 17 brand kit tested end to end. Backend: 23/23 pytest pass (the original test_phase17_brand.py plus a new extended suite). The suite checks that the groups exist, that every social PNG has the exact size in its name and in the manifest, that logo and icon SVGs are only <path> elements (no <text> or font references), that no text, svg, html, json, css or txt file contains an em dash, an en dash or 'Emergent', that the PDF has 7 pages, that typography.txt has the font links, that the icon set is complete, that all 73 manifest files download as attachments with byte sizes matching the manifest, that the public /email/fieldwork-signature@2x.png loads, that clients get 403 and anonymous users get 401 (including on share creation), that 5 path traversal variants return 404, that revoking an unknown token returns 404, and that the user's share token is still live. Frontend at 1920 wide: all 6 groups render with counts (36/9/19/3/3/3), 67 previews with 0 broken images, the signature preview logo loads, the ZIP and per-file downloads trigger, Copy signature shows its toast, and the Gmail steps are shown. Mobile at 390 wide: no horizontal scroll (scrollWidth 390); creating a share shows the link and a toast, the link downloads (200), and Turn off removes it and the link returns 404 after. The user token 8nAPxa... was left alone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_phase17_brand.py", "/app/backend/tests/test_phase17_brand_extended.py", "/app/test_reports/pytest/pytest_phase17.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "signature.html hardcodes https://fieldworkopsdesk.com/email/... The admin preview rewrites it to window.location.origin, but the copied HTML keeps the production URL, so the logo in pasted signatures only shows once the prod domain serves /email/. This is intended, but note it.",
+    "The share link shown in the UI uses window.location.origin. It is correct for whichever host the admin is on, so a link copied from the preview points at the preview host.",
+    "_manifest() re-reads manifest.json on every file request. That is fine at this size."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase17_brand_extended.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created one share link via the UI (9Xpsc5...), revoked it and then deleted it from db.brand_shares. Only the user's token 8nAPxaKwMUI0JfEGra9S3DrWumTbQDwT remains, active.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Brand kit lives at /admin/brand. The ZIP has root folder fieldwork-brand-kit/ with 74 entries (the 73 manifest files plus 1 extra). Do not revoke token 8nAPxaKwMUI0JfEGra9S3DrWumTbQDwT. Run both test_phase17_brand*.py files."
+}

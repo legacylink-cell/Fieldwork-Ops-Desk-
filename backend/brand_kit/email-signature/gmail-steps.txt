@@ -1,0 +1,10 @@
+Add the Fieldwork signature in Gmail
+
+1. In the Brand kit page, press Copy signature.
+2. In Gmail, open Settings (the gear), then See all settings.
+3. On the General tab, scroll to Signature and press Create new. Name it Fieldwork.
+4. Click in the signature box and paste (Ctrl+V or Cmd+V). Don't use paste as plain text.
+5. Under Signature defaults, choose Fieldwork for new emails and for replies, for hello@fieldworkopsdesk.com.
+6. Scroll down and press Save Changes. Send yourself a test email.
+
+The logo loads from fieldworkopsdesk.com/email/fieldwork-signature@2x.png, so it appears once the site is live.

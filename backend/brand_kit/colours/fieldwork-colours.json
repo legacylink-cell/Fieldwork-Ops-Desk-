@@ -1,0 +1,158 @@
+{
+  "note": "CMYK values are converted from screen colours. Ask your printer for a proof.",
+  "colours": [
+    {
+      "name": "Ink",
+      "token": "ink",
+      "hex": "#141312",
+      "rgb": [
+        20,
+        19,
+        18
+      ],
+      "cmyk": [
+        0,
+        5,
+        10,
+        92
+      ],
+      "use": "Text, wordmark, dark backgrounds"
+    },
+    {
+      "name": "Paper",
+      "token": "paper",
+      "hex": "#F3EEE4",
+      "rgb": [
+        243,
+        238,
+        228
+      ],
+      "cmyk": [
+        0,
+        2,
+        6,
+        5
+      ],
+      "use": "Main background"
+    },
+    {
+      "name": "Sheet",
+      "token": "sheet",
+      "hex": "#FBF8F3",
+      "rgb": [
+        251,
+        248,
+        243
+      ],
+      "cmyk": [
+        0,
+        1,
+        3,
+        2
+      ],
+      "use": "Cards and panels on paper"
+    },
+    {
+      "name": "Vermilion",
+      "token": "vermilion",
+      "hex": "#BF3A1D",
+      "rgb": [
+        191,
+        58,
+        29
+      ],
+      "cmyk": [
+        0,
+        70,
+        85,
+        25
+      ],
+      "use": "Accent: Ops desk mark, links, key numbers"
+    },
+    {
+      "name": "Vermilion bright",
+      "token": "vermilion-bright",
+      "hex": "#E5482B",
+      "rgb": [
+        229,
+        72,
+        43
+      ],
+      "cmyk": [
+        0,
+        69,
+        81,
+        10
+      ],
+      "use": "Accent on ink backgrounds"
+    },
+    {
+      "name": "Vermilion dark",
+      "token": "vermilion-dark",
+      "hex": "#A8321A",
+      "rgb": [
+        168,
+        50,
+        26
+      ],
+      "cmyk": [
+        0,
+        70,
+        85,
+        34
+      ],
+      "use": "Hover and pressed accent"
+    },
+    {
+      "name": "Ink 2",
+      "token": "ink-2",
+      "hex": "#5C564E",
+      "rgb": [
+        92,
+        86,
+        78
+      ],
+      "cmyk": [
+        0,
+        7,
+        15,
+        64
+      ],
+      "use": "Secondary text"
+    },
+    {
+      "name": "Ink 3",
+      "token": "ink-3",
+      "hex": "#6A6258",
+      "rgb": [
+        106,
+        98,
+        88
+      ],
+      "cmyk": [
+        0,
+        8,
+        17,
+        58
+      ],
+      "use": "Captions and labels"
+    },
+    {
+      "name": "Rule",
+      "token": "rule",
+      "hex": "#D4CBC0",
+      "rgb": [
+        212,
+        203,
+        192
+      ],
+      "cmyk": [
+        0,
+        4,
+        9,
+        17
+      ],
+      "use": "Hairlines and borders"
+    }
+  ]
+}

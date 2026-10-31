@@ -1,0 +1,18 @@
+Fieldwork typography
+
+Font files are not included. Download them from the official pages below.
+
+Gambarino
+  Use: Headlines and the wordmark. Always weight 400. Never bold, never italic.
+  Download: https://www.fontshare.com/fonts/gambarino
+  Licence: Free for personal and commercial use under the ITF Free Font License (Fontshare).
+
+Schibsted Grotesk
+  Use: Body text, buttons and forms. 400 for text, 600 for emphasis.
+  Download: https://fonts.google.com/specimen/Schibsted+Grotesk
+  Licence: Free under the SIL Open Font License 1.1.
+
+IBM Plex Mono
+  Use: Labels, kickers, numbers and the Ops desk mark. Uppercase with wide tracking.
+  Download: https://fonts.google.com/specimen/IBM+Plex+Mono
+  Licence: Free under the SIL Open Font License 1.1.

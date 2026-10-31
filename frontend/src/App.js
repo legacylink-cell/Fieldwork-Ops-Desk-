@@ -40,6 +40,7 @@ const adminMod = () => import("@/pages/Admin");
 const AdminLayout = named(adminMod, "AdminLayout");
 const AdminOverview = named(adminMod, "AdminOverview");
 const AdminLeads = named(adminMod, "AdminLeads");
+const AdminBrand = named(adminMod, "AdminBrand");
 const AdminClients = named(adminMod, "AdminClients");
 const AdminClientDetail = named(adminMod, "AdminClientDetail");
 const AdminRequests = named(adminMod, "AdminRequests");
@@ -132,6 +133,7 @@ function AppRoutes() {
         <Route path="admin" element={admin(<AdminLayout />)}>
           <Route index element={<AdminOverview />} />
           <Route path="leads" element={<AdminLeads />} />
+          <Route path="brand" element={<AdminBrand />} />
           <Route path="clients" element={<AdminClients />} />
           <Route path="clients/:cid" element={<AdminClientDetail />} />
           <Route path="requests" element={<AdminRequests />} />
