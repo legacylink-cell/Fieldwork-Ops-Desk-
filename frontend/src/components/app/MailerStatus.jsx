@@ -38,6 +38,32 @@ const Inbound = ({ inb, reload }) => {
   );
 };
 
+const SendTest = () => {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [last, setLast] = useState(null);
+  const loadLast = useCallback(() => http.get("/admin/mailer/last-send").then((r) => setLast(r.data)).catch(() => {}), []);
+  useEffect(() => { loadLast(); }, [loadLast]);
+  const send = async () => {
+    setBusy(true);
+    try { const { data } = await http.post("/admin/mailer/test"); setRes(data); loadLast(); }
+    catch (e) { setRes({ ok: false, error: errText(e) }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-5 border-t border-rule pt-4" data-testid="admin-mailer-send-test">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="kicker">Sending</p>
+        <span className="font-mono text-xs text-ink-2" data-testid="admin-mailer-last-ok">last sent OK: {when(last?.last_ok_at)}</span>
+        <button onClick={send} disabled={busy} className="btn-line !py-1.5 ml-auto" data-testid="admin-mailer-test-button">{busy ? "Sending…" : "Send test email"}</button>
+      </div>
+      {res && (res.ok
+        ? <p className="mt-3 text-sm" data-testid="admin-mailer-test-result">Sent to {res.to}. Message id {res.message_id}. Check that inbox.</p>
+        : <p className="err mt-3" data-testid="admin-mailer-test-result">Test email failed{res.to ? ` to ${res.to}` : ""}: {res.error}</p>)}
+      {last?.last_error && <p className="err mt-3" data-testid="admin-mailer-last-send-error">Last send error ({when(last.last_error_at)}{last.last_error_to ? `, to ${last.last_error_to}` : ""}): {last.last_error}</p>}
+    </div>
+  );
+};
+
 export const MailerStatus = () => {
   const [s, setS] = useState(null);
   const load = useCallback(() => http.get("/admin/mailer").then((r) => setS(r.data)).catch(() => setS({ error: "Couldn't load mailer status" })), []);
@@ -59,6 +85,7 @@ export const MailerStatus = () => {
         <Row k="SMTP configured" v={s.smtp_configured ? "yes" : "no"} />
       </ul>
       {(s.last_error || s.error) && <p className="err mt-4" data-testid="admin-mailer-error">Last error: {s.last_error || s.error}</p>}
+      <SendTest />
       {s.inbound && <Inbound inb={s.inbound} reload={load} />}
     </section>
   );

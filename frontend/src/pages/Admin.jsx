@@ -9,6 +9,8 @@ import { CrudList } from "@/components/app/CrudList";
 import { AdminPlanTools, activeToolCount } from "@/components/app/AdminPlanTools";
 import { StripeStatus } from "@/components/app/StripeStatus";
 import { MailerStatus } from "@/components/app/MailerStatus";
+import { AccountLookup } from "@/components/app/AccountLookup";
+import { DataSafety } from "@/components/app/DataSafety";
 import { ProdCleanup } from "@/components/app/ProdCleanup";
 import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
@@ -50,6 +52,8 @@ export function AdminOverview() {
     <StripeStatus />
     <ProdCleanup />
     <MailerStatus />
+    <AccountLookup />
+    <DataSafety />
     </>
   );
 }
@@ -77,9 +81,10 @@ export function AdminClients() {
           addLabel="Add client" emptyText="No clients yet." noActions
           renderRow={(r) => (
             <Link to={`/admin/clients/${r.user.id}`} className="group grid grid-cols-12 gap-3 items-baseline" data-testid={`admin-client-link-${r.user.id}`}>
-              <div className="col-span-12 sm:col-span-6 min-w-0"><p className="display text-2xl font-medium group-hover:text-vermilion transition-colors">{r.user.company || r.user.name || r.user.email}</p>
+              <div className="col-span-12 sm:col-span-6 min-w-0"><p className="display text-2xl font-medium group-hover:text-vermilion transition-colors">{r.user.company || r.user.name || r.user.email}{r.user.disabled_at ? <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.14em] px-2 py-0.5 border border-vermilion text-vermilion align-middle" data-testid={`admin-client-disabled-${r.user.id}`}>disabled</span>
+                  : r.user.suspended ? <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.14em] px-2 py-0.5 border border-ink align-middle" data-testid={`admin-client-paused-${r.user.id}`}>paused</span> : null}</p>
                 <p className="text-sm text-ink-2 break-all">{r.user.name} · {r.user.email}</p></div>
-              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{(() => { const n = activeToolCount(r.user); return n ? `${n} tool${n > 1 ? "s" : ""} active` : r.user.trial?.status === "running" && r.user.trial.ends_at > new Date().toISOString() ? `Trial · ends ${fmtDate(r.user.trial.ends_at)}` : "No tools"; })()}{r.user.suspended ? " · suspended" : ""}<br />{r.chats_used} chats</p>
+              <p className="col-span-4 sm:col-span-2 font-mono text-xs" data-testid={`admin-client-plan-${r.user.id}`}>{(() => { const n = activeToolCount(r.user); return n ? `${n} tool${n > 1 ? "s" : ""} active` : r.user.trial?.status === "running" && r.user.trial.ends_at > new Date().toISOString() ? `Trial · ends ${fmtDate(r.user.trial.ends_at)}` : "No tools"; })()}<br />{r.chats_used} chats</p>
               <p className="col-span-4 sm:col-span-2 figure">{num(r.totals.hours, 2)} h</p>
               <p className="col-span-4 sm:col-span-2 figure text-right">{money(r.totals.dollars)}</p>
             </Link>

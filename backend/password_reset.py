@@ -65,20 +65,37 @@ def reset_email(name: str, link: str) -> tuple:
     return html, text
 
 
-async def deliver(to: str, name: str, link: str) -> str:
+async def deliver(to: str, name: str, link: str, rid=None, retries=RETRY_DELAYS) -> tuple:
+    """Returns (message_id, error). The result is stored on the reset record so admins can see it."""
     html, text = reset_email(name, link)
-    for i, delay in enumerate((0,) + RETRY_DELAYS):
+    mid, err = "", ""
+    for i, delay in enumerate((0,) + tuple(retries)):
         await asyncio.sleep(delay)
         try:
             mid = await send_email(to=to, subject=SUBJECT, html=html, text=text, priority="auth")
             logger.info("Reset email accepted: %s", mid)
-            return mid
+            err = ""
+            break
         except MailError as e:
-            if not e.transient or i == len(RETRY_DELAYS):
+            err = str(e)
+            if not e.transient or i == len(retries):
                 logger.error("Reset email not sent: %s", e)
-                return ""
+                break
             logger.warning("Reset email busy, retrying (%s)", e)
-    return ""
+    if rid:
+        await db.password_resets.update_one({"_id": rid}, {"$set": {"sent_message_id": mid or None, "send_error": err or None,
+                                                                  "send_done_at": datetime.now(timezone.utc)}})
+    return mid, err
+
+
+async def issue_reset(user: dict, source: str = "self") -> tuple:
+    """Creates a fresh single-use token (older open ones are retired). Returns (reset record id, link)."""
+    now = datetime.now(timezone.utc)
+    token = secrets.token_urlsafe(32)
+    await db.password_resets.update_many({"user_id": user["_id"], "used_at": None}, {"$set": {"used_at": now, "superseded": True}})
+    res = await db.password_resets.insert_one({"token_hash": _hash(token), "user_id": user["_id"], "created_at": now,
+                                               "expires_at": now + TTL, "used_at": None, "source": source})
+    return res.inserted_id, f"{os.environ['PUBLIC_BASE_URL'].rstrip('/')}/reset-password?token={token}"
 
 
 class ForgotIn(BaseModel):
@@ -105,12 +122,8 @@ async def forgot(body: ForgotIn, request: Request):
         return {"message": MSG_SENT}
     user = await db.users.find_one({"email": email}, {"_id": 1, "name": 1})
     if user:
-        token = secrets.token_urlsafe(32)
-        await db.password_resets.update_many({"user_id": user["_id"], "used_at": None}, {"$set": {"used_at": now, "superseded": True}})
-        await db.password_resets.insert_one({"token_hash": _hash(token), "user_id": user["_id"], "created_at": now,
-                                             "expires_at": now + TTL, "used_at": None})
-        link = f"{os.environ['PUBLIC_BASE_URL'].rstrip('/')}/reset-password?token={token}"
-        task = asyncio.create_task(deliver(email, user.get("name") or "", link))
+        rid, link = await issue_reset(user)
+        task = asyncio.create_task(deliver(email, user.get("name") or "", link, rid))
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
     return {"message": MSG_SENT}

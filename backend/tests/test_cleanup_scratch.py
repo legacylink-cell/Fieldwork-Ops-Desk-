@@ -1,4 +1,4 @@
-"""Cleanup modes on a scratch copy of the preview data (never the preview DB itself)."""
+"""Cleanup on a throwaway database: only explicitly marked test data goes, real-looking accounts stay, deletes are soft."""
 import os
 import uuid
 
@@ -8,45 +8,60 @@ from pymongo import MongoClient
 import core  # noqa: F401  (loads .env)
 import cleanup
 
-OWNER = "hello@fieldworkopsdesk.com"
+OWNER = os.environ["OWNER_ADMIN_EMAIL"].lower()
 
 
 @pytest.fixture()
 def scratch():
     cli = MongoClient(os.environ["MONGO_URL"])
-    src, name = cli[os.environ["DB_NAME"]], f"cleanup_scratch_{uuid.uuid4().hex[:8]}"
-    dst = cli[name]
-    for c in src.list_collection_names():
-        docs = list(src[c].find())
-        if docs:
-            dst[c].insert_many(docs)
-    if not dst.users.find_one({"email": OWNER}):
-        dst.users.insert_one({"_id": "user_owner_t", "email": OWNER, "role": "admin"})
-    dst.users.insert_one({"_id": "user_real_t", "email": "owner.friend@gmail.com", "role": "client"})
-    dst.leads.insert_one({"email": "real.lead@gmail.com", "source": "audit"})
-    yield dst
+    name = f"cleanup_scratch_{uuid.uuid4().hex[:8]}"
+    db = cli[name]
+    db.users.insert_many([
+        {"_id": "u_owner", "email": OWNER, "role": "admin"},
+        {"_id": "u_seed", "email": "tom@haldenandsons.co", "role": "client"},
+        {"_id": "u_flag", "email": "someone@x.com", "role": "client", "is_test": True},
+        {"_id": "u_prev", "email": "tscheck-a@resend.dev", "role": "client", "created_env": "preview"},
+        {"_id": "u_real", "email": "design@mozeid.com", "company": "Demo LLC", "name": "Demo Live", "role": "client", "created_env": "production"},
+        {"_id": "u_legacy", "email": "pattern@example.com", "role": "client"},
+        {"_id": "u_prev_real", "email": "tscheck-b@resend.dev", "role": "client", "created_env": "preview", "trial": {"status": "running"}},
+    ])
+    db.projects.insert_many([{"_id": "p_seed", "client_id": "u_seed"}, {"_id": "p_real", "client_id": "u_real"}])
+    db.connect_settings.insert_one({"_id": "cs_real", "client_id": "u_real", "tag": "demollc-7a92a1"})
+    db.leads.insert_many([{"email": "lead@example.com", "source": "audit"}, {"email": "x@y.co", "attempt_id": "seed-demo"}])
+    db.demo_runs.insert_one({"ip": "1.2.3.4"})
+    yield db
     cli.drop_database(name)
 
 
-def test_default_mode_matches_test_users_keeps_real(scratch):
-    r = cleanup.run(scratch, apply=True)
+def test_default_removes_only_marked_test_data(scratch):
+    dry = cleanup.run(scratch)
+    assert {r["email"] for r in dry["remove_accounts"]} == {"tom@haldenandsons.co", "someone@x.com", "tscheck-a@resend.dev"}
+    assert [r["email"] for r in dry["kept_real"]] == ["tscheck-b@resend.dev"] and dry["kept_real"][0]["kept_because"] == ["trial"]
+    r = cleanup.run(scratch, apply=True, by="admin@test")
     emails = {u["email"] for u in scratch.users.find()}
-    assert OWNER in emails and "owner.friend@gmail.com" in emails
-    assert not any(e.endswith(("@resend.dev", "@example.com", "@fieldwork.co")) or "tscheck" in e for e in emails)
-    assert scratch.catalog.count_documents({}) == 11 and scratch.reports.count_documents({"sample": True}) >= 1
-    assert r["remaining"]["users"] == len(emails) - 1
+    assert {OWNER, "design@mozeid.com", "pattern@example.com", "tscheck-b@resend.dev"} == emails
+    assert scratch.projects.find_one({"_id": "p_real"}) and not scratch.projects.find_one({"_id": "p_seed"})
+    assert scratch.connect_settings.find_one({"_id": "cs_real"})
+    assert scratch.leads.find_one({"email": "lead@example.com"}) and not scratch.leads.find_one({"attempt_id": "seed-demo"})
+    assert scratch.demo_runs.count_documents({}) == 1
+    assert scratch.trash.count_documents({}) == r["total"] and scratch.trash.find_one({"doc._id": "u_seed", "by": "admin@test"})
+    log = scratch.safety_log.find_one({"event": "cleanup"})
+    assert log["mode"] == "default" and log["by"] == "admin@test"
     assert cleanup.run(scratch)["total"] == 0
 
 
-def test_full_reset_leaves_only_owner_catalog_sample(scratch):
-    live_stripe = {"_id": "webhook:acct_x:live", "endpoint_id": "we_x"}
-    scratch.stripe_config.insert_one(live_stripe)
-    dry = cleanup.run(scratch, everything=True)
-    assert dry["counts"]["users"] == scratch.users.count_documents({"email": {"$ne": OWNER}}) and not dry["applied"]
+def test_real_signals_always_kept(scratch):
+    scratch.users.update_one({"_id": "u_flag"}, {"$set": {"last_login_at": "2026-10-30T00:00:00Z"}})
+    scratch.touchpoints.insert_one({"email": "tom@haldenandsons.co"})
+    dry = cleanup.run(scratch)
+    kept = {r["email"]: r["kept_because"] for r in dry["kept_real"]}
+    assert kept["someone@x.com"] == ["has signed in"] and kept["tom@haldenandsons.co"] == ["lead touchpoint"]
+
+
+def test_full_reset_blocked_in_production(scratch, monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    with pytest.raises(PermissionError):
+        cleanup.run(scratch, apply=True, everything=True)
+    monkeypatch.setenv("APP_ENV", "preview")
     r = cleanup.run(scratch, apply=True, everything=True)
-    assert [u["email"] for u in scratch.users.find()] == [OWNER]
-    assert all(v == 0 for v in r["remaining"].values()), r["remaining"]
-    assert scratch.catalog.count_documents({}) == 11 and scratch.reports.count_documents({"sample": True}) >= 1
-    assert scratch.reports.count_documents({"sample": {"$ne": True}}) == 0
-    assert scratch.stripe_config.find_one({"_id": "webhook:acct_x:live"}) and not scratch.stripe_config.find_one({"_id": {"$regex": ":test$"}})
-    assert cleanup.run(scratch, everything=True)["total"] == 0
+    assert [u["email"] for u in scratch.users.find()] == [OWNER] and scratch.trash.count_documents({"mode": "full"}) == r["total"]

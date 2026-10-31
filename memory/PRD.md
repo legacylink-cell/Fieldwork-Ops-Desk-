@@ -142,3 +142,16 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Owner may forward from hello@ into drafts/reviews/leads, and into support when the subject is a manual forward (Fwd:/Fw:); our own outgoing mail carries X-Fieldwork-Mail: 1 and stays ignored.
 - Admin email card: Inbox reading status, last check, last error, 24h counts per route, "Check inbox now" (POST /api/admin/inbound/check?reprocess=true).
 - Footer credit: "Managed by Mo Studio".
+
+## Data-safety incident and fixes (2026-10-31)
+- Cause: live client design@mozeid.com (Demo LLC) was removed when an admin ran Admin > Production cleanup. Most likely the old full reset, which hard-deleted every non-owner user and their data. No in-app copy exists.
+- Cleanup now removes only explicitly marked test data (fixed seed-email list, is_test, created_env != production). Real-looking accounts are always kept (verified, signed in, trial, free access, paid tool, payment, lead touchpoint). The dry run lists accounts to remove and accounts kept. The full reset is preview only (403 in production).
+- All removals are soft: `trash` collection with a 30-day TTL, a Restore button in the Cleanup panel and Look up account, and `safety_log` entries (admin, time, mode, emails).
+- The startup safeguard only disables the fixed seed list. Admin Clients shows DISABLED or PAUSED badges. Login has a distinct disabled-account message.
+- Admin: Look up account (status, last login, trash, last reset result, Send password reset with the real result, Restore), Send test email with the last send error, and a Data safety card (append-only `deploy_log` of counts per server start, drops highlighted).
+- Users are stamped with created_env and last_login_at.
+- Tests: backend/tests/test_cleanup_scratch.py and test_phase20_data_safety.py (30 pass). Test report: iteration_27.
+
+## Backlog
+- P0 Phase 18 Admin KPI dashboard (/app/memory/product/phase18/requirement.md). ON HOLD until root confirms the data-safety republish.
+

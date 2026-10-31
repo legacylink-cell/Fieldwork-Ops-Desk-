@@ -1,3 +1,4 @@
+import os
 from typing import List, Optional, Literal, Type
 
 from pydantic import BaseModel, Field, create_model
@@ -24,10 +25,12 @@ class User(BaseDocument):
     email_verified: Optional[bool] = None
     trial: Optional[dict] = None
     suspended: bool = False
+    disabled_at: Optional[str] = None
     tools_model: str = "Claude Sonnet 5.5"
     chat_limit_override: Optional[int] = None
     email_limit_override: Optional[int] = None
     test_timing: bool = False
+    created_env: str = Field(default_factory=lambda: os.environ.get("APP_ENV", "preview").strip().lower())
     created_at: str
 
 

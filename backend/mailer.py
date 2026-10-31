@@ -2,6 +2,7 @@ import os
 import re
 import ipaddress
 import logging
+from datetime import datetime, timezone
 from html import escape
 from html.parser import HTMLParser
 from typing import Optional
@@ -10,7 +11,7 @@ from urllib.parse import urlparse
 import httpx
 
 import core  # noqa: F401  (loads .env)
-from core import env
+from core import env, db
 import smtp_mailer as smtp
 
 logger = logging.getLogger("fieldwork.mailer")
@@ -112,11 +113,22 @@ def render_html(body: str, company: str, unsub_url: str) -> str:
             '</td></tr></table>')
 
 
-async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None, idempotency_key: Optional[str] = None,
-                     text: Optional[str] = None, from_name: Optional[str] = None, priority: Optional[str] = None,
-                     headers: Optional[dict] = None) -> str:
-    """Returns the provider message id or raises MailError(reason). from_name shows a client's business name as the sender.
-    Mailer priority: Google Workspace SMTP > direct Resend > managed service."""
+async def send_email(**kw) -> str:
+    """Returns the provider message id or raises MailError(reason). Records the last send result for the admin email card."""
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        mid = await _send_email(**kw)
+    except MailError as e:
+        await db.mailer_state.update_one({"_id": "send"}, {"$set": {"last_error": str(e)[:300], "last_error_at": now, "last_error_to": kw.get("to")}}, upsert=True)
+        raise
+    await db.mailer_state.update_one({"_id": "send"}, {"$set": {"last_ok_at": now}}, upsert=True)
+    return mid
+
+
+async def _send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None, idempotency_key: Optional[str] = None,
+                      text: Optional[str] = None, from_name: Optional[str] = None, priority: Optional[str] = None,
+                      headers: Optional[dict] = None) -> str:
+    """from_name shows a client's business name as the sender. Mailer priority: Google Workspace SMTP > direct Resend > managed service."""
     try:
         _assert_safe_email(subject, html)
     except ValueError as e:

@@ -1,0 +1,32 @@
+{
+  "summary": "Phase 20 data-safety: backend 27/27 pytest passed (lookup, reset, mailer test/last-send, restore disabled + from trash with related project, data-safety counts/deploys/events, 401 anon / 403 client on all 7 new endpoints, seed allowlist import check + throwaway-DB match check, cleanup.run(apply=True) soft delete on a throwaway DB). Verified that each backend restart adds one deploy_log row (5 -> 6). UI on /admin: Send test email worked (real message id), last send error shows the real 422, Look up account works (found / none / disabled -> Restore -> re-enabled), Data safety card shows 6 log rows. /admin/clients shows DISABLED and PAUSED badges. No sideways scroll at 390px. Found and fixed one UI bug: the reset result was never shown.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/admin/data-safety counts.disabled_clients / admin list badge", "issue": "These count or badge on disabled_at alone. Lookup's 'disabled' needs suspended AND disabled_at. After a manual unsuspend that leaves disabled_at set, these disagree."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AccountLookup.jsx reset()", "issue": "FIXED: after POST /admin/accounts/reset it called look(), which runs setSent(null), so admin-lookup-reset-result never appeared (the send result was hidden). It now refreshes the lookup without clearing the result. Verified: 'Reset email failed: Email service rejected the send (422)...' appears.", "selector": "[data-testid=admin-lookup-reset-result]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin Data safety card at 390px", "issues": ["The deploy table scrolls sideways inside its card (overflow-x-auto). The page itself does not scroll sideways, but at 390px the Clients/Disabled/Leads columns are hidden until the user swipes."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase20_data_safety.py", "/app/test_reports/pytest/phase20.xml"],
+  "action_items": [
+    "Optional: make the 'disabled' definition the same everywhere (disabled_at vs suspended+disabled_at).",
+    "Optional: on mobile, show the data-safety deploy rows as stacked lines instead of a sideways-scrolling table."
+  ],
+  "critical_code_review_comments": [
+    "seed.test_account_query is a pure $in allowlist minus the owner. Confirmed it does not match design@mozeid.com (Demo LLC/Demo Live) or tscheck emails.",
+    "cleanup.TEST_EMAIL is still pattern based (tscheck, @example.com, .example, @resend.dev, @fieldwork.co, @x.com). It is admin-triggered and soft-deleted now, but '@x.com$' could match a real client domain. Consider removing it.",
+    "record_deploy only compares with the previous start, so a slow drop spread over many starts shows as several small drops. That is fine, just worth knowing.",
+    "The mailer last-send card shows last_error even when last_ok_at is newer. The admin-mailer-last-ok element exists, so this is fine, but it could say that the error is older than the last success."
+  ],
+  "updated_files": ["/app/frontend/src/components/app/AccountLookup.jsx", "/app/backend/tests/test_phase20_data_safety.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% after fix (1 bug fixed)"},
+  "seed_data_creation": "Temporary tscheck-ui-disabled/paused@example.com users and tscheck trash batches were created and then deleted. Throwaway DBs tscheck_seedq_db and tscheck_cleanup_db were dropped. Cleanup was never run on test_database. One backend restart was done to verify the deploy log.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest backend/tests/test_phase20_data_safety.py. Resets to tom@haldenandsons.co return ok:false with a real 422 (undeliverable recipient), which is expected. The mailer test to hello@ succeeded with a message id. Passwords for admin and tom were not changed."
+}

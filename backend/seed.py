@@ -145,23 +145,25 @@ async def seed_owner_admin():
     logger.info("Created owner admin account")
 
 
-KNOWN_TEST_EMAILS = ("admin@fieldwork.co", "tom@haldenandsons.co", "maya@northsidedental.co", "sam@brightlinebikes.co",
-                     "delivered+juniper@resend.dev")
-TEST_KEYS = ("ADMIN_EMAIL", "DEMO_CLIENT_EMAIL", "NORTHSIDE_EMAIL", "BRIGHTLINE_EMAIL", "JUNIPER_EMAIL")
+from cleanup import SEED_EMAILS as KNOWN_TEST_EMAILS  # noqa: E402
 
 
 def test_account_query() -> dict:
+    """Explicit allowlist of the old seed accounts only. Never pattern-based and never env-driven, so a real client can't match."""
     owner = os.environ["OWNER_ADMIN_EMAIL"].lower()
-    emails = {e.lower() for e in KNOWN_TEST_EMAILS} | {os.environ[k].lower() for k in TEST_KEYS if os.environ.get(k)}
-    return {"email": {"$ne": owner}, "$or": [{"email": {"$in": sorted(emails - {owner})}}, {"email": {"$regex": r"tscheck|@resend\.dev$", "$options": "i"}}]}
+    return {"email": {"$in": sorted({e.lower() for e in KNOWN_TEST_EMAILS} - {owner})}}
 
 
 async def disable_test_accounts():
-    """Disable (never delete) known test/demo accounts: no admin role, no password, suspended, sessions revoked."""
+    """Disable (never delete) the known old seed accounts: no admin role, no password, suspended, sessions revoked."""
     q = test_account_query() | {"$and": [{"$or": [{"role": "admin"}, {"password_hash": {"$exists": True}}, {"suspended": {"$ne": True}}]}]}
-    r = await db.users.update_many(q, {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
-                                       "$unset": {"password_hash": ""}, "$inc": {"token_version": 1}})
-    logger.warning("Disabled %d test/demo accounts", r.modified_count)
+    hit = [u["email"] async for u in db.users.find(q, {"email": 1})]
+    if not hit:
+        return
+    r = await db.users.update_many({"email": {"$in": hit}}, {"$set": {"role": "client", "suspended": True, "disabled_at": now_iso()},
+                                                         "$unset": {"password_hash": ""}, "$inc": {"token_version": 1}})
+    await db.safety_log.insert_one({"at": now_iso(), "event": "disabled_seed_accounts", "emails": hit})
+    logger.warning("Disabled %d old seed accounts: %s", r.modified_count, hit)
 
 
 async def owner_claimed() -> bool:

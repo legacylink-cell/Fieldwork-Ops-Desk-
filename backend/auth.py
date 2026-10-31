@@ -21,6 +21,7 @@ LOCKOUT_WINDOW = timedelta(minutes=15)
 MSG_EXISTS = "An account with this email already exists"
 MSG_SHORT = "Use at least 8 characters"
 MSG_BAD_LOGIN = "Email or password is incorrect"
+MSG_DISABLED = "This account has been disabled. Email hello@fieldworkopsdesk.com and we'll sort it out."
 
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -164,7 +165,7 @@ async def login(body: LoginIn, request: Request, response: Response):
         raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     doc = await db.users.find_one({"email": email})
     if doc and IS_PROD and doc.get("suspended") and doc.get("disabled_at"):
-        doc = None
+        raise HTTPException(403, MSG_DISABLED)
     if not doc or not doc.get("password_hash") or not verify_password(body.password, doc["password_hash"]):
         count = (att or {}).get("count", 0) + 1
         update = {"count": count, "updated_at": now.isoformat()}
@@ -173,6 +174,7 @@ async def login(body: LoginIn, request: Request, response: Response):
         await db.login_attempts.update_one({"identifier": ident}, {"$set": update}, upsert=True)
         raise HTTPException(401, MSG_BAD_LOGIN)
     await db.login_attempts.delete_one({"identifier": ident})
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": {"last_login_at": now.isoformat()}})
     user = User.from_mongo(doc)
     return AuthOut(user=user, access_token=issue_tokens(response, user.id, doc.get("token_version", 0)))
 

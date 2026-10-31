@@ -46,6 +46,7 @@ from triage import router as triage_router, admin as triage_admin, triage_loop, 
 from connect import router as connect_router, public as connect_public, ensure_connect_indexes
 from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
+from account_admin import router as account_admin_router, record_deploy, ensure_safety_indexes
 from inbound import imap_loop, inbound_status, imap_configured, _poll_and_record
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
@@ -581,6 +582,7 @@ app.include_router(triage_router)
 app.include_router(triage_admin)
 app.include_router(connect_router)
 app.include_router(leads_admin)
+app.include_router(account_admin_router)
 app.include_router(brand_admin)
 app.include_router(brand_public)
 app.include_router(leads_public)
@@ -705,8 +707,8 @@ def _cleanup(user, apply: bool, mode: str = "default"):
         db_ = sync[os.environ["DB_NAME"]]
         owner = {"is_owner": user.email == os.environ["OWNER_ADMIN_EMAIL"].lower(), "owner_email": os.environ["OWNER_ADMIN_EMAIL"].lower()}
         if apply:
-            return run(db_, apply=True, everything=mode == "full") | owner
-        return {"default": run(db_), "full": run(db_, everything=True)} | owner
+            return run(db_, apply=True, everything=mode == "full", by=user.email) | owner
+        return {"default": run(db_), **({} if IS_PROD else {"full": run(db_, everything=True)})} | owner
     finally:
         sync.close()
 
@@ -724,6 +726,8 @@ async def prod_cleanup_apply(body: CleanupIn, user=Depends(require_admin)):
         raise HTTPException(404, "Not Found")
     if user.email != os.environ["OWNER_ADMIN_EMAIL"].lower():
         raise HTTPException(403, f"Only {os.environ['OWNER_ADMIN_EMAIL']} can run the cleanup")
+    if body.mode == "full" and IS_PROD:
+        raise HTTPException(403, "The full reset is switched off in production. Only marked test data can be removed here.")
     if body.confirm.strip() != PHRASES[body.mode]:
         raise HTTPException(422, f'Type "{PHRASES[body.mode]}" to confirm')
     r = await asyncio.to_thread(_cleanup, user, True, body.mode)
@@ -790,6 +794,8 @@ async def on_startup():
     await ensure_triage_indexes()
     await ensure_smtp_indexes()
     await init_storage()
+    await ensure_safety_indexes()
+    await record_deploy(BUILD)
     await run_seeds()
     scheduler.extra.append(invoice_tick)
     scheduler.extra.append(appt_tick)

@@ -87,7 +87,7 @@ async def client_row(u: User) -> ClientRow:
 
 @router.get("/clients", response_model=List[ClientRow], response_model_by_alias=False)
 async def list_clients():
-    users = [User.from_mongo(d) for d in await db.users.find({"role": "client", "disabled_at": {"$exists": False}}).sort("created_at", -1).to_list(1000)]
+    users = [User.from_mongo(d) for d in await db.users.find({"role": "client"}).sort("created_at", -1).to_list(1000)]
     return await asyncio.gather(*(client_row(u) for u in users))
 
 
