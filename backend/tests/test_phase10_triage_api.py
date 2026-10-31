@@ -125,7 +125,7 @@ def test_inject_ignored_cases(adm):
 def test_inject_unmatched(adm):
     mid = f"un{uuid.uuid4().hex}@x"
     r = inject(adm, raw(mid, to="support+nobody-0000@fieldworkopsdesk.com"))
-    assert r == {"action": "unmatched", "label": "Fieldwork Triage/Unmatched"}
+    assert r == {"action": "unmatched", "route": "unmatched", "label": "Fieldwork Triage/Unmatched"}
     assert any(u["message_id"] == mid for u in adm.get(f"{BASE}/admin/triage/unmatched").json())
 
 
@@ -142,7 +142,7 @@ def test_forwarding_confirmation(adm, ns):
 def test_bounce_dsn_stops_lead(adm, ns):
     cid = ns.get(f"{BASE}/auth/me").json()["id"]
     lid, sid, omid = "TEST_lead_" + uuid.uuid4().hex[:8], "TEST_send_" + uuid.uuid4().hex[:8], f"orig-{uuid.uuid4().hex}@fieldworkopsdesk.com"
-    mongo(f'db.seq_leads.insertOne({{_id:"{lid}", client_id:"{cid}", email:"nobody@nowhere.example", status:"Active", name:"TEST"}});'
+    mongo(f'db.seq_leads.insertOne({{_id:"{lid}", client_id:"{cid}", email:"nobody@nowhere.example", status:"Active", name:"TEST", unsub_token:"{lid}"}});'
           f'db.seq_sends.insertOne({{_id:"{sid}", client_id:"{cid}", lead_id:"{lid}", step:0, status:"Sent", message_id:"{omid}"}})')
     try:
         dsn = (f"Message-ID: <dsn{uuid.uuid4().hex}@google.com>\r\nFrom: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\r\nTo: hello@fieldworkopsdesk.com\r\n"

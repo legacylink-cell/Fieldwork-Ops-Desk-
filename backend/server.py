@@ -46,7 +46,7 @@ from triage import router as triage_router, admin as triage_admin, triage_loop, 
 from connect import router as connect_router, public as connect_public, ensure_connect_indexes
 from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
-from inbound import imap_loop
+from inbound import imap_loop, inbound_status, imap_configured, _poll_and_record
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
 
@@ -591,7 +591,23 @@ app.include_router(connect_public)
 async def admin_mailer():
     s = await mailer_status()
     imap = await db.mailer_state.find_one({"_id": "imap"}) or {}
-    return {**s, "imap_last_poll": imap.get("last_poll"), "imap_error": imap.get("last_error")}
+    return {**s, "imap_last_poll": imap.get("last_poll"), "imap_error": imap.get("last_error"), "inbound": await inbound_status()}
+
+
+@app.post("/api/admin/inbound/check", dependencies=[Depends(require_admin)])
+async def admin_inbound_check(reprocess: bool = True):
+    """Poll the mailbox now. With reprocess, mail from the last 14 days that was skipped or unmatched is tried again (duplicates are ignored)."""
+    if not imap_configured():
+        raise HTTPException(409, "Inbox reading isn't set up. Add IMAP_USER and IMAP_PASSWORD in Secrets, then try again.")
+    try:
+        res = await _poll_and_record(reprocess=reprocess)
+    except Exception as e:
+        raise HTTPException(502, f"Couldn't check the inbox: {type(e).__name__}: {str(e)[:200]}")
+    by = {}
+    for r in res:
+        k = r.get("route") or r.get("action") or "other"
+        by[k] = by.get(k, 0) + 1
+    return {"processed": len(res), "by_route": by, "status": await inbound_status()}
 app.include_router(chatbot_router)
 app.include_router(widget_router)
 app.include_router(demo_router)

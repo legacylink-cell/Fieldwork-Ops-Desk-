@@ -124,6 +124,8 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str
     name = (from_name or EMAIL_FROM_NAME).replace("<", "").replace(">", "").replace('"', "").strip()[:80] or EMAIL_FROM_NAME
     kw = dict(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
     hdrs = {k: v for k, v in (headers or {}).items() if k in ("In-Reply-To", "References") and v}
+    threading = bool(hdrs)
+    hdrs["X-Fieldwork-Mail"] = "1"  # lets the inbox reader recognise (auto-forwarded) copies of our own mail
     if smtp.configured() and not smtp.auth_blocked():
         await smtp.reserve(priority or smtp.priority_of(idempotency_key))
         try:
@@ -139,7 +141,7 @@ async def send_email(*, to: str, subject: str, html: str, reply_to: Optional[str
             raise
     if env("RESEND_API_KEY") and env("EMAIL_FROM_ADDRESS"):
         return await _send_resend(**kw, headers=hdrs)
-    if hdrs:
+    if threading:
         logger.info("Managed mailer has no custom headers; sending without threading headers")
     return await _send_managed(**kw)
 

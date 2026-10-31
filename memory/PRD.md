@@ -136,3 +136,9 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 ## Phase 17: Brand kit (2026-10-31)
 - scripts/build_brand_kit.py renders 73 files from the real fonts (HarfBuzz-shaped outlines, same geometry in SVG and PNG): logos (wordmark +/- OPS DESK, mark; ink/paper/vermilion; SVG + 1x/2x/4x), icons/favicons/avatars, 5 social banners + safe-area guides, OG copies, colour sheet/JSON/CSS, type sheet + font links, 7-page guidelines PDF, Gmail signature (public logo at /email/fieldwork-signature@2x.png).
 - backend/brand.py admin-only manifest/file/zip endpoints + revocable 7-day ZIP share links (brand_shares). Frontend AdminBrand.jsx at /admin/brand.
+
+## Live inbox fix (2026-10-31)
+- inbound.py scans INBOX by date (14 days), not UNSEEN; picks unread or plus-tag mail via header-only FETCH; per-message claims in inbound_seen (replica-safe); routes recorded; reprocess retries ignored/unmatched incl. Unmatched label.
+- Owner may forward from hello@ into drafts/reviews/leads, and into support when the subject is a manual forward (Fwd:/Fw:); our own outgoing mail carries X-Fieldwork-Mail: 1 and stays ignored.
+- Admin email card: Inbox reading status, last check, last error, 24h counts per route, "Check inbox now" (POST /api/admin/inbound/check?reprocess=true).
+- Footer credit: "Managed by Mo Studio".

@@ -1,0 +1,21 @@
+{
+  "summary": "Tested the inbound poller fix (scan by date, plus-tag header FETCH, per-message claims, owner forwarding into drafts/reviews/leads), the admin inbound endpoints, the Admin Overview Inbox reading card and the footer credit. Required suites test_phase10_mail_mock.py, test_phase13_connect.py and test_phase13_edge.py: 27/27 passed. New test_phase19_inbound_admin.py: 7/7 passed. It covers the GET /api/admin/mailer inbound block, POST /api/admin/inbound/check (409 with a plain message, 401 anonymous, 403 client), the owner hello@ forward via inject creating Drafter inbox and Review inbox items, and hello@ to support+ still ignored as 'own address'. UI: the admin-inbound-status card shows 'NOT SET UP', all 6 counts at 0, last checked 'never' and a disabled Check inbox now button; at 390px there is no sideways scroll. The footer reads 'Managed by Mo Studio' and links to https://mozeid.com/ (target _blank) on /, /pricing, /faq and /about at desktop and 390px. No bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_phase19_inbound_admin.py", "/app/backend/tests/test_phase10_mail_mock.py", "/app/backend/tests/test_phase13_connect.py", "/app/backend/tests/test_phase13_edge.py", "/app/test_reports/pytest/iter26.xml"],
+  "action_items": [
+    "Optional: delete 3 leftover test users from an earlier iteration (user_p13ui6b5c7f, user_p13uibb0f8f, user_p13uid8e163, emails tscheck-p13ui-*@example.com) and their data."
+  ],
+  "critical_code_review_comments": [
+    "inbound.py scan(): when Message-ID is missing, the claim key falls back to 'uid-<n>'. UIDs are only unique within one mailbox, so in reprocess mode an INBOX message and an Unmatched-label message with the same UID could share a claim key. Consider 'uid-<box>-<n>'.",
+    "counts_24h only counts IMAP-polled mail (inbound_seen). Mail sent through the admin inject path is not counted, so the card stays at 0 in preview. That is expected, but worth knowing.",
+    "Forwarding confirmations and bounces are stored under the routes 'forwarding_confirmation' and 'bounce', which are outside the 6 counts the UI shows. Harmless, but those messages never appear on the card.",
+    "When the Check inbox now button is disabled there is no tooltip saying why. The 'not set up' badge next to it covers this."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase19_inbound_admin.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "test_phase19 creates a temporary comped client (user_p19*) plus inject items and removes them on teardown. Cleanup verified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Real IMAP is not configured in preview, so inbound/check returns 409 and inbound.configured is false. The poller logic is covered by the FakeImap tests in test_phase10_mail_mock.py. The inject path is POST /api/admin/triage/inject. The Drafter and Review inbox APIs are GET /api/portal/connect/inbox/{drafts|reviews}; match on item id, because message_id isn't returned. pytest.ini adds -n/xdist, so don't pass -p no:xdist."
+}

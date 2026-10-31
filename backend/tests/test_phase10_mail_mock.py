@@ -136,8 +136,8 @@ def test_not_configured_uses_managed():
 class FakeImap:
     capabilities = (b"IMAP4REV1", b"X-GM-EXT-1")
 
-    def __init__(self, msgs):
-        self.msgs, self.calls = msgs, []
+    def __init__(self, msgs, seen=()):
+        self.msgs, self.calls, self.seen = msgs, [], set(seen)
 
     def login(self, u, p):
         self.calls.append(("login", u))
@@ -149,6 +149,12 @@ class FakeImap:
         self.calls.append((cmd, *args))
         if cmd == "SEARCH":
             return "OK", [b" ".join(self.msgs.keys())]
+        if cmd == "FETCH" and "HEADER.FIELDS" in args[1]:
+            out = []
+            for u in args[0].split(b","):
+                flags = b"\\Seen" if u in self.seen else b""
+                out += [(b"1 (UID " + u + b" FLAGS (" + flags + b") BODY[HEADER.FIELDS (MESSAGE-ID TO)] {100}", self.msgs[u].split(b"\r\n\r\n")[0] + b"\r\n\r\n"), b")"]
+            return "OK", out
         if cmd == "FETCH":
             return "OK", [(b"1 (UID 1 BODY[] {100}", self.msgs[args[0]]), b")"]
         return "OK", [b""]
@@ -172,7 +178,7 @@ def test_imap_poll_files_under_labels_and_is_idempotent():
         assert ("STORE", b"8", "+FLAGS", "(\\Seen)") in fake.calls
         fake2 = FakeImap({b"7": raw})
         res2 = run(inbound.poll_once(inbound.ImapReader(lambda: fake2)))
-        assert res2[0]["action"] == "unmatched"
+        assert res2 == [] and ("STORE", b"7", "+X-GM-LABELS", '("Fieldwork Triage/Unmatched")') in fake2.calls
         assert run(inbound.db.triage_unmatched.count_documents({"message_id": "abc@x"})) == 1
 
 
@@ -210,7 +216,45 @@ def test_resend_passes_headers_managed_does_not():
         return Resp()
     with mock.patch.dict(os.environ, env), mock.patch("httpx.AsyncClient.post", fake_post):
         assert run(mailer.send_email(to="x@example.com", subject="Re: A", html="<p>h</p>", headers=THREAD)) == "re-1"
-    assert captured["json"]["headers"] == THREAD
+    assert captured["json"]["headers"] == {**THREAD, "X-Fieldwork-Mail": "1"}
     with mock.patch.dict(os.environ, {k: "" for k in ENV}), mock.patch("mailer._send_managed", mock.AsyncMock(return_value="m-3")) as mg:
         run(mailer.send_email(to="x@example.com", subject="Re: A", html="<p>h</p>", headers=THREAD))
     assert "headers" not in mg.call_args.kwargs
+
+
+@mock.patch.dict(os.environ, ENV)
+def test_read_mail_to_plus_address_is_still_processed_and_reprocess_retries():
+    import inbound
+    inbound.db = __import__("core").db
+    tag = "nomatch-" + os.urandom(3).hex()
+    seen_routed = f"Message-ID: <seen-{tag}@x>\r\nFrom: Owner <hello@fieldworkopsdesk.com>\r\nTo: drafts+{tag}@fieldworkopsdesk.com\r\nSubject: Fwd: Quote\r\n\r\nPlease draft".encode()
+    seen_plain = f"Message-ID: <plain-{tag}@x>\r\nFrom: A <a@example.com>\r\nTo: hello@fieldworkopsdesk.com\r\nSubject: Hi\r\n\r\nJust mail".encode()
+    fake = FakeImap({b"21": seen_routed, b"22": seen_plain}, seen={b"21", b"22"})
+    try:
+        res = run(inbound.poll_once(inbound.ImapReader(lambda: fake)))
+        assert [r["action"] for r in res] == ["unmatched"] and res[0]["route"] == "unmatched"
+        assert not any(c[:2] == ("FETCH", b"22") for c in fake.calls)
+        again = run(inbound.poll_once(inbound.ImapReader(lambda: FakeImap({b"21": seen_routed}, seen={b"21"}))))
+        assert again == []
+        retried = run(inbound.poll_once(inbound.ImapReader(lambda: FakeImap({b"21": seen_routed}, seen={b"21"})), reprocess=True))
+        assert [r["action"] for r in retried][:1] == ["unmatched"]
+        st = run(inbound.inbound_status())
+        assert st["counts_24h"]["unmatched"] >= 1
+    finally:
+        run(inbound.db.inbound_seen.delete_many({"_id": {"$regex": tag}}))
+        run(inbound.db.connect_unmatched.delete_many({"message_id": {"$regex": tag}})) if hasattr(inbound.db, "connect_unmatched") else None
+        run(inbound.db.triage_unmatched.delete_many({"message_id": {"$regex": tag}}))
+
+
+@mock.patch.dict(os.environ, ENV)
+def test_owner_manual_forward_to_support_is_not_ignored_but_our_own_mail_is():
+    import inbound
+    inbound.db = __import__("core").db
+    tag = "nomatch-" + os.urandom(3).hex()
+    fwd = f"Message-ID: <fwd-{tag}@x>\r\nFrom: Owner <hello@fieldworkopsdesk.com>\r\nTo: support+{tag}@fieldworkopsdesk.com\r\nSubject: Fwd: Broken bike\r\n\r\nHelp".encode()
+    ours = f"Message-ID: <ours-{tag}@x>\r\nFrom: Fieldwork <hello@fieldworkopsdesk.com>\r\nTo: support+{tag}@fieldworkopsdesk.com\r\nX-Fieldwork-Mail: 1\r\nSubject: Fwd: Daily digest\r\n\r\nDigest".encode()
+    try:
+        assert run(inbound.ingest(fwd))["action"] == "unmatched"
+        assert run(inbound.ingest(ours)) == {"action": "ignored", "reason": "own address"}
+    finally:
+        run(inbound.db.triage_unmatched.delete_many({"message_id": {"$regex": tag}}))
