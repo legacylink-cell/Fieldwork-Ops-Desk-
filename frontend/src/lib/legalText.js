@@ -15,6 +15,7 @@ export const PRIVACY = {
         "Chatbot conversations: messages exchanged with chat assistants on our site and on our clients' sites, plus any contact details a visitor chooses to share.",
         "Follow-up email recipients: names, emails and companies of the leads our clients enrol in follow-up sequences, with delivery, reply and unsubscribe status.",
         "Basic technical data: IP address, browser type and request logs, used for security and to keep the service working.",
+        "We count page views in total (the day, the page and a number) to understand how many people visit the site. This uses no cookies and stores nothing that identifies you.",
       ],
     ]],
     ["How we use it", [

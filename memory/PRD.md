@@ -159,5 +159,5 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Backend kpis.py: GET /api/admin/kpis, GET /api/admin/kpis.csv, public POST /api/visit (cookie-less daily page-load counter, bots, signed-in users and private paths skipped). Aggregates are cached for 5 min (refresh=true rebuilds). Excluded: admin, own-domain, disabled, is_test, and in prod non-production accounts. Production counts livemode payments only.
 - New counters: events.py (kpi_events: checkout_error, cap_hit, ai_fail, bounce; mail_stats daily sent/failed). Payments ledger adds kind failed and cancel.
 - Tests: backend/tests/test_phase18_kpis.py (39 pass). Test report: iteration_28.
-- Privacy: flagged to root that the visit count may need a line (current wording covers request logs for security only).
+- Privacy: approved visit-count line added under "Basic technical data" in /privacy (effective date unchanged).
 
