@@ -43,7 +43,7 @@ export const StripeStatus = () => {
   if (!s) return <p className="kicker mt-8">Loading Stripe status…</p>;
   const live = s.mode === "live";
   return (
-    <section className="mt-10 border border-ink bg-sheet p-5 sm:p-7" data-testid="admin-stripe-status">
+    <section id="stripe" className="mt-10 border border-ink bg-sheet p-5 sm:p-7 scroll-mt-24" data-testid="admin-stripe-status">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <p className="kicker">Stripe</p>

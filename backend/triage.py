@@ -144,6 +144,8 @@ async def process(doc: dict, m: dict) -> dict:
     if not tool_active(doc, SLUG) or doc.get("suspended"):
         return {"action": "unmatched"}
     if await over_cap(doc):
+        from events import note
+        await note("cap_hit", slug=SLUG, client_id=doc["_id"])
         await db.triage_msgs.insert_one({**rec, "status": "Over limit", "processed": False, "category": "", "priority": "", "summary": "", "draft": ""})
         return {"action": "over_cap", "id": rec["_id"]}
     rec |= {"status": "Open", "processed": True, **await classify(doc, m)}

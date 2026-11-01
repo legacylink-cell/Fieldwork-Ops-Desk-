@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { http, errText, money, money2, num, fmtDate, fmtMonth } from "@/lib/api";
 import { Shell, AppHead, useLoader } from "@/components/app/AppShell";
@@ -11,6 +11,7 @@ import { StripeStatus } from "@/components/app/StripeStatus";
 import { MailerStatus } from "@/components/app/MailerStatus";
 import { AccountLookup } from "@/components/app/AccountLookup";
 import { DataSafety } from "@/components/app/DataSafety";
+import { AdminKpis } from "@/components/app/AdminKpis";
 import { ProdCleanup } from "@/components/app/ProdCleanup";
 import { SalesStrip } from "@/components/app/SalesStrip";
 import { TempPassword } from "@/components/app/TempPassword";
@@ -25,7 +26,7 @@ export function AdminLayout() {
   const fetcher = useMemo(() => get("/admin/overview"), []);
   const { data, reload } = useLoader(fetcher);
   const tabs = [
-    ["/admin", "Overview", "overview"], ["/admin/leads", "Leads", "leads"], ["/admin/brand", "Brand kit", "brand"], ["/admin/clients", "Clients", "clients"],
+    ["/admin", "Overview", "overview"], ["/admin/kpis", "KPIs", "kpis"], ["/admin/leads", "Leads", "leads"], ["/admin/brand", "Brand kit", "brand"], ["/admin/clients", "Clients", "clients"],
     ["/admin/requests", "Requests", "requests", data?.open_requests || null], ["/admin/catalog", "Catalog", "catalog"],
     ["/admin/messages", "Messages", "messages", data?.unread_messages || null],
   ];
@@ -35,6 +36,14 @@ export function AdminLayout() {
 
 export function AdminOverview() {
   const { overview } = useOutletContext();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return undefined;
+    let n = 0, t;
+    const go = () => { const el = document.getElementById(hash.slice(1)); if (el) el.scrollIntoView({ block: "start" }); else if (n++ < 30) t = setTimeout(go, 100); };
+    go();
+    return () => clearTimeout(t);
+  }, [hash]);
   const cells = overview && [["Leads", overview.leads, "/admin/leads", "leads"], ["Clients", overview.clients, "/admin/clients", "clients"],
     ["Open requests", overview.open_requests, "/admin/requests", "open-requests"], ["Unread messages", overview.unread_messages, "/admin/messages", "unread"]];
   return (
@@ -56,6 +65,10 @@ export function AdminOverview() {
     <DataSafety />
     </>
   );
+}
+
+export function AdminKpisPage() {
+  return <AdminKpis />;
 }
 
 export function AdminBrand() {

@@ -182,6 +182,8 @@ async def llm(model_label: str, system: str, prompt: str, timeout: float = 40) -
         return str(await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout))
     except Exception as e:
         logger.warning("Tool model call failed (%s): %s", model_label, e)
+        from events import note
+        await note("ai_fail", where="tools", model=model_label, error=type(e).__name__)
         raise HTTPException(503, FAILED)
 
 

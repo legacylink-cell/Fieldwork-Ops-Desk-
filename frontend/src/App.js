@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Layout } from "@/components/site/Layout";
 import { ScrollToTop } from "@/components/site/ScrollToTop";
+import { VisitCounter } from "@/components/site/VisitCounter";
 import { AuthProvider } from "@/context/AuthContext";
 import { RequireRole } from "@/components/auth/Auth";
 import Home from "@/pages/Home";
@@ -41,6 +42,7 @@ const AdminLayout = named(adminMod, "AdminLayout");
 const AdminOverview = named(adminMod, "AdminOverview");
 const AdminLeads = named(adminMod, "AdminLeads");
 const AdminBrand = named(adminMod, "AdminBrand");
+const AdminKpisPage = named(adminMod, "AdminKpisPage");
 const AdminClients = named(adminMod, "AdminClients");
 const AdminClientDetail = named(adminMod, "AdminClientDetail");
 const AdminRequests = named(adminMod, "AdminRequests");
@@ -132,6 +134,7 @@ function AppRoutes() {
         </Route>
         <Route path="admin" element={admin(<AdminLayout />)}>
           <Route index element={<AdminOverview />} />
+          <Route path="kpis" element={<AdminKpisPage />} />
           <Route path="leads" element={<AdminLeads />} />
           <Route path="brand" element={<AdminBrand />} />
           <Route path="clients" element={<AdminClients />} />
@@ -151,6 +154,7 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <VisitCounter />
       <AuthProvider>
         <Toaster
           position="bottom-left"

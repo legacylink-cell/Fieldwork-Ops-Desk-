@@ -12,6 +12,7 @@ import httpx
 
 import core  # noqa: F401  (loads .env)
 from core import env, db
+from events import count_mail
 import smtp_mailer as smtp
 
 logger = logging.getLogger("fieldwork.mailer")
@@ -120,8 +121,11 @@ async def send_email(**kw) -> str:
         mid = await _send_email(**kw)
     except MailError as e:
         await db.mailer_state.update_one({"_id": "send"}, {"$set": {"last_error": str(e)[:300], "last_error_at": now, "last_error_to": kw.get("to")}}, upsert=True)
+        if not e.transient:
+            await count_mail(False)
         raise
     await db.mailer_state.update_one({"_id": "send"}, {"$set": {"last_ok_at": now}}, upsert=True)
+    await count_mail(True)
     return mid
 
 

@@ -152,6 +152,8 @@ async def handle_bounce(b: dict) -> dict:
             await stop_lead(lead["_id"], "Bounced", reason)
             hit.append("lead-by-address")
     await db.bounces.insert_one({**b, "matched": hit, "at": now_iso()})
+    from events import note
+    await note("bounce", matched=hit)
     return {"action": "bounce", "recipient": b["recipient"], "matched": hit}
 
 

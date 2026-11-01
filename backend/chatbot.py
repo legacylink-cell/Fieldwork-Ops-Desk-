@@ -255,8 +255,12 @@ async def answer(model_label: str, system: str, prompt: str, visitor_text: str) 
     chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"bot-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
     try:
         raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=25)
-    except asyncio.TimeoutError:
-        raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
+    except Exception as e:
+        from events import note
+        await note("ai_fail", where="chatbot", model=model_label, error=type(e).__name__)
+        if isinstance(e, asyncio.TimeoutError):
+            raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
+        raise
     raw = str(raw).strip()
     reply, lead = raw, None
     try:

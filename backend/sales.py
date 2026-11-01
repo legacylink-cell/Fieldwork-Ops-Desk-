@@ -52,6 +52,21 @@ async def record_refunds(ch: dict, event_created=None):
         await _upsert(f"ref:charge:{ch['id']}", base | {"amount": ch["amount_refunded"], "created": _iso(event_created)})
 
 
+async def record_failed_payment(inv: dict, uid):
+    if not inv.get("id"):
+        return
+    await _upsert(f"fail:{inv['id']}", {"kind": "failed", "client_id": uid, "livemode": bool(inv.get("livemode")),
+                                        "currency": (inv.get("currency") or "usd").lower(), "amount": inv.get("amount_due") or 0,
+                                        "created": _iso(inv.get("created"))})
+
+
+async def record_cancel(uid: str, slug: str, sub: dict):
+    """One cancellation per subscription, valued at the tool's monthly price (MRR lost)."""
+    await _upsert(f"cancel:{sub['id']}", {"kind": "cancel", "client_id": uid, "tool": slug, "livemode": bool(sub.get("livemode")),
+                                          "currency": "usd", "amount": round(BY_SLUG[slug]["monthly"] * 100),
+                                          "created": _iso(sub.get("ended_at") or sub.get("canceled_at"))})
+
+
 def _month_start_utc(now: datetime) -> str:
     local = now.astimezone(TZ)
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()

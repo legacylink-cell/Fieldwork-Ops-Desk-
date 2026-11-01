@@ -153,5 +153,11 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Tests: backend/tests/test_cleanup_scratch.py and test_phase20_data_safety.py (30 pass). Test report: iteration_27.
 
 ## Backlog
-- P0 Phase 18 Admin KPI dashboard (/app/memory/product/phase18/requirement.md). ON HOLD until root confirms the data-safety republish.
+
+## Phase 18: Admin KPI dashboard (2026-11-01)
+- Admin > KPIs (/admin/kpis): period picker (7d, 30d default, 90d, this month, all time) with comparisons vs the previous equal period and sparklines. Sections: Growth (visits, new leads, audits started/completed/rate, demo runs, sign-ups, verified, booked calls, lead sources), Funnel, Sales (Sales strip rules), Tools (11 rows), Operations health (vermilion alert cards with fix links to /admin#email or /admin#stripe).
+- Backend kpis.py: GET /api/admin/kpis, GET /api/admin/kpis.csv, public POST /api/visit (cookie-less daily page-load counter, bots, signed-in users and private paths skipped). Aggregates are cached for 5 min (refresh=true rebuilds). Excluded: admin, own-domain, disabled, is_test, and in prod non-production accounts. Production counts livemode payments only.
+- New counters: events.py (kpi_events: checkout_error, cap_hit, ai_fail, bounce; mail_stats daily sent/failed). Payments ledger adds kind failed and cancel.
+- Tests: backend/tests/test_phase18_kpis.py (39 pass). Test report: iteration_28.
+- Privacy: flagged to root that the visit count may need a line (current wording covers request logs for security only).
 

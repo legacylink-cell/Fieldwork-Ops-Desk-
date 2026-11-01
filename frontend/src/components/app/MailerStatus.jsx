@@ -71,7 +71,7 @@ export const MailerStatus = () => {
   if (!s) return <p className="kicker mt-8">Loading email status…</p>;
   const pct = s.cap ? Math.round((s.today / s.cap) * 100) : 0;
   return (
-    <section className="mt-10 border border-ink bg-sheet p-5 sm:p-7" data-testid="admin-mailer-status">
+    <section id="email" className="mt-10 border border-ink bg-sheet p-5 sm:p-7 scroll-mt-24" data-testid="admin-mailer-status">
       {s.warn && <p className="mb-4 bg-vermilion text-sheet px-4 py-3 text-sm" data-testid="admin-mailer-warning">Email sending is at {pct}% of today's {s.cap.toLocaleString()} limit. Lower-priority emails will wait until tomorrow.</p>}
       {s.auth_failed && <p className="mb-4 err" data-testid="admin-mailer-auth-failed">Email login failed. Check the app password.</p>}
       <div className="flex flex-wrap items-center gap-3">

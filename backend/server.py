@@ -47,6 +47,7 @@ from connect import router as connect_router, public as connect_public, ensure_c
 from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
 from account_admin import router as account_admin_router, record_deploy, ensure_safety_indexes
+from kpis import router as kpis_router, public as kpis_public, ensure_kpi_indexes
 from inbound import imap_loop, inbound_status, imap_configured, _poll_and_record
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
@@ -583,6 +584,8 @@ app.include_router(triage_admin)
 app.include_router(connect_router)
 app.include_router(leads_admin)
 app.include_router(account_admin_router)
+app.include_router(kpis_router)
+app.include_router(kpis_public)
 app.include_router(brand_admin)
 app.include_router(brand_public)
 app.include_router(leads_public)
@@ -795,6 +798,7 @@ async def on_startup():
     await ensure_smtp_indexes()
     await init_storage()
     await ensure_safety_indexes()
+    await ensure_kpi_indexes()
     await record_deploy(BUILD)
     await run_seeds()
     scheduler.extra.append(invoice_tick)

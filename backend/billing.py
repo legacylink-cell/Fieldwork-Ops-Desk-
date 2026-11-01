@@ -91,6 +91,8 @@ async def enforce_trial_cap(doc: dict, slug: str):
     if in_trial(doc, slug):
         key = TRIAL_UNITS[slug][0]
         if await tool_usage(doc, slug) >= TRIAL_CAPS[slug][key]:
+            from events import note
+            await note("cap_hit", slug=slug, client_id=doc["_id"])
             raise HTTPException(402, cap_msg(slug))
 
 
@@ -134,6 +136,9 @@ async def apply_sub(uid: str, sub) -> dict:
     doc = await db.users.find_one({"_id": uid})
     if entitlement(doc, slug).get("source") == "comp" and status == "inactive":
         return doc
+    if status == "inactive" and ((doc.get("tools") or {}).get(slug) or {}).get("status") in ("active", "canceling", "payment_issue"):
+        from sales import record_cancel
+        await record_cancel(uid, slug, sub)
     await db.users.update_one({"_id": uid}, {"$set": {
         f"tools.{slug}": {"status": status, "source": "stripe", "sub_id": sub["id"], "stripe_status": st,
                           "period_end": _period_end(sub), "discounted": bool(sub.get("discounts") or sub.get("discount")),
@@ -304,6 +309,8 @@ async def _note_checkout_error(uid: str, tool: str, e: Exception):
     logger.error("Checkout failed for %s/%s: %s", uid, tool, reason)
     await db.stripe_config.update_one({"_id": "last_checkout_error"}, {"$set": {
         "at": now_iso(), "tool": tool, "user_id": uid, "reason": reason, "type": type(e).__name__}}, upsert=True)
+    from events import note
+    await note("checkout_error", tool=tool, client_id=uid, reason=reason[:200] if isinstance(reason, str) else None)
 
 
 @router.post("/checkout")
@@ -475,6 +482,9 @@ async def stripe_webhook(request: Request):
             if t == "invoice.paid":
                 from sales import record_invoice_paid
                 await record_invoice_paid(obj, await _uid_for(obj))
+            else:
+                from sales import record_failed_payment
+                await record_failed_payment(obj, await _uid_for(obj))
             sid = obj.get("subscription") or ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
             if sid:
                 sub = await _s(stripe.Subscription.retrieve, sid)

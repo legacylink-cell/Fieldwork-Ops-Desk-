@@ -1,0 +1,36 @@
+{
+  "summary": "Phase 18 Admin KPI dashboard tested end to end. Backend: 39/39 pytest pass (run serially with -n 0 and also under xdist). Covered auth (anon 401, client 403, bad period 422), shape for all 5 periods (6 sections, 11 tool rows, key/label/help/display/change/trend/alert on every metric, no em/en dashes, build about 0.1-0.26s), seeded correctness for JRN-262 (20 exact deltas on 30d: signups 3, verified 2, audits started 2/completed 2 (sample report left out), booked 1, demo 1, leads first-seen 5, visits 7, new paying 2, revenue 7000c = payments minus refund, refunds 1000c, failed 1, cancellations 1, checkout failures 1, ai failures 1, bounces 1, per-source counts, funnel trials +1 / paid +2, review-replies cap hits +1). Admin role and disabled_at users, plus their touchpoints, payments and cap hits, were left out, and a livemode:true payment was ignored in preview. Funnel % is correct and shows 'n/a' when the previous step is 0 (unit test). Health alerts: checkout -> /admin#stripe, inbox not set up -> /admin#email, unmatched inbound -> /admin#email, failed sends over 5% -> /admin#email. Cache: the same updated_at comes back without refresh and refresh=true rebuilds. CSV values equal the JSON display strings for every metric and tool row. POST /api/visit: 204, counts only a normal browser UA, skips Googlebot/HeadlessChrome/curl/empty UA, skips access_token/refresh_token cookies and private paths, strips query strings, stores only _id/n/paths, returns 422 for path over 300 chars. UI: /admin/kpis has every requested testid, 30d is the default, Updated time and Preview data badge show, help toggle works, switching to 7d recomputes the scope and comparisons, Export CSV downloads, Refresh works, Fix it (/admin#email) scrolls to the Email card on Overview, there is no sideways scroll at 390px and no em/en dashes in visible copy. The real browser VisitCounter (Safari UA) posted /pricing (query stripped) and /faq, did not post /login, and the counts landed in visits_daily. Regression: the Overview still shows the Sales strip, Stripe, Email card with Send test email, Look up account and Data safety, and Cleanup stays hidden in preview. KPI MRR $301 matches the Sales strip MRR. All seed data was cleaned up (users/touchpoints/reports/payments/kpi_events/inbound_seen/mail_stats increments/visits_daily).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/kpis (visits prev window)", "issue": "Visits are stored as daily buckets dated local midnight, but prev() needs t >= pstart, and pstart is usually not midnight (start - (now - start)). The first partial day of the previous window is dropped, so the visits comparison slightly undercounts the previous period."},
+      {"endpoint": "GET /api/admin/kpis (checkout_failures)", "issue": "kpi_events checkout_error is not filtered by excluded client_ids, unlike cap_hit. A checkout failure from an admin/test account still counts and raises the alert."},
+      {"endpoint": "GET /api/admin/kpis (refunds)", "issue": "Refund payment docs have no client_id, so refunds on excluded accounts are still subtracted. This matches the Sales strip rules but conflicts with REQ-809 in principle."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin KPIs metric cards", "issues": ["The help text opened by the '?' toggle renders inline beside the label (for example 'SIGN-UPS ? New client accounts created.'), which looks cramped. It would read better as a block below the label.", "On the vermilion alert cards (e.g. Last inbox check) the small label/kicker uses a vermilion-ish tint on a vermilion background, which is low contrast. Use the sheet/white tone."]},
+      {"screen": "Admin (preview)", "issues": ["Console shows 404s from /api/admin/prod-cleanup in preview. This is expected because Cleanup is hidden, but it adds console noise."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase18_kpis.py", "/app/test_reports/pytest/phase18.xml"],
+  "action_items": [
+    "Optional: align the visits previous-window comparison with day buckets (compare the bucket date to pstart's local date)",
+    "Optional: filter checkout_error kpi_events by excluded client_ids",
+    "Optional: move the KPI help text below the label, and raise label contrast on vermilion alert cards"
+  ],
+  "critical_code_review_comments": [
+    "The frontend CSV filename (fieldwork-kpis-7d.csv) drops the server's date suffix. Minor.",
+    "growth(): `tq | {'email': ...}` overrides the domain $not regex. The later endswith(dom) check makes up for it, but the query is misleading.",
+    "The review request's testid kpi-tool-pine-ridge-preview-1--91glv40b-trial looks like a templating slip. The real ids are kpi-tool-{slug}-trial/-paying/-free/-actions/-caps, and all 11 are present."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase18_kpis.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary tscheck-p18-* docs were inserted and then deleted. visits_daily and mail_stats increments were reverted. The visits_daily doc created by the real-UA browser test was deleted (the collection was empty before).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run backend/tests/test_phase18_kpis.py with -n 0 (pytest.ini sets xdist loadscope). The seeded tests compare refresh=true snapshots before and after. Playwright headless UA is (correctly) not counted by /api/visit, so use a browser context with a normal UA to test VisitCounter. Inbox is not set up in preview, so the inbox alert is always on."
+}
