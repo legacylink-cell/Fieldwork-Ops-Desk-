@@ -84,7 +84,7 @@ const Leads = ({ seq, reloadSeq }) => {
   };
   return (
     <Block n="03" title="Enrolled leads" testid="followups-leads" right={<button onClick={load} className="font-mono text-xs underline underline-offset-4" data-testid="followups-leads-refresh">Refresh</button>}>
-      <p className="mb-4 text-sm text-ink-2">New chatbot leads join automatically while the sequence is On. Add others by hand.</p>
+      <p className="mb-4 text-sm text-ink-2">New chatbot leads join while the sequence is On and "Enroll new leads" is switched on in the lead connector below. Add others by hand.</p>
       <form onSubmit={add} className="grid grid-cols-1 sm:grid-cols-4 gap-3 sm:items-end">
         <div><label htmlFor="l-name" className="label">Name</label><input id="l-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="field !text-base" data-testid="followups-lead-name" /></div>
         <div><label htmlFor="l-email" className="label">Email</label><input id="l-email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className="field !text-base" data-testid="followups-lead-email" /></div>

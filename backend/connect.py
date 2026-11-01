@@ -99,7 +99,7 @@ async def capture_lead(doc: dict, f: dict, source: str, conversation_id: str = "
             await db.inbound_leads.update_one({"_id": old["_id"]}, {"$set": {**upd, "updated_at": now}, "$push": {"history": entry}})
             lead = await db.inbound_leads.find_one({"_id": old["_id"]})
             if lead["status"] in ("New", "Not enrolled") and not lead.get("seq_lead_id"):
-                lead = await _enroll(doc, st, lead, chatbot)
+                lead = await _enroll(doc, st, lead, chatbot, new=False)
             return lead
     status = "New" if key else "Needs review"
     if key and in_trial(doc, "lead-follow-up"):
@@ -119,11 +119,18 @@ async def capture_lead(doc: dict, f: dict, source: str, conversation_id: str = "
     return lead
 
 
-async def _enroll(doc: dict, st: dict, lead: dict, chatbot: bool = False) -> dict:
+FOLLOWUPS_OFF = "Automatic follow-ups are off"
+
+
+async def _enroll(doc: dict, st: dict, lead: dict, chatbot: bool = False, new: bool = True, manual: bool = False) -> dict:
+    """Chatbot leads follow the same "Start follow-ups automatically" switch as every other source. Manual enroll ignores the switch."""
     from sequences import enroll
     source = lead.get("source") or "Web"
-    wanted = st.get("auto_enroll") or chatbot
-    if not wanted:
+    if not (st.get("auto_enroll") or manual):
+        if chatbot and new:
+            upd = {"status": "Not enrolled", "enroll_error": FOLLOWUPS_OFF}
+            await db.inbound_leads.update_one({"_id": lead["_id"]}, {"$set": upd})
+            return {**lead, **upd}
         return lead
     seq = await db.sequences.find_one({"client_id": doc["_id"], **({"_id": _oid(st["sequence_id"])} if st.get("sequence_id") else {})})
     reason = ""
@@ -132,8 +139,6 @@ async def _enroll(doc: dict, st: dict, lead: dict, chatbot: bool = False) -> dic
     elif not seq:
         reason = "No follow-up sequence set up yet."
     elif not seq.get("on"):
-        if chatbot and not st.get("auto_enroll"):
-            return lead
         reason = "Your follow-up sequence is Off."
     elif await db.seq_leads.find_one({"client_id": doc["_id"], "email": lead["email"]}, {"_id": 1}):
         reason = "Already in your follow-ups, not enrolled again."
@@ -423,6 +428,8 @@ class ConnectOut(BaseModel):
     crm_connected: bool
     thank_you_url: str
     sequence_on: bool
+    sequence_name: Optional[str] = None
+    chatbot_leads: str = "off"
     forwarding: dict
     trial_used: int
     trial_cap: int
@@ -430,14 +437,15 @@ class ConnectOut(BaseModel):
 
 async def connect_out(doc: dict) -> ConnectOut:
     st = await settings_of(doc)
-    seq = await db.sequences.find_one({"client_id": doc["_id"]}, {"on": 1})
+    seq = await db.sequences.find_one({"client_id": doc["_id"], **({"_id": _oid(st["sequence_id"])} if st.get("sequence_id") else {})}, {"on": 1, "name": 1})
     trial = in_trial(doc, "lead-follow-up")
     used = await db.inbound_leads.count_documents({"client_id": doc["_id"], **({"created_at": {"$gte": doc["trial"]["started_at"]}} if trial else {})})
     return ConnectOut(access=lead_access(doc), trial=trial, web_url=f"{env('PUBLIC_BASE_URL').rstrip('/')}/api/leads/in/{st['token']}",
                       lead_email=address("leads", st["tag"]), drafts_email=address("drafts", st["tag"]), reviews_email=address("reviews", st["tag"]),
                       auto_enroll=st.get("auto_enroll", False), crm_push=st.get("crm_push", False),
                       crm_connected=bool(await db.crm_conn.find_one({"_id": doc["_id"]}, {"_id": 1})), thank_you_url=st.get("thank_you_url", ""),
-                      sequence_on=bool(seq and seq.get("on")), forwarding=st.get("forwarding") or {}, trial_used=used, trial_cap=TRIAL_LEADS)
+                      sequence_on=bool(seq and seq.get("on")), sequence_name=(seq or {}).get("name") or ("Follow-ups" if seq else None),
+                      chatbot_leads="no_sequence" if not seq else "on" if st.get("auto_enroll") else "off", forwarding=st.get("forwarding") or {}, trial_used=used, trial_cap=TRIAL_LEADS)
 
 
 async def me(user: User = Depends(require_client)) -> dict:
@@ -478,6 +486,22 @@ async def regenerate(doc: dict = Depends(me)):
 @router.get("/leads", response_model=List[LeadOut])
 async def list_leads(doc: dict = Depends(me)):
     return [lead_out(d) for d in await db.inbound_leads.find({"client_id": doc["_id"]}).sort("created_at", -1).to_list(1000)]
+
+
+@router.post("/leads/{lid}/enroll", response_model=LeadOut)
+async def enroll_lead(lid: str, doc: dict = Depends(me)):
+    """Manual enroll from a lead row. Works whether or not automatic follow-ups are on."""
+    d = await db.inbound_leads.find_one({"_id": lid, "client_id": doc["_id"]})
+    if not d:
+        raise HTTPException(404, "Lead not found")
+    if d.get("seq_lead_id"):
+        raise HTTPException(409, "This lead is already in your follow-ups.")
+    if d["status"] == "Over trial limit":
+        raise HTTPException(402, "This lead is over the trial limit of 50 leads. Buy Lead Follow-Up to enroll it.")
+    out = await _enroll(doc, await settings_of(doc), d, manual=True)
+    if out.get("status") != "Enrolled":
+        raise HTTPException(409, out.get("enroll_error") or "Couldn't enroll this lead.")
+    return lead_out(await db.inbound_leads.find_one({"_id": lid}))
 
 
 @router.get("/leads/{lid}", response_model=LeadOut)

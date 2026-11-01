@@ -4,6 +4,7 @@ import { Copy, X } from "lucide-react";
 import { http, errText, fmtDate, num } from "@/lib/api";
 import { Block, Empty, Figure } from "@/components/app/Ui";
 import { CrudList } from "@/components/app/CrudList";
+import { ChatbotLeadsLine } from "@/components/app/LeadConnector";
 import { ChatPanel } from "@/components/app/ChatPanel";
 import { ToolCard } from "@/pages/Billing";
 import { VerifyGate, TrialMeters, useUnverified } from "@/components/app/Trial";
@@ -156,7 +157,8 @@ const Transcript = ({ id }) => {
 const Stats = () => {
   const [st, setSt] = useState(null);
   const [open, setOpen] = useState(null);
-  useEffect(() => { http.get("/portal/chatbot/stats").then(({ data }) => setSt(data)); }, []);
+  const [conn, setConn] = useState(null);
+  useEffect(() => { http.get("/portal/chatbot/stats").then(({ data }) => setSt(data)); http.get("/portal/connect").then(({ data }) => setConn(data)).catch(() => {}); }, []);
   if (!st) return null;
   return (
     <Block n="07" title="Chats, transcripts & leads" testid="chatbot-stats">
@@ -174,6 +176,7 @@ const Stats = () => {
               </li>))}</ul>)}
         </div>
         <div><p className="kicker mb-3">Captured leads</p>
+          <ChatbotLeadsLine c={conn} />
           {st.leads.length === 0 ? <Empty testid="chatbot-leads-empty">No leads captured yet.</Empty> : (
             <ul className="border-t border-rule">{st.leads.map((l) => (
               <li key={l.id} className="py-3 border-b border-rule" data-testid={`chatbot-lead-${l.id}`}><p className="font-semibold">{l.name || "-"}</p>

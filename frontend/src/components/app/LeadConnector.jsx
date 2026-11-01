@@ -44,8 +44,25 @@ const Toggle = ({ on, onChange, label, testid, disabled }) => (
 
 const STATUS_TONE = { Enrolled: "bg-ink text-paper", New: "border border-ink", "Needs review": "bg-vermilion text-sheet", "Over trial limit": "bg-vermilion text-sheet", "Not enrolled": "border border-rule text-ink-2" };
 
-const LeadItem = ({ l }) => {
+export const ChatbotLeadsLine = ({ c, testid = "chatbot-leads-route" }) => {
+  if (!c || !c.access) return null;
+  const link = "underline underline-offset-4 font-semibold";
+  return (
+    <p className="mt-2 text-sm text-ink-2" data-testid={testid}>
+      {c.chatbot_leads === "no_sequence" ? <>Chatbot leads: saved to Leads. <a href="/portal/tools/follow-ups" className={link} data-testid={`${testid}-setup`}>Set up a follow-up sequence first</a></>
+        : c.chatbot_leads === "on" ? <>Chatbot leads: go into {c.sequence_name}{c.sequence_on ? "" : " (the sequence is Off, so they wait as Not enrolled)"}.</>
+          : <>Chatbot leads: saved to Leads, follow-ups are off. <a href="/portal/tools/follow-ups#auto-follow-ups" className={link} data-testid={`${testid}-turn-on`}>Turn on</a></>}
+    </p>
+  );
+};
+
+const LeadItem = ({ l, onEnrolled }) => {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const enroll = async () => {
+    setBusy(true);
+    try { await http.post(`/portal/connect/leads/${l.id}/enroll`); toast("Lead enrolled."); onEnrolled(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
   return (
     <li className="border-b border-rule py-3" data-testid={`connect-lead-${l.id}`}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full text-left flex flex-wrap items-baseline justify-between gap-2" data-testid={`connect-lead-toggle-${l.id}`}>
@@ -63,6 +80,9 @@ const LeadItem = ({ l }) => {
           {l.sequence_name && <p className="text-ink-2">Follow-ups: enrolled in {l.sequence_name}</p>}
           {l.crm_error && <p className="text-vermilion">CRM: {l.crm_error}</p>}
           {l.conversation_id && <p className="text-ink-2">From a chatbot conversation (see Website chatbot, Conversations).</p>}
+          {l.email && !l.sequence_name && ["New", "Not enrolled"].includes(l.status) && (
+            <button type="button" onClick={enroll} disabled={busy} className="btn-line !py-1.5 !px-3 !text-xs mt-2" data-testid={`connect-lead-enroll-${l.id}`}>{busy ? "Enrolling…" : "Enroll in follow-ups"}</button>
+          )}
           <ol className="mt-2 space-y-2">{l.history.map((h, i) => (
             <li key={i} className="border-l-2 border-rule pl-3"><span className="font-mono text-xs text-ink-2">{fmtDate(h.at)} · {h.source}</span>
               {h.message && <p className="whitespace-pre-wrap">{h.message}</p>}</li>))}</ol>
@@ -114,6 +134,9 @@ export const LeadConnector = () => {
     http.get("/portal/connect/leads").then(({ data }) => setList(data)).catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (c && window.location.hash === "#auto-follow-ups") document.getElementById("auto-follow-ups")?.scrollIntoView({ block: "start" });
+  }, [c]);
   if (c === false) return null;
   if (!c) return <p className="kicker mt-14">Loading lead connector…</p>;
   const save = async (body) => { try { const { data } = await http.put("/portal/connect", body); setC(data); toast("Saved."); } catch (e) { toast(errText(e)); } };
@@ -147,9 +170,10 @@ export const LeadConnector = () => {
             <p className="mt-3 text-xs text-ink-2">Field names like full_name, e-mail or tel also work.</p>
           </div>
         </div>
-        <div className="mt-6 border-t border-ink pt-4">
+        <div id="auto-follow-ups" className="mt-6 border-t border-ink pt-4 scroll-mt-24">
           <Toggle on={c.auto_enroll} onChange={(v) => save({ auto_enroll: v })} testid="connect-auto-enroll"
-            label={`Enroll new leads in my follow-up sequence${c.sequence_on ? "" : " (your sequence is Off right now)"}. People who unsubscribed or were stopped are never enrolled again.`} />
+            label={`Enroll new leads in my follow-up sequence${c.sequence_on ? "" : " (your sequence is Off right now)"}. This includes chatbot leads. People who unsubscribed or were stopped are never enrolled again.`} />
+          <ChatbotLeadsLine c={c} testid="connect-chatbot-leads-route" />
           <Toggle on={c.crm_push} onChange={(v) => save({ crm_push: v })} testid="connect-crm-push" disabled={!c.crm_connected && !c.crm_push}
             label={c.crm_connected ? "Also send new leads to my connected CRM" : "Send new leads to my CRM (connect HubSpot or Pipedrive in CRM Data Entry first)"} />
           <form onSubmit={(e) => { e.preventDefault(); save({ thank_you_url: ty }); }} className="mt-3 flex flex-wrap gap-3 items-end">
@@ -162,7 +186,7 @@ export const LeadConnector = () => {
       <Block n="05" title="Leads" testid="connect-leads" right={<span className="font-mono text-xs text-ink-2">{list.length} total</span>}>
         <CsvImport onDone={load} />
         {list.length === 0 ? <Empty>No leads yet. Send a test from your form or Zap, or forward a lead email.</Empty> : (
-          <ul className="mt-6" data-testid="connect-lead-list">{list.map((l) => <LeadItem key={l.id} l={l} />)}</ul>
+          <ul className="mt-6" data-testid="connect-lead-list">{list.map((l) => <LeadItem key={l.id} l={l} onEnrolled={load} />)}</ul>
         )}
       </Block>
     </>

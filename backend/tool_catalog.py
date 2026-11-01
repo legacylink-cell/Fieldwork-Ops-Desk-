@@ -19,7 +19,7 @@ TOOLS = [
                 "Never promises refunds or offers you didn't make", "Edit, copy or regenerate"]},
     {"slug": "lead-follow-up", "name": "Lead Follow-up", "setup": 1200, "monthly": 79, "built": True, "limits": {"emails": 2000},
      "summary": "Sends your own 1 to 4 step email sequence to new leads, and stops when they reply or unsubscribe.",
-     "points": ["Leads from your website chatbot join automatically, or add them by hand", "Write each step yourself or get a draft in your voice",
+     "points": ["Leads from your website chatbot join automatically when you switch it on, or add them by hand", "Write each step yourself or get a draft in your voice",
                 "Stops on reply, unsubscribe or when you stop it", "2,000 emails a month"]},
     {"slug": "quote-generator", "name": "Quote Generator", "setup": 2200, "monthly": 99, "built": True, "limits": {},
      "summary": "Describe a job and get a quote priced only from your own rate card, then send it as a branded page your customer can accept online.",

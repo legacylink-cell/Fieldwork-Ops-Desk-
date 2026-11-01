@@ -170,3 +170,10 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Prod data impact: none (no migrations, no startup writes, nothing overwritten).
 - Tests: backend/tests/test_brand_voice_everywhere.py (9 pass).
 
+## Chatbot leads follow the auto-enroll switch (2026-11-01)
+- connect._enroll: chatbot leads obey connect_settings.auto_enroll like the other sources. When it's off, new chatbot leads are saved as "Not enrolled" with the reason "Automatic follow-ups are off". Existing leads are never changed.
+- New POST /api/portal/connect/leads/{lid}/enroll for manual enroll from a lead row. It works with the switch off and still refuses duplicates, unsubscribed or stopped people, and leads over the trial cap.
+- ConnectOut adds sequence_name and chatbot_leads (on/off/no_sequence). The "Chatbot leads: ..." line shows on the Lead connector panel and the Chatbot page, with links to /portal/tools/follow-ups(#auto-follow-ups).
+- Catalog point and Follow-ups page copy updated. Prod data impact: none.
+- Tests: backend/tests/test_chatbot_leads_switch.py (6 pass).
+
