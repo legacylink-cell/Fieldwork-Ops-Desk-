@@ -161,3 +161,12 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Tests: backend/tests/test_phase18_kpis.py (39 pass). Test report: iteration_28.
 - Privacy: approved visit-count line added under "Basic technical data" in /privacy (effective date unchanged).
 
+## Brand voice everywhere (2026-11-01)
+- tools.py now has shared helpers: signoff_of, voice_brief, voiced_json (one retry on avoid-list words or AI mentions, then the words are removed) and scrub_words.
+- Support Triage, Onboarding packs, Invoice Chaser writer and Appointment reminder writer all go through voiced_json and keep their own task rules. Sign-off order: signoff, then business name, then first name, then "The {company} team".
+- Quotes: new voiced cover note (`message`, editable in the editor, stored on new drafts with `signoff`). It never sees prices, and any digits or currency in it are rejected. Lines, totals and terms stay deterministic, and old quotes keep the old email copy.
+- Chatbot: new bots take their tone from brand_voice (Warm/Playful map to Friendly). Bots with no saved tone get a read-time default only. Replies retry once, then avoid-list words are removed. A note sits under the tone select.
+- Save toast and "where it applies" line updated. No FAQ answer mentioned brand voice, so none needed changing.
+- Prod data impact: none (no migrations, no startup writes, nothing overwritten).
+- Tests: backend/tests/test_brand_voice_everywhere.py (9 pass).
+

@@ -1,4 +1,5 @@
 import json
+import re
 import asyncio
 import logging
 import secrets
@@ -17,7 +18,7 @@ from core import db, now_iso, EMAIL_RE, client_ip, undash
 from doc_pdf import quote_pdf
 from mailer import MailError
 from models import User
-from tools import tool_client, llm, model_of
+from tools import tool_client, llm, model_of, voiced_json, signoff_of, SELF_REF
 
 logger = logging.getLogger("fieldwork.quotes")
 router = APIRouter(prefix="/api/portal/quotes", tags=["quotes"])
@@ -97,6 +98,7 @@ class QuoteIn(BaseModel):
     tax_rate: float = Field(ge=0, le=50)
     valid_until: date
     terms: str = Field(default="", max_length=2000)
+    message: str = Field(default="", max_length=2000)
     reminders_on: bool = False
 
 
@@ -114,6 +116,7 @@ class QuoteOut(BaseModel):
     total: float
     valid_until: str
     terms: str
+    message: str = ""
     reminders_on: bool
     reminders_sent: List[int] = []
     missing_prices: bool
@@ -151,7 +154,7 @@ def out(q: dict) -> QuoteOut:
     c = calc(q["lines"], q["tax_rate"])
     return QuoteOut(id=q["_id"], number=q["number"], status=eff_status(q), customer=Customer(**q["customer"]), job=q.get("job", ""),
                     lines=[LineOut(**ln) for ln in c["lines"]], currency=q["currency"], tax_rate=q["tax_rate"], subtotal=c["subtotal"], tax=c["tax"],
-                    total=c["total"], valid_until=q["valid_until"], terms=q.get("terms", ""), reminders_on=bool(q.get("reminders_on")),
+                    total=c["total"], valid_until=q["valid_until"], terms=q.get("terms", ""), message=q.get("message", ""), reminders_on=bool(q.get("reminders_on")),
                     reminders_sent=q.get("reminders_sent", []), missing_prices=c["missing_prices"],
                     public_url=f"{PUBLIC_BASE}/q/{q['token']}" if q["status"] != "Draft" else None, sent_at=q.get("sent_at"),
                     viewed_at=q.get("viewed_at"), accepted=q.get("accepted"), declined=q.get("declined"), created_at=q["created_at"])
@@ -238,6 +241,20 @@ Reply as: {{"lines": [{{"id": "<rate id>", "qty": <number>}}], "custom": [{{"des
                       "unit_price": None, "custom": True}]
 
 
+async def cover_message(doc: dict, prof, job: str) -> str:
+    """The quote's written cover note, in the brand voice. It never sees or states prices, quantities, totals or terms."""
+    system = ("You write the short cover note a small business sends with a quote. Plain text, 2 or 3 sentences, no greeting and no sign-off "
+              "(both are added for you). Never mention prices, amounts, totals, quantities, discounts, taxes, dates or payment terms. "
+              "Never use em dashes or en dashes. Never mention being an AI. Reply with one JSON object only.")
+    prompt = f'Business: {prof.business_name}\nThe job the customer asked about:\n"""{job[:1500]}"""\nReply as: {{"message": "..."}}'
+    try:
+        msg = undash(str((await voiced_json(doc, system, prompt, business=prof.business_name)).get("message") or "")).strip()[:1200]
+    except Exception as e:
+        logger.warning("Quote cover note failed: %s", e)
+        return ""
+    return "" if re.search(r"[$€£¥]|\d", msg) or SELF_REF.search(msg) else msg
+
+
 async def next_number(cid: str) -> str:
     c = await db.counters.find_one_and_update({"_id": f"quote:{cid}"}, {"$inc": {"seq": 1}}, upsert=True, return_document=True)
     return f"Q-{c['seq']:04d}"
@@ -256,9 +273,11 @@ async def draft(body: DraftIn, doc: dict = Depends(quote_client)):
     prof = profile_of(doc)
     rates = await db.rate_items.find({"client_id": doc["_id"]}).to_list(500)
     lines = await propose(doc, rates, body.job.strip())
+    message = await cover_message(doc, prof, body.job.strip()) if body.job.strip() else ""
     q = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], "number": await next_number(doc["_id"]), "status": "Draft",
          "customer": body.customer.model_dump(), "job": body.job.strip(), "lines": lines, "currency": prof.currency, "tax_rate": prof.tax_rate,
          "valid_until": (datetime.now(timezone.utc).date() + timedelta(days=prof.quote_validity_days)).isoformat(), "terms": prof.payment_terms,
+         "message": message, "signoff": signoff_of(doc, prof.business_name),
          "reminders_on": False, "reminders_sent": [], "token": secrets.token_urlsafe(24), "created_at": now_iso()}
     await db.quotes.insert_one(q)
     await record_usage(doc, "quote-generator")
@@ -278,7 +297,7 @@ async def update_quote(qid: str, body: QuoteIn, doc: dict = Depends(quote_client
     else:
         lines = [ln.model_dump() for ln in body.lines]
         upd = {"customer": body.customer.model_dump(), "job": body.job, "lines": lines, "tax_rate": body.tax_rate,
-               "valid_until": body.valid_until.isoformat(), "terms": body.terms, "reminders_on": body.reminders_on}
+               "valid_until": body.valid_until.isoformat(), "terms": body.terms, "message": undash(body.message), "reminders_on": body.reminders_on}
     await db.quotes.update_one({"_id": qid}, {"$set": {**upd, "updated_at": now_iso()}})
     return out(await owned(qid, doc["_id"]))
 
@@ -299,8 +318,9 @@ def quote_email(q: dict, prof, kind: str = "send") -> tuple:
     when = datetime.fromisoformat(q["valid_until"]).strftime("%B %-d, %Y")
     if kind == "send":
         heading = f"Your quote {q['number']}"
-        paras = [f"Hi {first}," if first else "Hi,", f"Thanks for asking {prof.business_name} for a quote. It comes to {money(c['total'], q['currency'])} and is valid until {when}.",
-                 "You can read it, download a PDF and accept it online."]
+        paras = [f"Hi {first}," if first else "Hi,", *([q["message"]] if q.get("message") else []),
+                 f"{'It' if q.get('message') else f'Thanks for asking {prof.business_name} for a quote. It'} comes to {money(c['total'], q['currency'])} and is valid until {when}.",
+                 "You can read it, download a PDF and accept it online.", *([q["signoff"]] if q.get("message") and q.get("signoff") else [])]
     else:
         heading = f"A reminder about quote {q['number']}"
         paras = [f"Hi {first}," if first else "Hi,", f"Just checking you got our quote for {money(c['total'], q['currency'])}. It's valid until {when}.",

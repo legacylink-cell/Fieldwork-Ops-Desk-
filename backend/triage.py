@@ -19,7 +19,7 @@ from business import profile_of, deliver, send_failed, PUBLIC_BASE
 from core import db, now_iso, current_month, undash, env
 from mailer import MailError
 from tool_catalog import tool_active, in_trial, TRIAL_CAPS, BY_SLUG
-from tools import tool_client, llm, model_of, voice_of, SELF_REF
+from tools import tool_client, llm, model_of, voice_of, voiced_json, SELF_REF
 
 logger = logging.getLogger("fieldwork.triage")
 SLUG = "support-triage"
@@ -93,7 +93,6 @@ async def knowledge(doc: dict, query: str) -> str:
 
 async def classify(doc: dict, m: dict) -> dict:
     prof = profile_of(doc)
-    v = voice_of(doc)
     kb = await knowledge(doc, f"{m['subject']} {m['body'][:500]}")
     biz = f"Business: {prof.business_name}\nEmail: {prof.email or doc['email']}\nPhone: {prof.phone or ''}\nAddress: {prof.address or ''}"
     system = ("You triage a small business's support inbox and draft replies in its voice. Use only facts from the email, the business details and the "
@@ -101,7 +100,6 @@ async def classify(doc: dict, m: dict) -> dict:
               "[To confirm: what is needed] for anything the business must fill in. Never promise anything. Never mention being an AI. "
               "Never use em dashes or en dashes. Reply with one JSON object only.")
     prompt = f"""{biz}
-Voice: {v.tone or 'Friendly'}. {v.description or ''} Sign off as: {v.signoff or prof.business_name}
 
 Business knowledge (FAQs and website):
 {kb or '(none)'}
@@ -115,8 +113,7 @@ Billing = invoices, charges, payments; Question = how/when/what; Other = newslet
 Priority: High for Urgent and angry complaints, Low for Other, otherwise Normal.
 Reply as: {{"category": "...", "priority": "...", "summary": "one line under 120 characters describing only what the customer wants, never what is missing from the knowledge", "draft": "the reply email body"}}"""
     try:
-        raw = await llm(model_of(doc), system, prompt)
-        j = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        j = await voiced_json(doc, system, prompt, business=prof.business_name)
         cat = j.get("category") if j.get("category") in CATEGORIES else "Other"
         pri = j.get("priority") if j.get("priority") in PRIORITIES else "Normal"
         draft = undash(str(j.get("draft") or ""))[:6000]

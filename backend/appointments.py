@@ -22,7 +22,7 @@ from core import db, now_iso, EMAIL_RE, undash, current_month
 from mailer import send_email, MailError
 from quotes import notify, NOINDEX, _spawn
 from tool_catalog import BY_SLUG, TRIAL_CAPS, in_trial
-from tools import tool_client, llm, model_of, voice_of, SELF_REF
+from tools import tool_client, llm, model_of, voice_of, voiced_json, SELF_REF
 
 logger = logging.getLogger("fieldwork.appointments")
 router = APIRouter(prefix="/api/portal/appointments", tags=["appointments"])
@@ -385,18 +385,14 @@ async def disconnect_feed(doc: dict = Depends(appt_client)):
 @router.post("/settings/write")
 async def write_reminder(doc: dict = Depends(appt_client)):
     prof = profile_of(doc)
-    v = voice_of(doc)
     system = ("You write appointment reminder emails for a small business, in its own voice. Short, warm, plain. "
               "Never use em dashes or en dashes. Never mention being an AI. Reply with one JSON object only.")
     prompt = f"""Business: {prof.business_name}
-Voice: {v.tone or 'Friendly'}. {v.description or ''}
-Sign-off name: {v.signoff or prof.business_name}
 Write one reminder email under 80 words. Use these placeholders exactly: {{customer_name}}, {{date}}, {{time}}, {{location}}, {{business}}.
 Do not add any facts, phone numbers, email addresses, links, prices, policies or instructions that are not given here. The Confirm and Reschedule buttons are added for you.
 Reply as: {{"subject": "...", "body": "..."}}"""
     try:
-        raw = await llm(model_of(doc), system, prompt)
-        data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        data = await voiced_json(doc, system, prompt, business=prof.business_name)
         subject, body = undash(str(data["subject"]))[:200], undash(str(data["body"]))[:3000]
     except Exception as e:
         logger.warning("Reminder writing failed: %s", e)

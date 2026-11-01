@@ -90,7 +90,7 @@ const VoiceForm = () => {
     e.preventDefault(); setBusy(true);
     try {
       const { data } = await http.put("/portal/tools/voice", { description: f.description, tone: f.tone, signoff: f.signoff, avoid: f.avoidText.split(",").map((x) => x.trim()).filter(Boolean) });
-      setT(data); toast("Brand voice saved. All three tools use it now.");
+      setT(data); toast("Brand voice saved. Every writing tool uses it now.");
     } catch (ex) { toast(errText(ex)); } finally { setBusy(false); }
   };
   return (
@@ -105,6 +105,7 @@ const VoiceForm = () => {
         <div className="sm:col-span-2"><label htmlFor="v-avoid" className="label">Words and phrases to avoid (comma separated)</label>
           <input id="v-avoid" value={f.avoidText} onChange={(e) => setF({ ...f, avoidText: e.target.value })} className="field !text-base" placeholder="cheap, no worries" data-testid="tools-voice-avoid-input" /></div>
         <div><button disabled={busy} className="btn-accent" data-testid="tools-voice-save">{busy ? "Saving…" : "Save brand voice"}</button></div>
+        <p className="sm:col-span-2 text-xs text-ink-2" data-testid="tools-voice-applies">Used by Email Reply Drafter, Review Replies, Lead Follow-Up, Support Triage, Onboarding packs, Invoice Chaser, Appointment Reminders and the cover note on quotes. Your chatbot starts from this tone and the words to avoid. Prices, quote lines and totals are never changed by your voice.</p>
       </form>
     </Block>
   );

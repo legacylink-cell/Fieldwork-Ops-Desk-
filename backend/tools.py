@@ -132,7 +132,7 @@ async def tools_state(doc: dict) -> ToolsOut:
 def voice_rules(doc: dict) -> str:
     v = voice_of(doc)
     company = doc.get("company") or doc.get("name") or "the business"
-    signoff = v.signoff.strip() or (doc.get("name") or "").split(" ")[0] or f"The {company} team"
+    signoff = signoff_of(doc)
     avoid = ", ".join(f'"{a}"' for a in v.avoid if a.strip()) or "(none)"
     return f"""You write messages on behalf of {company}, as a real person who works there.
 About the business (the ONLY business facts you may use): {v.description.strip() or '(not provided)'}
@@ -185,6 +185,65 @@ async def llm(model_label: str, system: str, prompt: str, timeout: float = 40) -
         from events import note
         await note("ai_fail", where="tools", model=model_label, error=type(e).__name__)
         raise HTTPException(503, FAILED)
+
+
+def signoff_of(doc: dict, business: str = "") -> str:
+    """Sign-off order: brand voice sign-off, then the business name (tools that sign as the business), then first name, then 'The {company} team'."""
+    company = doc.get("company") or doc.get("name") or "the business"
+    return voice_of(doc).signoff.strip() or (business or "").strip() or (doc.get("name") or "").split(" ")[0] or f"The {company} team"
+
+
+def voice_brief(doc: dict, business: str = "") -> str:
+    """The brand voice as extra rules for tools that keep their own task instructions."""
+    v = voice_of(doc)
+    avoid = ", ".join(f'"{a}"' for a in v.avoid if a.strip()) or "(none)"
+    return (f"\nBrand voice:\n- Tone: {TONE_HINT.get(v.tone, TONE_HINT['Friendly'])}.\n"
+            f"- About the business (facts you may use, copied exactly): {v.description.strip() or '(not provided)'}\n"
+            f"- Sign off as: {signoff_of(doc, business)}\n- Never use these words or phrases, in any form: {avoid}.")
+
+
+def scrub_avoid(x, doc: dict):
+    """Last resort after one retry: remove any avoid-list word still present. Walks strings inside lists and dicts."""
+    words = [a.strip() for a in voice_of(doc).avoid if a.strip()]
+    if not words:
+        return x
+    if isinstance(x, list):
+        return [scrub_avoid(i, doc) for i in x]
+    if isinstance(x, dict):
+        return {k: scrub_avoid(v, doc) for k, v in x.items()}
+    if not isinstance(x, str):
+        return x
+    return scrub_words(x, words)
+
+
+def scrub_words(x: str, words: list) -> str:
+    for w in words:
+        x = re.sub(rf"\b{re.escape(w)}\w*", "", x, flags=re.I)
+    return re.sub(r"[ \t]{2,}", " ", re.sub(r" +([,.!?;:])", r"\1", x)).strip()
+
+
+def _strings(x) -> str:
+    if isinstance(x, dict):
+        return " ".join(_strings(v) for v in x.values())
+    if isinstance(x, list):
+        return " ".join(_strings(v) for v in x)
+    return x if isinstance(x, str) else ""
+
+
+def _json(raw: str) -> dict:
+    return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+
+
+async def voiced_json(doc: dict, system: str, prompt: str, timeout: float = 40, business: str = "") -> dict:
+    """JSON tool call with the shared brand voice. One retry if it used avoid-list words or mentioned AI, then avoid words are removed."""
+    model, sysv = model_of(doc), system + voice_brief(doc, business)
+    raw = await llm(model, sysv, prompt, timeout)
+    data = _json(raw)
+    issues = problems(_strings(data), doc)
+    if issues:
+        raw = await llm(model, sysv, f"{prompt}\n\nYour previous answer had problems: {' '.join(issues)}\nPrevious answer:\n{raw}\n\nReply with the corrected JSON only.", timeout)
+        data = _json(raw)
+    return scrub_avoid(data, doc)
 
 
 async def write(doc: dict, prompt: str, clean=_clean) -> tuple:

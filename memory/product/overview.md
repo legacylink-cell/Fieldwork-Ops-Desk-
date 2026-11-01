@@ -5,6 +5,8 @@ Fieldwork is an operations-automation firm for small and mid-sized businesses th
 
 Brand voice: human, plain-spoken and confident. **Nothing on the site may say or imply that the site was built or written by AI or by Emergent.** No "Made with Emergent" badge. The product talks about "automation", "assistants" and "tools". Generic "AI-powered ✨" marketing language is banned.
 
+**Production data rule (user, standing):** no code change, migration, startup task, backfill, cleanup or republish may delete, remove, overwrite or reset production data. Startup/migrations are additive only. Any unavoidable data change is flagged to the user first, with a dry run and a 30-day restore. Every builder report states "Prod data impact".
+
 ## Personas & Roles
 - **Visitor / Prospect**: an SMB owner or ops lead. Runs the audit, uses the ROI calculator, tries the chatbot demo, books a consultation. No login.
 - **Client**: a logged-in business account. Sees the portal (projects, automations, savings, invoices, messages), requests done-for-you automations, subscribes to and configures self-serve tools, and picks which model powers its tools.

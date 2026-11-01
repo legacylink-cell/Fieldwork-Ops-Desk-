@@ -250,7 +250,7 @@ Visitor: {message}"""
     return system, prompt
 
 
-async def answer(model_label: str, system: str, prompt: str, visitor_text: str) -> dict:
+async def answer(model_label: str, system: str, prompt: str, visitor_text: str, avoid: Optional[list] = None, _retry: bool = True) -> dict:
     provider, model_id = MODELS.get(model_label, MODELS["Claude Sonnet 5.5"])
     chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"bot-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
     try:
@@ -276,6 +276,17 @@ async def answer(model_label: str, system: str, prompt: str, visitor_text: str) 
             lead = None
         else:
             lead = {"name": str(lead.get("name", "")).strip()[:120], "email": email[:254]}
+    words = [a.strip() for a in (avoid or []) if a.strip()]
+    hits = [w for w in words if re.search(rf"\b{re.escape(w.lower())}", reply.lower())]
+    if hits:
+        from tools import scrub_words
+        if _retry:
+            try:
+                again = await answer(model_label, system, f"{prompt}\n\nNever use these words or phrases: {', '.join(hits)}.", visitor_text, words, _retry=False)
+                return {"reply": again["reply"], "lead": lead or again["lead"]}
+            except HTTPException:
+                pass
+        reply = scrub_words(reply, words)
     return {"reply": undash(reply), "lead": lead}
 
 
@@ -284,13 +295,24 @@ def new_public_id() -> str:
     return "bot_" + secrets.token_urlsafe(10).replace("-", "x").replace("_", "y")
 
 
+BOT_TONE = {"Friendly": "Friendly", "Warm": "Friendly", "Playful": "Friendly", "Professional": "Professional", "Concise": "Concise"}
+
+
+def bot_tone_from_voice(user: Optional[dict]) -> str:
+    return BOT_TONE.get(((user or {}).get("brand_voice") or {}).get("tone") or "", "Friendly")
+
+
 async def get_bot(client_id: str) -> Bot:
     doc = await db.bots.find_one({"client_id": client_id})
     if not doc:
         now = now_iso()
-        bot = Bot(client_id=client_id, public_id=new_public_id(), created_at=now, updated_at=now)
+        user = await db.users.find_one({"_id": client_id}, {"brand_voice": 1})
+        bot = Bot(client_id=client_id, public_id=new_public_id(), tone=bot_tone_from_voice(user), created_at=now, updated_at=now)
         await db.bots.insert_one(bot.to_mongo())
         doc = await db.bots.find_one({"client_id": client_id})
+    elif not doc.get("tone"):
+        # Read-time default only; a saved tone is never changed.
+        doc = {**doc, "tone": bot_tone_from_voice(await db.users.find_one({"_id": client_id}, {"brand_voice": 1}))}
     return Bot.from_mongo(doc)
 
 
@@ -413,7 +435,7 @@ async def preview(body: ChatIn, doc: dict = Depends(active_client)):
     system, prompt = build_prompts(bot.name, doc.get("company") or doc.get("name") or "this business", bot.tone, bot.pages,
                                    await faqs_for(doc["_id"]), body.history, body.message)
     t0 = time.monotonic()
-    out = await answer(doc.get("tools_model") or "Claude Sonnet 5.5", system, prompt, body.message)
+    out = await answer(doc.get("tools_model") or "Claude Sonnet 5.5", system, prompt, body.message, (doc.get("brand_voice") or {}).get("avoid"))
     return {"reply": out["reply"], "model": doc.get("tools_model") or "Claude Sonnet 5.5", "seconds": round(time.monotonic() - t0, 2)}
 
 
@@ -478,8 +500,8 @@ async def gate(public_id: str, request: Request):
     bot_doc = await db.bots.find_one({"public_id": public_id})
     if not bot_doc:
         raise HTTPException(404, "Unknown widget")
-    bot = Bot.from_mongo(bot_doc)
-    user = await db.users.find_one({"_id": bot.client_id})
+    user = await db.users.find_one({"_id": bot_doc["client_id"]})
+    bot = Bot.from_mongo(bot_doc if bot_doc.get("tone") else {**bot_doc, "tone": bot_tone_from_voice(user)})
     active, chats, dom_limit = limits_for(user or {})
     host = request_host(request)
     allowed = bot.domains[:dom_limit] if active else bot.domains
@@ -542,7 +564,7 @@ async def widget_chat(public_id: str, request: Request):
     company = user.get("company") or user.get("name") or "this business"
     system, prompt = build_prompts(bot.name, company, bot.tone, bot.pages, await faqs_for(bot.client_id), history, message)
     visitor_text = " ".join([t.text for t in history if t.role == "visitor"] + [message])
-    out = await answer(user.get("tools_model") or "Claude Sonnet 5.5", system, prompt, visitor_text)
+    out = await answer(user.get("tools_model") or "Claude Sonnet 5.5", system, prompt, visitor_text, (user.get("brand_voice") or {}).get("avoid"))
     now = now_iso()
     upd = {"$push": {"messages": {"$each": [{"role": "visitor", "text": message, "at": now}, {"role": "bot", "text": out["reply"], "at": now}]}},
            "$set": {"updated_at": now}}

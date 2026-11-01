@@ -17,7 +17,7 @@ from core import db, now_iso, EMAIL_RE, undash
 from doc_pdf import branded_doc, P
 from mailer import MailError
 from quotes import notify, NOINDEX, _spawn
-from tools import tool_client, llm, model_of, voice_of
+from tools import tool_client, llm, model_of, voice_of, voiced_json
 from reportlab.platypus import Spacer, ListFlowable, ListItem
 
 logger = logging.getLogger("fieldwork.onboarding")
@@ -130,7 +130,6 @@ def _clean(x):
 
 async def generate_pack(doc: dict, service: str) -> tuple:
     prof = profile_of(doc)
-    v = voice_of(doc)
     facts = "\n".join(f"- {k}: {val}" for k, val in [("Business name", prof.business_name), ("Address", prof.address), ("Phone", prof.phone),
                                                      ("Email", prof.email), ("Payment terms", prof.payment_terms)] if val)
     system = ("You write onboarding packs for a small business's new customers, in the business's own voice. "
@@ -138,7 +137,6 @@ async def generate_pack(doc: dict, service: str) -> tuple:
               f"write a marked blank exactly like {BLANK}what is unknown]. Never use em dashes or en dashes. Never mention AI. Reply with one JSON object only.")
     prompt = f"""Business facts (the only facts you may state):
 {facts or '- (none given)'}
-Brand voice: {v.tone or 'Friendly'}. {v.description or ''} Sign-off: {v.signoff or prof.business_name}
 
 The service the customer is starting:
 \"\"\"{service}\"\"\"
@@ -153,8 +151,7 @@ Write:
 
 Reply as: {{"welcome": "...", "timeline": [{{"step": "...", "detail": "..."}}], "checklist": ["..."], "faqs": [{{"q": "...", "a": "..."}}], "contact": "...", "form": [{{"label": "...", "type": "short_text", "required": true, "options": []}}]}}"""
     try:
-        raw = await llm(model_of(doc), system, prompt, timeout=60)
-        data = _clean(json.loads(raw[raw.find("{"): raw.rfind("}") + 1]))
+        data = _clean(await voiced_json(doc, system, prompt, timeout=60, business=prof.business_name))
         pack = Pack(welcome=str(data.get("welcome", ""))[:5000],
                     timeline=[TimelineItem(step=str(t.get("step", ""))[:160], detail=str(t.get("detail", ""))[:800]) for t in data.get("timeline", [])[:15]],
                     checklist=[str(c)[:300] for c in data.get("checklist", [])[:25]],

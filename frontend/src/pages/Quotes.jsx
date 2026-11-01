@@ -108,7 +108,7 @@ const Editor = ({ q0, rates, onChange, onClose }) => {
   const persist = useCallback(async (next) => {
     setSaving(true);
     try {
-      const body = { customer: next.customer, job: next.job, tax_rate: Number(next.tax_rate) || 0, valid_until: next.valid_until, terms: next.terms, reminders_on: next.reminders_on,
+      const body = { customer: next.customer, job: next.job, tax_rate: Number(next.tax_rate) || 0, valid_until: next.valid_until, terms: next.terms, message: next.message || "", reminders_on: next.reminders_on,
         lines: next.lines.map(({ total, ...l }) => ({ ...l, qty: Number(l.qty) || 1, unit_price: l.unit_price === null || l.unit_price === "" ? null : Number(l.unit_price) })) };
       const { data } = await http.put(`/portal/quotes/${next.id}`, body);
       setQ((cur0) => ({ ...cur0, ...data, lines: data.lines })); onChange(data);
@@ -158,6 +158,7 @@ const Editor = ({ q0, rates, onChange, onClose }) => {
             <div><label className="label" htmlFor="qe-tax">Tax rate (%)</label><input id="qe-tax" type="number" step="0.01" min="0" max="50" disabled={locked} className="field !text-base" value={q.tax_rate} onChange={(e) => change({ tax_rate: e.target.value })} data-testid="quote-tax-rate" /></div>
             <div><label className="label" htmlFor="qe-valid">Valid until</label><input id="qe-valid" type="date" disabled={locked} className="field !text-base" value={q.valid_until} onChange={(e) => change({ valid_until: e.target.value })} data-testid="quote-valid-until" /></div>
           </div>
+          <div><label className="label" htmlFor="qe-message">Message to the customer</label><textarea id="qe-message" rows={3} disabled={locked} className="field !text-base" value={q.message || ""} onChange={(e) => change({ message: e.target.value })} placeholder="A short note sent with the quote, in your brand voice." data-testid="quote-message" /></div>
           <div><label className="label" htmlFor="qe-terms">Terms</label><textarea id="qe-terms" rows={3} disabled={locked} className="field !text-base" value={q.terms} onChange={(e) => change({ terms: e.target.value })} data-testid="quote-terms" /></div>
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={q.reminders_on} onChange={(e) => change({ reminders_on: e.target.checked })} data-testid="quote-reminders-toggle" disabled={["Accepted", "Declined", "Expired"].includes(q.status)} />
             Send the customer a reminder 3 and 7 days after sending{q.reminders_sent?.length ? ` (sent: day ${q.reminders_sent.join(", day ")})` : ""}</label>

@@ -65,7 +65,8 @@ const Look = ({ s, setS }) => {
         <div><label htmlFor="b-name" className="label">Bot name</label><input id="b-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="field !text-base" data-testid="chatbot-name-input" /></div>
         <div><label htmlFor="b-tone" className="label">Tone</label>
           <select id="b-tone" value={f.tone} onChange={(e) => setF({ ...f, tone: e.target.value })} className="field !text-base bg-transparent" data-testid="chatbot-tone-select">
-            {["Friendly", "Professional", "Concise"].map((t) => <option key={t}>{t}</option>)}</select></div>
+            {["Friendly", "Professional", "Concise"].map((t) => <option key={t}>{t}</option>)}</select>
+          <p className="mt-1 text-xs text-ink-2" data-testid="chatbot-tone-note">Starts from your brand voice. Change it here for the chatbot only.</p></div>
         <div className="sm:col-span-2"><label htmlFor="b-greet" className="label">Greeting</label><input id="b-greet" value={f.greeting} onChange={(e) => setF({ ...f, greeting: e.target.value })} className="field !text-base" data-testid="chatbot-greeting-input" /></div>
         <div><label htmlFor="b-accent" className="label">Accent colour</label>
           <div className="flex items-center gap-3"><input type="color" value={f.accent} onChange={(e) => setF({ ...f, accent: e.target.value.toUpperCase() })} className="w-12 h-10 border border-ink bg-transparent" data-testid="chatbot-accent-picker" />

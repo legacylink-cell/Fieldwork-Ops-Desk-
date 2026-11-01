@@ -19,7 +19,7 @@ from mailer import send_email, MailError
 from quotes import notify, NOINDEX, _spawn
 from storage import put_object, get_object
 from tool_catalog import in_trial
-from tools import tool_client, llm, model_of, voice_of
+from tools import tool_client, llm, model_of, voice_of, voiced_json
 
 logger = logging.getLogger("fieldwork.invoices")
 router = APIRouter(prefix="/api/portal/chaser", tags=["invoices"])
@@ -304,14 +304,11 @@ async def write_reminders(doc: dict = Depends(inv_client)):
     st = await settings_of(doc["_id"])
     sched = st["schedule"]
     prof = profile_of(doc)
-    v = voice_of(doc)
     labels = [f"{abs(d)} days before the due date" if d < 0 else "on the due date" if d == 0 else f"{d} days after the due date" for d in sched]
     system = ("You write payment reminder emails for a small business, in its own voice. Plain, polite, human. "
               "Never mention legal action, lawyers, courts, collections or credit agencies. Never add late fees, interest or penalties. "
               "Never use em dashes or en dashes. Never mention being an AI. Reply with one JSON object only.")
     prompt = f"""Business: {prof.business_name}
-Voice: {v.tone or 'Friendly'}. {v.description or ''}
-Sign-off name: {v.signoff or prof.business_name}
 Payment terms (the only terms you may refer to): {prof.payment_terms or 'none given'}
 
 Write {len(sched)} reminder emails, one per step: {'; '.join(f'step {i + 1}: sent {lb}' for i, lb in enumerate(labels))}.
@@ -320,8 +317,7 @@ Use these placeholders exactly where they fit: {{customer_name}}, {{invoice_numb
 Every step must include {{invoice_number}}, {{amount}} and {{pay_link}}.
 Reply as: {{"steps": [{{"subject": "...", "body": "..."}}]}}"""
     try:
-        raw = await llm(model_of(doc), system, prompt)
-        data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        data = await voiced_json(doc, system, prompt, business=prof.business_name)
         steps = [undash_step({"subject": str(s["subject"])[:200], "body": str(s["body"])[:4000]}) for s in data["steps"]][:len(sched)]
     except Exception as e:
         logger.warning("Reminder writing failed: %s", e)
