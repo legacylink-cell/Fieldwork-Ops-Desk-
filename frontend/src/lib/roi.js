@@ -1,6 +1,3 @@
-export const SETUP_COST = 4500;
-export const PLAN_MONTHLY = 149;
-
 // Slider ranges, shared by the calculator and the URL restore.
 export const RANGES = {
   team: { min: 1, max: 50, step: 1, param: "team" },
@@ -23,14 +20,31 @@ export function parseRoiParams(search) {
   }));
 }
 
-export const roiQuery = (v) => new URLSearchParams(Object.entries(RANGES).map(([k, r]) => [r.param, String(v[k])])).toString();
+// Picked tool slugs ride along as tools=a,b; unknown slugs are dropped once the catalog loads.
+export const parseRoiTools = (search) => (new URLSearchParams(search || "").get("tools") || "").split(",").map((t) => t.trim()).filter((t) => /^[a-z0-9-]{2,40}$/.test(t)).slice(0, 20);
+
+export const roiQuery = (v, tools = []) => {
+  const q = new URLSearchParams(Object.entries(RANGES).map(([k, r]) => [r.param, String(v[k])]));
+  if (tools.length) q.set("tools", tools.join(","));
+  return q.toString();
+};
 
 export function computeRoi({ team, rate, volume, minutes, pct }) {
   const hoursWeek = (team * volume * minutes * (pct / 100)) / 60;
   const annual = hoursWeek * 52 * rate;
-  const monthlyNet = annual / 12 - PLAN_MONTHLY;
-  const payback = monthlyNet > 0 ? SETUP_COST / monthlyNet : null;
-  return { hoursWeek, annual, monthlyNet, payback };
+  return { hoursWeek, annual };
+}
+
+// payback = setup ÷ (monthly savings − monthly fee), using the real stored prices of the picked tools.
+export function computePayback(annual, picked, rules) {
+  if (!picked.length) return null;
+  const setup = picked.reduce((n, t) => n + t.setup, 0);
+  const fullMonthly = picked.reduce((n, t) => n + t.monthly, 0);
+  const discounted = !!rules && picked.length >= rules.bundle_min && rules.bundle_percent > 0;
+  const monthly = discounted ? Math.round(fullMonthly * (100 - rules.bundle_percent)) / 100 : fullMonthly;
+  const savings = annual / 12;
+  const net = savings - monthly;
+  return { setup, fullMonthly, monthly, discounted, percent: rules?.bundle_percent || 0, savings, payback: net > 0 ? setup / net : null };
 }
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];

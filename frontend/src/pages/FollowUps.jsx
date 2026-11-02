@@ -134,7 +134,7 @@ export function FollowUps() {
           <span>{seq.leads} enrolled</span>
           <span>Placeholders: {"{first_name}"} · {"{company}"} (lead's company, or "your business")</span>
         </div>
-        {seq.limit_reached && <p className="mb-6 border border-vermilion p-4" data-testid="followups-limit-message">{LIMIT}. Scheduled emails wait until next month or a higher plan.</p>}
+        {seq.limit_reached && <p className="mb-6 border border-vermilion p-4" data-testid="followups-limit-message">{LIMIT}. Scheduled emails wait until next month.</p>}
         {!seq.on && <p className="mb-6 text-sm text-ink-2" data-testid="followups-off-note">While Off, no one new is enrolled and scheduled emails are held.</p>}
         <div className="mb-6"><label htmlFor="seq-name" className="label">Sequence name</label>
           <input id="seq-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="field !text-base max-w-md" data-testid="followups-name" /></div>

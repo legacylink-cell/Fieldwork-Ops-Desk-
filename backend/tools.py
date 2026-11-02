@@ -20,7 +20,7 @@ from models import User
 logger = logging.getLogger("fieldwork.tools")
 EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 
-PAUSED = "Your tools are paused by the Fieldwork team"
+PAUSED = "Your tools are paused by Fieldwork"
 FAILED = "That didn't go through. Try again"
 EMPTY_EMAIL = "Paste the email you want to reply to"
 EMPTY_REVIEW = "Paste the review you want to reply to"

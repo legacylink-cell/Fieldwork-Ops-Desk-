@@ -11,7 +11,7 @@ import asyncio
 import logging
 import ipaddress
 from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional, Literal, Dict, Any
+from typing import Annotated, List, Optional, Literal, Dict, Any
 from urllib.parse import urlparse
 
 import httpx
@@ -118,6 +118,7 @@ class AuditRequest(BaseModel):
     team_size: int = Field(ge=1, le=100000)
     hourly_cost: float = Field(ge=1, le=2000)
     tools: List[str] = Field(default_factory=list, max_length=30)
+    interest_tools: List[Annotated[str, Field(pattern=r"^[a-z0-9-]{2,40}$")]] = Field(default_factory=list, max_length=20)
     tasks: Dict[str, TaskInput]
     model: ModelLabel
     attempt_id: Optional[str] = Field(default=None, max_length=64)
@@ -195,6 +196,7 @@ class Lead(BaseDocument):
     phone: str = ""
     message: str = ""
     source: Literal["audit", "contact"]
+    form: Optional[str] = None
     report_id: Optional[str] = None
     attempt_id: Optional[str] = None
     status: str = "new"
@@ -207,6 +209,7 @@ class ContactRequest(BaseModel):
     company: str = ""
     phone: str = ""
     message: str = ""
+    form: str = Field(default="", max_length=20)
 
 
 class AuditResponse(BaseModel):
@@ -313,7 +316,7 @@ Hard rules:
 - Never invent numbers. You may only quote figures that appear in COMPUTED FIGURES, exactly as given. Do not calculate new totals, percentages or prices.
 - No buzzwords: avoid "leverage", "synergy", "revolutionize", "unlock", "supercharge", "AI-powered", "game-changer", "seamless". No emoji. No exclamation marks.
 - Recommend only what Fieldwork actually offers (see WHAT FIELDWORK OFFERS). Never say or imply that Fieldwork connects to, syncs with, logs in to or builds inside any other software (for example QuickBooks, Xero, Zoho, Salesforce, Slack, Zapier apps, Google Calendar accounts, Gmail or Outlook mailboxes, job software). You may mention the business's own tools only as a source of CSV exports, calendar links or forwarding rules, as described below.
-- If something needs work beyond the tools, call it a done-for-you project that our team would scope and quote by hand. Do not describe how that project would connect to other software.
+- If something needs work beyond the tools, call it a done-for-you project that we would scope and quote by hand. Always say "we", never "our team". Do not describe how that project would connect to other software.
 - {NO_DASH_RULE}
 - Reply with a single JSON object and nothing else.
 
@@ -329,7 +332,13 @@ WHAT FIELDWORK OFFERS (self-serve tools in the client portal):
 - CRM Data Entry: turns an email, note or call summary into contact, company, deal and next-step fields, with CSV import, and optional one-way sending to HubSpot or Pipedrive only.
 - Weekly Ops Report: Monday 8am email with last week's numbers from the Fieldwork tools, plus extra numbers from a CSV or published sheet link.
 - Support Triage: sorts and summarizes support email forwarded to a private address, drafts replies, alerts for urgent mail. Nothing is sent without a click.
-Done-for-you projects: custom work our team scopes after the audit and quotes in writing."""
+Done-for-you projects: custom work we scope after the audit and quote in writing."""
+
+
+def _interest_names(slugs: List[str]) -> str:
+    from tool_catalog import BUILT
+    names = {t["slug"]: t["name"] for t in BUILT}
+    return ", ".join(names[s] for s in slugs if s in names)
 
 
 def build_prompt(req: AuditRequest, lines: List[dict], site: Website, site_text: str) -> str:
@@ -345,6 +354,7 @@ INDUSTRY / WHAT THEY DO: {req.industry or 'not stated'}
 TEAM SIZE: {req.team_size}
 LOADED HOURLY COST: ${req.hourly_cost:g}/h
 TOOLS THEY USE: {', '.join(req.tools) or 'not stated'}
+FIELDWORK TOOLS THEY PICKED IN OUR ROI CALCULATOR (interest only, not a purchase): {_interest_names(req.interest_tools) or 'none'}
 
 COMPUTED FIGURES (fixed, calculated by us; do not change):
 {fig}
@@ -549,14 +559,14 @@ async def create_contact(req: ContactRequest, request: Request):
         errors["name"] = "Tell us your name."
     if not EMAIL_RE.match(req.email.strip()):
         errors["email"] = "Enter a valid email address."
-    if not req.company.strip():
+    if not req.company.strip() and req.form != "home":
         errors["company"] = "Which business is this for?"
     if not req.message.strip():
         errors["message"] = "Tell us a little about what's eating your week."
     if errors:
         raise HTTPException(422, {"errors": errors})
     lead = Lead(name=req.name.strip()[:120], email=req.email.strip().lower(), company=req.company.strip()[:160],
-                phone=req.phone.strip()[:40], message=req.message.strip()[:5000], source="contact", created_at=now_iso())
+                phone=req.phone.strip()[:40], message=req.message.strip()[:5000], source="contact", form=("home" if req.form == "home" else "contact"), created_at=now_iso())
     res = await db.leads.insert_one(lead.to_mongo())
     lead.id = str(res.inserted_id)
     await record_touch("contact", email=lead.email, request=request, key=f"contact:{lead.id}", name=lead.name, company=lead.company,
@@ -742,8 +752,8 @@ def _cleanup(user, apply: bool, mode: str = "default"):
 @app.get("/api/admin/prod-cleanup")
 async def prod_cleanup_preview(user=Depends(require_admin)):
     if not CLEANUP_ON:
-        raise HTTPException(404, "Not Found")
-    return await asyncio.to_thread(_cleanup, user, False)
+        return {"enabled": False}
+    return {"enabled": True, **await asyncio.to_thread(_cleanup, user, False)}
 
 
 @app.post("/api/admin/prod-cleanup")
@@ -779,7 +789,7 @@ SAMPLE_REQUEST = AuditRequest(
 )
 
 
-SAMPLE_VERSION = 2
+SAMPLE_VERSION = 3
 
 
 async def seed_sample_report():
@@ -788,6 +798,10 @@ async def seed_sample_report():
         doc = await db.reports.find_one({"sample": True, "sample_version": SAMPLE_VERSION}, {"_id": 1})
         if not doc:
             report = await generate_report(SAMPLE_REQUEST, sample=True)
+            for _ in range(2):
+                if "our team" not in report.model_dump_json().lower():
+                    break
+                report = await generate_report(SAMPLE_REQUEST, sample=True)
             await db.reports.insert_one({**report.to_mongo(), "sample_version": SAMPLE_VERSION})
             logger.info("Seeded sample report %s", report.id)
             doc = {"_id": report.id}

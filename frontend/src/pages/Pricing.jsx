@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookCall } from "@/components/site/BookCall";
 import { Check } from "lucide-react";
-import { http } from "@/lib/api";
 import { PageHero, SectionHead } from "@/components/site/Bits";
 import { TrialCta } from "@/components/site/TrialCta";
-import { usePricingRules, bundleShort, bundleRule } from "@/lib/pricing";
+import { usePricingRules, useToolCatalog, bundleShort, bundleRule } from "@/lib/pricing";
 
 const ToolPrice = ({ t, i }) => (
   <article className="flex flex-col p-6 sm:p-8 border-b border-r border-ink bg-sheet" data-testid={`pricing-tool-${t.slug}`}>
@@ -34,9 +32,8 @@ const rulesFor = (r) => [
 ];
 
 export default function Pricing() {
-  const [tools, setTools] = useState(null);
+  const tools = useToolCatalog();
   const rules = usePricingRules();
-  useEffect(() => { http.get("/tools/catalog").then(({ data }) => setTools(data)).catch(() => setTools([])); }, []);
   return (
     <div data-testid="pricing-page">
       <PageHero n="04" label="Pricing" testid="pricing-hero"

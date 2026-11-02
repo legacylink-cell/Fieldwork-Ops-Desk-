@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { IMG, SERVICES, PHASES } from "@/lib/content";
 import { SectionHead, PullQuote, SampleReportButton } from "@/components/site/Bits";
 import { RoiCalculator } from "@/components/site/RoiCalculator";
+import { ContactForm } from "@/components/site/ContactForm";
+import { PhoneLink, EmailLink } from "@/components/site/ContactLinks";
 
 const BENCH = [
   ["80%", "of data entry and re-keying"],
@@ -25,13 +27,14 @@ const Hero = () => (
           Your best people are <em className="font-normal">retyping</em> invoices<span className="text-vermilion">.</span>
         </h1>
         <p className="mt-8 max-w-xl text-lg sm:text-xl leading-relaxed text-ink-2 rise d2">
-          Fieldwork finds the hours your team loses to copy-paste, chasing and re-keying, puts a dollar figure on each one, then fixes them with ready-made tools you switch on, or a custom project our team builds for you.
+          Fieldwork finds the hours your team loses to copy-paste, chasing and re-keying, puts a dollar figure on each one, then fixes them with ready-made tools you switch on, or a custom project we build for you.
         </p>
         <div className="mt-10 flex flex-col sm:flex-row gap-3 rise d3">
           <Link to="/audit" className="btn-accent" data-testid="home-hero-audit-cta">Run the free audit <ArrowRight size={16} /></Link>
           <SampleReportButton testid="home-hero-sample-report" />
         </div>
         <p className="mt-4 font-mono text-xs text-ink-3 rise d4">About ten minutes. You see the math before you talk to anyone.</p>
+        <p className="mt-3 text-sm text-ink-2 rise d4" data-testid="home-hero-phone">Rather talk? Call <PhoneLink testid="home-hero-phone-link" icon={false} className="link-u font-semibold text-ink" /></p>
         <TrialCta testid="home-trial" className="mt-8 pt-6 border-t border-rule rise d4" />
       </div>
       <figure className="lg:col-span-5 rise d2">
@@ -134,8 +137,27 @@ const Closing = () => (
         </div>
       </div>
       <div className="lg:col-span-5 group overflow-hidden border-t lg:border-t-0 lg:border-l border-ink min-h-[260px]">
-        <img src={IMG.desk} width={1264} height={848} loading="lazy" decoding="async" alt="Desk with clipboard, calculator and invoices" className="photo img-zoom w-full h-full object-cover" />
+        <img src={IMG.filing} width={1264} height={848} loading="lazy" decoding="async" alt="A hand lifting a folder out of a full filing cabinet drawer" className="photo img-zoom w-full h-full object-cover" />
       </div>
+    </div>
+  </section>
+);
+
+const HomeContact = () => (
+  <section className="wrap mt-24 sm:mt-32" data-testid="home-contact">
+    <SectionHead n="04" label="Contact" title="Tell us what's eating your week.">
+      We read every message ourselves and aim to reply within two business days.
+    </SectionHead>
+    <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
+      <div className="lg:col-span-7"><ContactForm prefix="home-contact" short /></div>
+      <aside className="lg:col-span-4 lg:col-start-9 border-t border-ink pt-6" data-testid="home-contact-aside">
+        <p className="kicker-accent">Call or email</p>
+        <div className="mt-4 flex flex-col gap-3 text-lg font-medium">
+          <PhoneLink testid="home-contact-phone-link" className="link-u w-fit" />
+          <EmailLink testid="home-contact-email-link" className="link-u w-fit" />
+        </div>
+        <div className="mt-8"><BookCall className="btn-ink" testid="home-contact-book-call">Book a 20-minute discovery call</BookCall></div>
+      </aside>
     </div>
   </section>
 );
@@ -150,6 +172,7 @@ export default function Home() {
       <CalcTeaser />
       <Method />
       <Closing />
+      <HomeContact />
     </div>
   );
 }

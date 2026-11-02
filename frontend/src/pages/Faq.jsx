@@ -6,9 +6,10 @@ import { PageHero } from "@/components/site/Bits";
 import { BookCall } from "@/components/site/BookCall";
 import { FaqItem } from "@/components/site/FaqItem";
 import { buildFaq } from "@/lib/faq";
+import { preloaded } from "@/lib/preload";
 
 const useLive = () => {
-  const [live, setLive] = useState({ tools: null, rules: null });
+  const [live, setLive] = useState(() => ({ tools: preloaded("/tools/catalog") || null, rules: preloaded("/tools/pricing-rules") || null }));
   useEffect(() => {
     Promise.all([http.get("/tools/catalog"), http.get("/tools/pricing-rules")])
       .then(([c, r]) => setLive({ tools: c.data, rules: r.data })).catch(() => {});
@@ -88,7 +89,7 @@ export default function Faq() {
           <div className="mt-20 border-t-2 border-ink pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6" data-testid="faq-closing">
             <div>
               <h2 className="display text-4xl sm:text-5xl">Still have a question?</h2>
-              <p className="mt-3 text-ink-2 max-w-md">Book a short call and ask us directly, or email hello@fieldworkopsdesk.com.</p>
+              <p className="mt-3 text-ink-2 max-w-md">Book a 20-minute discovery call and ask us directly, or email hello@fieldworkopsdesk.com.</p>
             </div>
             <BookCall className="btn-accent shrink-0" testid="faq-book-call" faq={false}>Book a 20-minute discovery call</BookCall>
           </div>

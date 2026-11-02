@@ -16,11 +16,11 @@ export default function RoiPage() {
             <p className="font-mono text-sm mt-3 leading-relaxed" data-testid="roi-formula-static">
               hours/week = team × tasks × minutes × automation % ÷ 60<br />
               $/year = hours/week × 52 × hourly cost<br />
-              payback = setup ÷ (monthly savings − plan fee)
+              payback = setup ÷ (monthly savings − monthly fee)
             </p>
           </div>
           <div className="md:col-span-7">
-            <p className="text-ink-2 leading-relaxed">This is a single-task estimate. The free audit looks at six kinds of work at once, uses our planning estimate of how much of each can be automated, and gives you a ranked plan.</p>
+            <p className="text-ink-2 leading-relaxed">This is a single-task estimate. The free audit looks at six kinds of work at once, uses our estimate of how much of each can be automated, and gives you a ranked list.</p>
             <Link to="/audit" className="btn-accent mt-6" data-testid="roi-audit-cta">Run the full audit</Link>
           </div>
         </div>

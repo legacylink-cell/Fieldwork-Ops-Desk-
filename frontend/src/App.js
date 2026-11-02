@@ -152,9 +152,10 @@ function AppRoutes() {
   );
 }
 
-function App() {
+// Everything inside the router; the browser wraps it in BrowserRouter, the build-time renderer in StaticRouter.
+export function AppShell() {
   return (
-    <BrowserRouter>
+    <>
       <ScrollToTop />
       <VisitCounter />
       <AuthProvider>
@@ -165,6 +166,14 @@ function App() {
         />
         <AppRoutes />
       </AuthProvider>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
     </BrowserRouter>
   );
 }

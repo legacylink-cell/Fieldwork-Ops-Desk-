@@ -12,7 +12,7 @@ const usePrefill = (fromAudit) => {
 };
 
 export const FaqLink = ({ testid, className = "" }) => (
-  <Link to="/faq" className={`link-u text-sm text-ink-2 self-center ${className}`} data-testid={testid}>Questions first? Read the FAQ</Link>
+  <Link to="/faq" className={`link-u text-sm text-ink-2 self-center whitespace-nowrap ${className}`} data-testid={testid}>Questions first? Read the FAQ</Link>
 );
 
 export const BookCall = ({ children, className, testid, fromAudit = false, faq = true }) => {

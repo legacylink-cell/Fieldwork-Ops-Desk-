@@ -25,6 +25,8 @@ function jsonLd(base, path, meta) {
     "@context": "https://schema.org", "@type": ["Organization", "ProfessionalService"], "@id": `${base}/#org`,
     name: SEO.site.name, url: `${base}/`, logo: `${base}/logo-512.png`, image: `${base}${SEO.site.og_default}`,
     description: SEO.routes["/"].description, sameAs: [],
+    telephone: "+1-908-300-7491", email: "hello@fieldworkopsdesk.com",
+    contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: "+1-908-300-7491", email: "hello@fieldworkopsdesk.com", areaServed: "US", availableLanguage: "English" },
   };
   const site = { "@context": "https://schema.org", "@type": "WebSite", "@id": `${base}/#website`, name: SEO.site.name, url: `${base}/`, publisher: { "@id": `${base}/#org` } };
   const out = [org, site];

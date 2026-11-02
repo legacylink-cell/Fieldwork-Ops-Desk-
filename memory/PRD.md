@@ -211,3 +211,16 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 
 ## Truthful-claims approved (2026-11-02)
 - Root approved. Strategy and Process Optimization services removed (four service lines now). About page rewritten from the founder's 17 years in operations, with no team claims. OG images for automations and services redrawn (scripts/og_redraw.py). Ready for a single republish of everything.
+
+## Phase 22 ROI calculator and full-site review (2026-11-02)
+- ROI tool picker uses live stored prices and multi-tool discount; "monthly fee" wording; empty and cost-more-than-save states; tools kept in share link (tools=) and passed to audit as interest list (interest_tools).
+- Site review fixes: FAQ CTA text, FAQ meta length, admin prod-cleanup 404, stale plan wording, stale tests (phase 3/8, sitemap) updated.
+- Terms/Privacy per-tool billing wording; "we" instead of "our team"; sample report v3 (additive).
+
+## Phase 23 Pre-rendered HTML, phone, homepage contact (2026-11-02)
+- scripts/ssr-lib.js + src/ssr.jsx: esbuild + react-dom/static render of every public route at build (scripts/prerender.js, fails build loudly); preview dev middleware serves the same SSR body and real 404s.
+- src/index.js hydrates only when #root data-route matches the path; window.__FW_DATA__ preloads catalog/pricing (src/lib/preload.js).
+- Production host: static files behind Cloudflare; route files served; unknown paths fall back to index.html with 200 (404.html shipped, host behavior to verify after Republish).
+- Phone (908) 300-7491 in header, hero, footer, Contact, homepage contact form (form "home", company optional), Organization JSON-LD, FAQ.
+- Images: unique per page (ledgers.webp About, filing.webp Home closing); team.webp removed.
+- Tests: tests/test_phase23_prerender.py; scripts/check-hydration.js (jsdom, production build).

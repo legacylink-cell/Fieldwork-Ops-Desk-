@@ -22,7 +22,8 @@ export const RoiShare = ({ sentence, link, auditHref }) => {
       timer.current = setTimeout(() => setCopied(""), 2000);
     }
   };
-  const canShare = typeof navigator !== "undefined" && !!navigator.share;
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare(!!navigator.share), []);
   const mailto = `mailto:?subject=${encodeURIComponent("Our automation estimate")}&body=${encodeURIComponent(`${sentence}\n\n${link}`)}`;
   const btn = "btn-line !py-2 !px-3 text-sm inline-flex items-center gap-2";
   return (

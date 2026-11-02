@@ -18,7 +18,7 @@ export default function About() {
       <section className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
         <figure className="lg:col-span-7">
           <div className="border border-ink overflow-hidden aspect-[3/2]">
-            <img src={IMG.desk} width={1264} height={848} fetchPriority="high" decoding="async" alt="A desk with a delivery schedule, a calculator and an invoices binder" className="photo w-full h-full object-cover" />
+            <img src={IMG.ledgers} width={1264} height={848} fetchPriority="high" decoding="async" alt="Two worn ledgers with a pen and reading glasses on a desk, binders on a shelf behind" className="photo w-full h-full object-cover" />
           </div>
           <figcaption className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 3: The kind of work we take off your desk.</figcaption>
         </figure>

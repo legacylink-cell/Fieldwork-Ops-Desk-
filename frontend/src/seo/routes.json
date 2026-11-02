@@ -99,7 +99,7 @@
     },
     "/faq": {
       "title": "FAQ: questions, answered | Fieldwork",
-      "description": "Plain answers about Fieldwork: what each tool does and how it connects, pricing and the free trial, what we don't do, your data, canceling and working with us.",
+      "description": "Plain answers about Fieldwork: what each tool does, how it connects, pricing, the free trial, what we don't do, your data and canceling.",
       "og": "/og/faq.png",
       "og_alt": "Fieldwork FAQ: questions, answered.",
       "crumb": "FAQ"

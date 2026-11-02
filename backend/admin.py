@@ -308,7 +308,7 @@ async def reply(cid: str, body: MessageIn, admin: User = Depends(require_admin))
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write a message first")
-    msg = Message(client_id=cid, sender="admin", sender_name=(admin.name or "Fieldwork team"), body=text,
+    msg = Message(client_id=cid, sender="admin", sender_name=(admin.name or "Fieldwork"), body=text,
                   read_by_admin=True, created_at=now_iso())
     res = await db.messages.insert_one(msg.to_mongo())
     msg.id = str(res.inserted_id)

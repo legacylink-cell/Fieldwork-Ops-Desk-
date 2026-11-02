@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { http, EMAIL_RE, EMAIL_ERROR, LLM_ERROR } from "@/lib/api";
 import { BusinessStep, TeamStep, ToolsStep, TasksStep, FinishStep } from "@/components/audit/Steps";
 import { AuditLoading } from "@/components/audit/AuditLoading";
 import { SampleReportButton } from "@/components/site/Bits";
+import { parseRoiTools } from "@/lib/roi";
 
 const DRAFT_KEY = "fieldwork-audit-draft";
 const TASK_KEYS = ["leads", "invoices", "support_emails", "scheduling", "data_entry", "reporting"];
 const blankTasks = () => Object.fromEntries(TASK_KEYS.map((k) => [k, { volume: "", minutes: "" }]));
 const INITIAL = {
-  website_url: "", company_name: "", industry: "", team_size: "", hourly_cost: "", tools: [], tools_other: "",
+  website_url: "", company_name: "", industry: "", team_size: "", hourly_cost: "", tools: [], tools_other: "", interest_tools: [],
   tasks: blankTasks(), model: "Claude Sonnet 5.5", email: "", name: "", attempt_id: "",
 };
 
@@ -38,7 +39,7 @@ const buildPayload = (a) => ({
   website_url: a.website_url.trim() || null, team_size: Math.max(1, Math.round(toNum(a.team_size))), hourly_cost: toNum(a.hourly_cost),
   tools: [...a.tools, ...a.tools_other.split(",").map((t) => t.trim()).filter(Boolean)],
   tasks: Object.fromEntries(TASK_KEYS.map((k) => [k, { volume: Math.round(toNum(a.tasks[k].volume)), minutes: toNum(a.tasks[k].minutes) }])),
-  model: a.model, attempt_id: a.attempt_id,
+  interest_tools: a.interest_tools || [], model: a.model, attempt_id: a.attempt_id,
 });
 
 const stepErrors = (key, a) => {
@@ -80,18 +81,26 @@ const calcPrefill = () => {
   if (q.get("from") !== "calculator") return null;
   const team = Math.round(Number(q.get("team_size"))), rate = Number(q.get("hourly_cost")), tasks = Math.round(Number(q.get("tasks")));
   if (!(team >= 1) || !(rate >= 1)) return null;
-  return { team_size: String(team), hourly_cost: String(rate), tasks: tasks >= 1 ? tasks : null };
+  return { team_size: String(team), hourly_cost: String(rate), tasks: tasks >= 1 ? tasks : null, interest_tools: parseRoiTools(`tools=${q.get("interest") || ""}`) };
 };
 
 export default function Audit() {
   const nav = useNavigate();
-  const [prefill] = useState(calcPrefill);
-  const [a, setA] = useState(() => (prefill ? { ...loadDraft(), tasks: blankTasks(), team_size: prefill.team_size, hourly_cost: prefill.hourly_cost } : loadDraft()));
+  // Draft and calculator values load after hydration so the first render matches the pre-rendered HTML.
+  const [prefill, setPrefill] = useState(null);
+  const [a, setA] = useState(INITIAL);
+  const loaded = useRef(false);
+  useEffect(() => {
+    const p = calcPrefill();
+    setPrefill(p);
+    setA(p ? { ...loadDraft(), tasks: blankTasks(), team_size: p.team_size, hourly_cost: p.hourly_cost, interest_tools: p.interest_tools } : { ...loadDraft(), interest_tools: [] });
+    loaded.current = true;
+  }, []);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
 
-  useEffect(() => { localStorage.setItem(DRAFT_KEY, JSON.stringify(a)); }, [a]);
+  useEffect(() => { if (loaded.current) localStorage.setItem(DRAFT_KEY, JSON.stringify(a)); }, [a]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step, status]);
 
   const set = (k, v) => { setA((p) => ({ ...p, [k]: v })); setErrors((p) => ({ ...p, [k]: undefined, ...(k === "email" ? {} : {}) })); };
@@ -148,7 +157,7 @@ export default function Audit() {
             <form onSubmit={(e) => { e.preventDefault(); next(); }} noValidate data-testid={`audit-step-${s.key}`}>
               {prefill && (
                 <p className="mb-8 border-l-2 border-vermilion bg-sheet px-4 py-3 text-[15px] leading-relaxed" data-testid="audit-calc-note">
-                  We've filled in your team size and hourly cost from the calculator. Next, tell us which tasks make up your {prefill.tasks ?? "repetitive"} tasks a week.
+                  We've filled in your team size and hourly cost from the calculator{prefill.interest_tools.length ? ", and noted the tools you picked" : ""}. Next, tell us which tasks make up your {prefill.tasks ?? "repetitive"} tasks a week.
                 </p>
               )}
               <Progress step={step} />

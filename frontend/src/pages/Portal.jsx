@@ -58,7 +58,7 @@ export function PortalOverview() {
       {!data.user.company && <CompanyPrompt reload={reload} />}
       <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 border-y border-ink sm:divide-x divide-rule">
         <div className="sm:pr-8"><Figure label="Hours saved to date" value={num(totals.hours, 2)} sub={`from ${totals.entries} savings ${totals.entries === 1 ? "entry" : "entries"}`} testid="portal-total-hours" /></div>
-        <div className="sm:px-8 border-t sm:border-t-0 border-rule"><Figure label="Saved to date" value={money2(totals.dollars)} sub="as recorded by your Fieldwork team" testid="portal-total-dollars" /></div>
+        <div className="sm:px-8 border-t sm:border-t-0 border-rule"><Figure label="Saved to date" value={money2(totals.dollars)} sub="as recorded by Fieldwork" testid="portal-total-dollars" /></div>
         <div className="sm:pl-8 border-t sm:border-t-0 border-rule"><Figure label="Live automations" value={active.length} sub={`${num(active.reduce((s, a) => s + a.hours_per_week, 0), 2)} h/wk combined`} testid="portal-active-count" /></div>
       </div>
 
@@ -162,7 +162,7 @@ export function PortalMessages() {
   };
   return (
     <Block n="·" title="Messages" testid="portal-messages">
-      <p className="mb-5 text-ink-2">Straight to the Fieldwork team. We read every message and aim to reply within two business days.</p>
+      <p className="mb-5 text-ink-2">Straight to Fieldwork. We read every message ourselves and aim to reply within two business days.</p>
       {data ? <Thread messages={data} me="client" onSend={send} testid="portal-thread" /> : <p className="kicker">Loading…</p>}
     </Block>
   );

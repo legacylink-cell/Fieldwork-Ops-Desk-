@@ -55,6 +55,8 @@ async def sync_catalog():
 
 
 async def seed_admin():
+    if IS_PROD:
+        return
     email = os.environ["ADMIN_EMAIL"].lower()
     if await db.users.find_one({"email": email}):
         return
@@ -76,6 +78,8 @@ def _months_back(n: int):
 
 
 async def seed_demo_client():
+    if IS_PROD:
+        return
     email = os.environ["DEMO_CLIENT_EMAIL"].lower()
     if await db.users.find_one({"email": email}):
         return
@@ -128,6 +132,8 @@ async def seed_demo_client():
 
 
 async def link_demo_audit(report_id: str):
+    if IS_PROD:
+        return
     email = os.environ["DEMO_CLIENT_EMAIL"].lower()
     await db.leads.update_one({"attempt_id": "seed-demo-audit"},
                               {"$setOnInsert": {"name": "Tom Halden", "email": email, "company": "Halden & Sons Plumbing",
@@ -226,6 +232,8 @@ JUNIPER_VOICE = {
 
 
 async def seed_tools():
+    if IS_PROD:
+        return
     for key, voice, steps in (("NORTHSIDE", NORTHSIDE_VOICE, NORTHSIDE_SEQUENCE), ("JUNIPER", JUNIPER_VOICE, None)):
         user = await db.users.find_one({"email": os.environ[f"{key}_EMAIL"].lower()})
         if not user:
@@ -284,6 +292,8 @@ async def migrate_plans():
 
 
 async def seed_chatbot_client(key, name, company, tools, limit_override, data, convos):
+    if IS_PROD:
+        return
     from chatbot import new_public_id
     email = os.environ[f"{key}_EMAIL"].lower()
     if await db.users.find_one({"email": email}):

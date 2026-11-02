@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
 
-from core import db, now_iso
+from core import db, now_iso, IS_PROD
 from storage import put_object
 
 logger = logging.getLogger("fieldwork.seed")
@@ -44,6 +44,8 @@ def make_logo() -> bytes:
 
 
 async def seed_part_b():
+    if IS_PROD:
+        return
     u = await db.users.find_one({"email": EMAIL})
     if not u:
         return

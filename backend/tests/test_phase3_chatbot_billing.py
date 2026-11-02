@@ -75,11 +75,11 @@ class TestCarryOver:
 
 # --- billing ---
 class TestBilling:
-    def test_tom_no_plan(self, tom):
+    def test_tom_per_tool_billing(self, tom):
         b = tom.get(f"{API}/billing").json()
-        assert len(b["plans"]) == 3
-        assert {p["key"]: (p["price"], p["chats"], p["domains"]) for p in b["plans"]} == {
-            "starter": (49.0, 500, 1), "growth": (149.0, 3000, 3), "pro": (399.0, None, 10)}
+        assert "plans" not in b
+        cat = {t["slug"]: (t["setup"], t["monthly"]) for t in requests.get(f"{API}/tools/catalog").json()}
+        assert {t["slug"]: (t["setup"], t["monthly"]) for t in b["tools"]} == cat
 
     def test_builder_requires_plan(self, tom):
         b = tom.get(f"{API}/portal/chatbot")
@@ -87,12 +87,13 @@ class TestBilling:
         if not b.json()["active"]:
             r = tom.post(f"{API}/portal/chatbot/faqs", json={"question": "q", "answer": "a"})
             assert r.status_code == 402
-            assert "Pick a plan" in r.json()["detail"]
+            assert "Website Chatbot isn't active yet" in r.json()["detail"]
 
     def test_checkout_creates_stripe_session(self, tom):
-        if tom.get(f"{API}/billing").json()["active"]:
-            pytest.skip("Tom already active")
-        r = tom.post(f"{API}/billing/checkout", json={"plan": "starter", "origin_url": ORIGIN})
+        row = [t for t in tom.get(f"{API}/billing").json()["tools"] if t["slug"] == "website-chatbot"][0]
+        if row["status"] != "inactive":
+            pytest.skip("Tom already has the chatbot")
+        r = tom.post(f"{API}/billing/checkout", json={"tool": "website-chatbot"})
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["checkout_url"].startswith("https://checkout.stripe.com")
@@ -149,16 +150,17 @@ class TestBuilder:
 
     def test_brightline_domain_limit(self, sam):
         b = sam.get(f"{API}/portal/chatbot").json()
-        assert b["domains_limit"] == 1
-        sam.post(f"{API}/portal/chatbot/domains", json={"domain": APP_HOST})
-        r = sam.post(f"{API}/portal/chatbot/domains", json={"domain": "second-test.com"})
+        assert b["domains_limit"] == 3
+        for d in [APP_HOST, "second-test.com", "third-test.com"]:
+            sam.post(f"{API}/portal/chatbot/domains", json={"domain": d})
+        r = sam.post(f"{API}/portal/chatbot/domains", json={"domain": "fourth-test.com"})
         assert r.status_code == 422
-        assert r.json()["detail"] == "Your plan allows 1 domain. Upgrade to add more"
+        assert r.json()["detail"] == "Website Chatbot covers 3 websites. Remove one to add another"
 
     def test_stats_isolation(self, maya, sam):
         ms = maya.get(f"{API}/portal/chatbot/stats").json()
         ss = sam.get(f"{API}/portal/chatbot/stats").json()
-        assert ss["chats_used"] >= 2 and ss["chats_limit"] == 2
+        assert ss["chats_limit"] == 2
         sam_ids = {c["id"] for c in ss["conversations"]}
         for c in ms["conversations"]:
             assert c["id"] not in sam_ids
@@ -189,12 +191,18 @@ class TestWidget:
     def test_unknown_widget_404(self):
         assert requests.get(f"{API}/widget/bot_nope123/config", headers={"Origin": ORIGIN}).status_code == 404
 
-    def test_brightline_resting_429(self, sam):
+    def test_brightline_resting_429(self, admin, sam):
+        # monthly usage resets, so force the limit to 0 rather than relying on last month's chats
+        cid = client_id(admin, SAM[0])
         pid = self.pid(sam)
-        r = requests.get(f"{API}/widget/{pid}/config", headers={"Origin": ORIGIN})
-        assert r.status_code == 200 and r.json()["resting"] is True
-        r = requests.post(f"{API}/widget/{pid}/chat", data=json.dumps({"message": "hi", "visitor_id": "t"}), headers={"Origin": ORIGIN, "Content-Type": "text/plain"})
-        assert r.status_code == 429
+        try:
+            assert admin.patch(f"{API}/admin/clients/{cid}/tools", json={"chat_limit_override": 0}).status_code == 200
+            r = requests.get(f"{API}/widget/{pid}/config", headers={"Origin": ORIGIN})
+            assert r.status_code == 200 and r.json()["resting"] is True
+            r = requests.post(f"{API}/widget/{pid}/chat", data=json.dumps({"message": "hi", "visitor_id": "t"}), headers={"Origin": ORIGIN, "Content-Type": "text/plain"})
+            assert r.status_code == 429
+        finally:
+            admin.patch(f"{API}/admin/clients/{cid}/tools", json={"chat_limit_override": 2})
 
     def test_suspend_423_and_back(self, admin, maya):
         cid = client_id(admin, MAYA[0])
@@ -234,7 +242,7 @@ class TestAdminLimitsAndPortal:
         cid = client_id(admin, SAM[0])
         try:
             r = admin.patch(f"{API}/admin/clients/{cid}/tools", json={"chat_limit_override": None})
-            assert r.status_code == 200 and r.json()["chats_limit"] == 500
+            assert r.status_code == 200 and r.json()["chats_limit"] == 2000
             pid = admin.get(f"{API}/admin/clients/{cid}").status_code
             assert pid == 200
         finally:

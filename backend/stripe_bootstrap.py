@@ -222,7 +222,7 @@ async def bootstrap() -> dict:
                 logger.warning("Stripe key prefix says %s but the API says %s; using %s", status["mode"], api_mode, api_mode)
             status["mode"] = api_mode
         status["items"]["tool products + prices"] = "ok" if counts["ok"] == 4 * len(TOOLS) else f"{counts['created']} created, {counts['updated']} updated"
-        status["items"]["legacy plans archived"] = str(await _archive_legacy(existing))
+        status["items"]["old Stripe products archived"] = str(await _archive_legacy(existing))
         status["items"]["bundle discount"] = await _ensure_coupon(monthly_ids)
         status["items"]["billing portal"] = await _ensure_portal(f"{base}/portal/billing")
         status["items"]["webhook"], status["webhook_secret"] = await _ensure_webhook(

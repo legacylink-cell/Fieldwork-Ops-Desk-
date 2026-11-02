@@ -1,0 +1,33 @@
+{
+  "summary": "Phase 22 tested (backend and frontend). ROI calculator: empty state, tool picker using stored catalog prices (Quote Generator + Invoice Chaser = $3,700 setup / $158 monthly, matching /pricing), payback math (2 tools 3700/(3952-158)=0.98, shown as '1 mo'; 3 tools 5700/(3952-243.95)=1.5 mo), 15% discount with the full price struck through ($287 -> $243.95), the 'cost more than they save' message on low inputs, URL tools=... sync and restore in a new tab, old links without tools, unknown slugs dropped, slider ranges unchanged, the assumption text, no overflow at 390 and 1440, no console errors. Audit link carries interest=slugs. /audit shows the calc note with 'noted the tools you picked'. The UI POST /api/audit sends interest_tools=['quote-generator','invoice-chaser'] (I mocked the request to avoid LLM cost). One real API audit with interest_tools returned 200. Admin overview: GET /api/admin/prod-cleanup returns 200 {enabled:false}, the card is hidden, there are no 404s, and the label 'old Stripe products archived' is present. FAQ footer text is correct. I crawled 17 public pages: no console errors, no failed API calls, no em/en dashes, no broken internal links, and every booking CTA reads exactly 'Book a 20-minute discovery call'. Regression suites test_phase3/phase8/phase5_seo: 100 passed, 1 skipped.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/audit", "issue": "interest_tools is only used in the LLM prompt. It is not saved on the report or the lead, so admin cannot see which tools a calculator visitor picked. Items also have no slug or length validation (only list max_length=20). Unknown slugs are dropped silently, so this is low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/roi-calculator explainer under the calculator", "issues": ["The text says 'uses our planning estimate ... and gives you a ranked plan.' This is not pricing-plan wording, but the review request asked for no 'plan' wording on the /roi-calculator page. Consider 'ranked list' and 'our estimate'."]},
+      {"screen": "ROI results monthly fee", "issues": ["Number format is inconsistent: whole sums show '$158' and discounted ones show '$243.95'. Payback 0.98 shows as '1 mo' because num drops the trailing .0. Acceptable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase22_roi_interest.py", "/app/test_reports/pytest/p22.xml"],
+  "action_items": [
+    "Optional: reword 'planning estimate' and 'ranked plan' on /roi-calculator if the no-'plan' rule should cover the whole page",
+    "Optional: save interest_tools on the audit lead or report so admin can see it",
+    "Optional: when /audit opens without calculator prefill, clear interest_tools carried over from an earlier calculator visit in the localStorage draft"
+  ],
+  "critical_code_review_comments": [
+    "Audit.jsx: loadDraft() spreads the saved draft, including interest_tools. A plain /audit visit after an earlier calculator visit still submits the old interest list, even though the calc note is not shown.",
+    "AuditRequest.interest_tools: add per-item constraints (slug pattern ^[a-z0-9-]{2,40}$) to match the frontend parseRoiTools."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase22_roi_interest.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "One audit report and lead from TEST_p22@example.com (TEST_P22 Co), plus audit attempts with TEST_p22_ attempt_ids. No real emails were sent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use test_phase22_roi_interest.py with -n 0. TestAuditInterestSubmit makes one LLM call, so use -k 'not Submit' to skip it. Catalog prices: QG 2200/99, IC 1500/59, ST 2000/129. bundle_min=3, bundle_percent=15. I did not test the Follow-ups limit message in the UI (it needs the limit reached); the code shows the LIMIT copy with no 'higher plan' wording."
+}

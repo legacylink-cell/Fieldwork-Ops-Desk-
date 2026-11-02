@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { useAuth, homeFor } from "@/context/AuthContext";
 import { TrialCta } from "@/components/site/TrialCta";
+import { PhoneLink } from "@/components/site/ContactLinks";
 
 export const NAV = [
   ["/services", "Services", "services"],
@@ -68,6 +69,8 @@ export const Header = () => {
               {label}
             </NavLink>
           ))}
+          <PhoneLink testid="nav-phone" iconOnly className="2xl:hidden pl-5 border-l border-rule text-ink hover:text-vermilion" />
+          <PhoneLink testid="nav-phone-full" icon={false} className="hidden 2xl:inline-flex text-[13.5px] font-medium link-u pl-5 border-l border-rule whitespace-nowrap" />
           {!user && (
             <Link to="/signup" title="Try every tool free for 14 days. No card needed." className="text-[13.5px] font-semibold text-vermilion link-u pl-5 border-l border-rule" data-testid="nav-trial-cta">Start free trial</Link>
           )}
@@ -79,6 +82,7 @@ export const Header = () => {
           </Link>
         </nav>
         <div className="xl:hidden flex items-center gap-4">
+          <PhoneLink testid="nav-phone-mobile" iconOnly className="p-2 text-ink hover:text-vermilion" />
           {user !== null && <Link to={authTo} className="text-sm font-semibold" data-testid="nav-auth-mobile">{authLabel}</Link>}
           <button className="p-2 -mr-2" onClick={() => setOpen((o) => !o)} aria-label="Menu" data-testid="mobile-menu-toggle">
             {open ? <X size={24} /> : <Menu size={24} />}

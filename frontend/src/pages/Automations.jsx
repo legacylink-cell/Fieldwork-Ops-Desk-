@@ -6,10 +6,11 @@ import { PageHero } from "@/components/site/Bits";
 import { TrialCta } from "@/components/site/TrialCta";
 import { CatalogGrid } from "@/components/app/Catalog";
 import { usePricingRules, bundleShort } from "@/lib/pricing";
+import { preloaded } from "@/lib/preload";
 
 export const useCatalog = () => {
-  const [items, setItems] = useState(null);
-  useEffect(() => { http.get("/catalog", { params: { _: Date.now() } }).then(({ data }) => setItems(data)).catch(() => setItems([])); }, []);
+  const [items, setItems] = useState(() => preloaded("/catalog") || null);
+  useEffect(() => { http.get("/catalog", { params: { _: Date.now() } }).then(({ data }) => setItems(data)).catch(() => setItems((x) => x || [])); }, []);
   return items;
 };
 

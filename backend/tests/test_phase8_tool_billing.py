@@ -5,10 +5,9 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 HOST = BASE_URL.split("://", 1)[1]
-BUILT = ["website-chatbot", "email-reply-drafter", "review-replies", "lead-follow-up"]
-PRICES = {"website-chatbot": (900, 79), "email-reply-drafter": (300, 29), "review-replies": (600, 39), "lead-follow-up": (1200, 79)}
-HIDDEN = ["quote-generator", "client-onboarding-docs", "invoice-chaser", "appointment-reminders", "crm-data-entry",
-          "weekly-ops-report", "support-triage", "social-scheduler"]
+# Every catalog tool is built now; prices are admin-editable (Phase 21), so they are read from the live catalog.
+BUILT = [t["slug"] for t in requests.get(f"{BASE_URL}/api/tools/catalog", timeout=30).json()]
+HIDDEN = ["social-scheduler"]
 TOM_ID = "user_4e972a9de9af"
 BRIGHT_ID = "user_7de67cdec320"
 BRIGHT_BOT = "bot_rPAafF8r3pe8rw"
@@ -47,16 +46,16 @@ def bright():
 class TestPublicCatalog:
     def test_tools_catalog(self):
         d = requests.get(f"{BASE_URL}/api/tools/catalog").json()
-        assert [t["slug"] for t in d] == BUILT
+        assert [t["slug"] for t in d] == BUILT and len(BUILT) >= 11
         for t in d:
-            assert (t["setup"], t["monthly"]) == PRICES[t["slug"]]
+            assert t["setup"] > 0 and t["monthly"] > 0
 
     def test_catalog_only_built(self):
         d = requests.get(f"{BASE_URL}/api/catalog").json()
         slugs = [x["slug"] for x in d]
         assert sorted(slugs) == sorted(BUILT)
         s = str(d).lower()
-        for h in ["quote generator", "invoice chaser", "onboarding docs", "starter", "growth plan", "pro plan"]:
+        for h in ["social scheduler", "starter", "growth plan", "pro plan"]:
             assert h not in s, h
 
 
@@ -70,7 +69,7 @@ class TestBilling:
 
     def test_checkout_unknown_and_hidden(self, tom):
         assert tom.post(f"{BASE_URL}/api/billing/checkout", json={"tool": "nope"}).status_code == 404
-        assert tom.post(f"{BASE_URL}/api/billing/checkout", json={"tool": "quote-generator"}).status_code == 404
+        assert tom.post(f"{BASE_URL}/api/billing/checkout", json={"tool": "social-scheduler"}).status_code == 404
 
     def test_checkout_session_has_setup_and_monthly(self, tom):
         r = tom.post(f"{BASE_URL}/api/billing/checkout", json={"tool": "review-replies"})
@@ -150,17 +149,19 @@ class TestAdminComp:
         assert bright.get(f"{BASE_URL}/api/portal/chatbot").json()["active"] is True
 
     def test_comp_and_revoke_drafter_tom(self, admin, tom):
-        r = admin.post(f"{BASE_URL}/api/admin/clients/{TOM_ID}/tools/email-reply-drafter/comp", json={"on": True})
+        # pick a tool Tom has no entitlement for, so comp/revoke is observable
+        rows = tom.get(f"{BASE_URL}/api/billing").json()["tools"]
+        page = tom.get(f"{BASE_URL}/api/portal/tools").json()["tools"]
+        slug = next(t["slug"] for t in rows if t["status"] == "inactive" and t["slug"] in page)
+        r = admin.post(f"{BASE_URL}/api/admin/clients/{TOM_ID}/tools/{slug}/comp", json={"on": True})
         assert r.status_code == 200
         try:
-            d = tom.get(f"{BASE_URL}/api/portal/tools").json()
-            assert d["access"] is True and d["tools"]["email-reply-drafter"] is True and d["tools"]["review-replies"] is False
-            b = tom.get(f"{BASE_URL}/api/billing").json()
-            row = [t for t in b["tools"] if t["slug"] == "email-reply-drafter"][0]
-            assert row["status"] == "active" and row["source"] == "comp"
+            assert tom.get(f"{BASE_URL}/api/portal/tools").json()["tools"][slug] is True
+            row = [t for t in tom.get(f"{BASE_URL}/api/billing").json()["tools"] if t["slug"] == slug][0]
+            assert row["status"] == "included"
         finally:
-            admin.post(f"{BASE_URL}/api/admin/clients/{TOM_ID}/tools/email-reply-drafter/comp", json={"on": False})
-        assert tom.get(f"{BASE_URL}/api/portal/tools").json()["access"] is False
+            admin.post(f"{BASE_URL}/api/admin/clients/{TOM_ID}/tools/{slug}/comp", json={"on": False})
+        assert tom.get(f"{BASE_URL}/api/portal/tools").json()["tools"][slug] is False
 
     def test_comp_unknown_tool_404(self, admin):
         assert admin.post(f"{BASE_URL}/api/admin/clients/{TOM_ID}/tools/bogus/comp", json={"on": True}).status_code == 404

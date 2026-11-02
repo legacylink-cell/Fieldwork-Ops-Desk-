@@ -10,9 +10,18 @@ if (here !== apiHost && (here === `www.${apiHost}` || `www.${here}` === apiHost)
   window.location.replace(`${window.location.protocol}//${apiHost}${window.location.pathname}${window.location.search}${window.location.hash}`);
 }
 
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
+const el = document.getElementById("root");
+const app = (
   <React.StrictMode>
     <App />
-  </React.StrictMode>,
+  </React.StrictMode>
 );
+// Hydrate only when the pre-rendered HTML is for this exact path (a static host may serve the home file for unknown paths).
+const path = window.location.pathname.length > 1 ? window.location.pathname.replace(/\/+$/, "") : "/";
+if (el.dataset.route === path && el.firstElementChild) {
+  ReactDOM.hydrateRoot(el, app);
+} else {
+  el.textContent = "";
+  ReactDOM.createRoot(el).render(app);
+  requestAnimationFrame(() => document.documentElement.classList.remove("fw-other"));
+}

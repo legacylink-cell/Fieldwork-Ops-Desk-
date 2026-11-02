@@ -4,7 +4,7 @@ import secrets
 import uuid
 from datetime import datetime, timezone, timedelta
 
-from core import db, now_iso
+from core import db, now_iso, IS_PROD
 
 logger = logging.getLogger("fieldwork.seed")
 EMAIL = "maya@northsidedental.co"
@@ -12,6 +12,8 @@ SLUGS = ("appointment-reminders", "crm-data-entry", "weekly-ops-report")
 
 
 async def seed_phase9():
+    if IS_PROD:
+        return
     u = await db.users.find_one({"email": EMAIL})
     if not u:
         return

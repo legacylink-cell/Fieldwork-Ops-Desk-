@@ -1,10 +1,11 @@
-export const IMG_SIZE = { workshop: [848, 1264], team: [1264, 848], desk: [1264, 848], dock: [848, 1264], workspace: [1264, 848] };
+export const IMG_SIZE = { workshop: [848, 1264], desk: [1264, 848], dock: [848, 1264], workspace: [1264, 848], ledgers: [1264, 848], filing: [1264, 848] };
 export const IMG = {
   workshop: "/images/workshop.webp",
-  team: "/images/team.webp",
   desk: "/images/desk.webp",
   dock: "/images/dock.webp",
   workspace: "/images/workspace.webp",
+  ledgers: "/images/ledgers.webp",
+  filing: "/images/filing.webp",
 };
 
 export const SERVICES = [
@@ -32,7 +33,7 @@ export const SERVICES = [
   {
     slug: "crm", name: "CRM Integration",
     line: "Get contacts into your CRM without retyping them.",
-    body: "CRM Data Entry turns an email, note or call summary into contact, company, deal and next-step fields for you to check and save. Saved records go one way to HubSpot or Pipedrive. With Lead Follow-up, new leads from your website forms, chatbot, forwarded emails and CSV imports can be sent to the same CRM. If you'd like help setting up your CRM, our team can do that by hand as a done-for-you project.",
+    body: "CRM Data Entry turns an email, note or call summary into contact, company, deal and next-step fields for you to check and save. Saved records go one way to HubSpot or Pipedrive. With Lead Follow-up, new leads from your website forms, chatbot, forwarded emails and CSV imports can be sent to the same CRM. If you'd like help setting up your CRM, we can do that by hand as a done-for-you project.",
     gets: ["One-way sending of contacts, companies, deals and tasks to HubSpot or Pipedrive", "New leads from forms, chatbot, forwarded emails and CSV imports sent along too", "Duplicate checks by email, and by email or phone on CSV import"],
     result: "Typed once, sent to your CRM",
   },

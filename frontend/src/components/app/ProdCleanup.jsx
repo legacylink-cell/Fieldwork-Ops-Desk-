@@ -91,7 +91,7 @@ export const ProdCleanup = () => {
   const [done, setDone] = useState(null);
   const load = () => http.get("/admin/prod-cleanup").then((r) => setS(r.data)).catch(() => setS(false));
   useEffect(() => { load(); }, []);
-  if (!s) return null;
+  if (!s || !s.enabled) return null;
   const kept = s.default.kept;
   return (
     <section className="mt-10 border-2 border-vermilion bg-sheet p-5 sm:p-7" data-testid="admin-prod-cleanup">

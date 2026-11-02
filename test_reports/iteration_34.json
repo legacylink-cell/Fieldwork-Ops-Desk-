@@ -1,0 +1,25 @@
+{
+  "summary": "Phase 23 (static prerender/SSR, phone and contact, wording) tested on both backend and frontend. Main agent tests test_phase23_prerender.py + test_phase5_seo.py: 70/70 pass with -n 0 (REACT_APP_BACKEND_URL has to be exported). New TA suite test_phase23_ta_extra.py: 24/24 pass. It covers all 13 public routes fetched with no JS: 200 status, root data-route equal to the path, more than 100 words, exactly one h1, unique title and description, canonical, OG and JSON-LD, tel link, and no em/en dashes in the body. It also covers: /no-such-page returns 404 with noindex and the not-found body; /portal and /admin have no data-route; Org JSON-LD has the phone and email; the FAQ has the phone and no 'we're a small team' or 'no phone line'; the Terms/Privacy wording is updated; the home form works without company (201) while the contact form still needs company (422); /api/reports/sample has no 'our team'. Browser: all 13 routes at 390 and 1440 have exactly one h1, no horizontal overflow, and no console errors (only preview x-* attribute warnings). The ROI share link restores every slider and the quote-generator pick. The audit draft survives a reload (localStorage fieldwork-audit-draft). Phones: nav-phone-mobile at 390; nav-phone icon at 1440 and nav-phone-full at 1600; hero, footer and contact aside links are correct. Homepage form: the 3 validation errors show, success copy is correct, the lead appears in admin Leads as CONTACT FORM, and the booking button opens the Cal modal. Pricing SSR HTML has the stored tool prices (data-testid pricing-tool-*-monthly), and they stay after hydration. Automations shows 55 catalog items. Legal date (October 30, 2026) has not changed since launch prep.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/contact", "issue": "The 'form' field (home vs contact) is not saved on the lead, so admin can't tell where a lead came from. Optional enhancement."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Homepage contact section (390px) and Contact page bottom CTA (desktop)", "issues": ["The 'Questions first? Read the FAQ' text sits right next to the 'Book a 20-minute discovery call' button and wraps awkwardly ('Questions' beside the button, 'first? Read the FAQ' on the next line). Put it on its own line, or add a gap or flex-wrap so the sentence stays together. Low priority."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase23_ta_extra.py", "/app/backend/tests/test_phase23_prerender.py", "/app/test_reports/pytest/phase23.xml", "/app/test_reports/pytest/phase23_ta.xml"],
+  "action_items": ["Optional: save req.form on the contact lead", "Optional: fix the 'Questions first? Read the FAQ' wrapping next to the booking button"],
+  "critical_code_review_comments": [
+    "Backend tests read REACT_APP_BACKEND_URL from the process env, so pytest fails at collection unless it is exported. A conftest that loads frontend/.env would make the suite self-contained.",
+    "Any client can send form:'home' to skip the company check. This is acceptable because company is optional by design, but worth knowing."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase23_ta_extra.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "2 contact leads created: TEST_Home (test_home_ta@example.com) and TEST_UI Home (test_ui_home@example.com). Not deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: export REACT_APP_BACKEND_URL=... && pytest tests/test_phase23_ta_extra.py -n 0. In preview, SSR markup contains visual-edit spans (x-*), so '$' and the number sit in separate nodes. Use the testid pricing-tool-*-monthly when checking prices. 'small team' in faq.json refers to customers and is allowed; only \"we're a small team\" is banned."
+}

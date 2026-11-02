@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone, timedelta
 
-from core import db, now_iso, current_month
+from core import db, now_iso, current_month, IS_PROD
 
 EMAIL = "maya@northsidedental.co"
 SAMPLES = [
@@ -34,6 +34,8 @@ SAMPLES = [
 
 
 async def seed_phase10():
+    if IS_PROD:
+        return
     u = await db.users.find_one({"email": EMAIL})
     if not u:
         return

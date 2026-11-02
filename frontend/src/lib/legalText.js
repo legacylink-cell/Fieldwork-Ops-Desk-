@@ -11,7 +11,7 @@ export const PRIVACY = {
         "Audit answers: your company name, industry, team size, hourly cost, the tools you use, the time your team spends on each task, your website address, and the name and email you give us to save the report, including answers you enter before finishing, so we can see where an audit stopped.",
         "Try it demo: the website address you enter and when you ran it.",
         "Contact and lead details: the name, email, company, phone number and message you send through our contact form or booking page.",
-        "Account data: your name, company, email, a securely hashed password, your plan and billing status. We never see or store full card numbers.",
+        "Account data: your name, company, email, a securely hashed password, your tools and billing status. We never see or store full card numbers.",
         "Chatbot conversations: messages exchanged with chat assistants on our site and on our clients' sites, plus any contact details a visitor chooses to share.",
         "Follow-up email recipients: names, emails and companies of the leads our clients enroll in follow-up sequences, with delivery, reply and unsubscribe status.",
         "Basic technical data: IP address, browser type and request logs, used for security and to keep the service working.",
@@ -81,12 +81,12 @@ export const TERMS = {
     ]],
     ["Subscriptions, billing and renewal", [
       [
-        "Plans are billed monthly in advance at the price shown when you subscribe, plus any applicable tax.",
+        "Each tool is billed monthly in advance at the price shown when you subscribe, plus any applicable tax.",
         "Subscriptions renew automatically each month until you cancel.",
         "You can upgrade, downgrade or cancel at any time through the billing portal in your client portal. Cancellation takes effect at the end of the current billing period, and you keep access until then.",
         "Fees already paid are not refunded except where the law requires it.",
         "If a payment fails we may pause the tools until it is resolved. We will give at least 30 days' notice of any price change.",
-        "Plans include usage limits, such as monthly chats and follow-up emails. When a limit is reached the related feature pauses until the next period or an upgrade.",
+        "Each tool includes usage limits, such as monthly chats and follow-up emails. When a limit is reached the related feature pauses until the next period or an upgrade.",
       ],
     ]],
     ["Acceptable use", [

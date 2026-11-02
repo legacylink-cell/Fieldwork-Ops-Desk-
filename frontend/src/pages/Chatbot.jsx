@@ -195,7 +195,7 @@ export function PortalChatbot() {
   if (!s.active) return <NoPlan />;
   return (
     <div data-testid="portal-chatbot">
-      {s.suspended && <p className="mt-8 border border-vermilion p-4" data-testid="chatbot-suspended-notice">Your tools are paused by the Fieldwork team, so the widget isn't showing on your site. Send us a message if that's unexpected.</p>}
+      {s.suspended && <p className="mt-8 border border-vermilion p-4" data-testid="chatbot-suspended-notice">Your tools are paused by Fieldwork, so the widget isn't showing on your site. Send us a message if that's unexpected.</p>}
       <TrialMeters only={["website-chatbot"]} testid="chatbot-trial-meters" />
       <Knowledge s={s} setS={setS} />
       <Block n="02" title="FAQs" testid="chatbot-faqs">

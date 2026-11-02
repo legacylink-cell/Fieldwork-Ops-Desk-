@@ -32,13 +32,17 @@ const apply = (slug) => {
 
 export const FontPreview = () => {
   const { search } = useLocation();
-  const [font, setFont] = useState(() => sessionStorage.getItem(KEY));
+  const [font, setFont] = useState(null);
+  useEffect(() => {
+    const p0 = sessionStorage.getItem(KEY);
+    if (p0) setFont(p0);
+  }, []);
   useEffect(() => {
     const p = new URLSearchParams(search).get("font");
     if (p === "off") { sessionStorage.removeItem(KEY); setFont(null); }
     else if (p && FONTS[p]) { sessionStorage.setItem(KEY, p); setFont(p); }
   }, [search]);
-  useEffect(() => { apply(font); }, [font]);
+  useEffect(() => { if (font || document.documentElement.classList.contains("font-preview")) apply(font); }, [font]);
   const pick = (slug) => {
     if (slug) sessionStorage.setItem(KEY, slug); else sessionStorage.removeItem(KEY);
     setFont(slug);

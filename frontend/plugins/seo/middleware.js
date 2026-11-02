@@ -1,9 +1,12 @@
-// Dev/preview server: serve index.html with per-route head tags, plus robots.txt and sitemap.xml.
+// Dev/preview server: serve index.html with per-route head tags and, for public routes, the full server-rendered body.
 const path = require("path");
-const { buildHead, inject, robots, sitemap } = require("./head");
+const { buildHead, inject, robots, sitemap, routes } = require("./head");
 
 const BACKEND = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
+const PUBLIC = new Set(routes);
 let cached = { base: null, at: 0 };
+let data = { value: null, at: 0 };
+let ssr = null;
 
 async function publicBase() {
   if (cached.base && Date.now() - cached.at < 60000) return cached.base;
@@ -27,11 +30,27 @@ async function reportTitle(id) {
   }
 }
 
+// Same renderer as the production build, rebuilt from current source so hydration matches the dev bundle.
+const pages = new Map();
+async function renderBody(p) {
+  ssr = ssr || require("../../scripts/ssr-lib");
+  if (!data.value || Date.now() - data.at > 60000) { data = { value: await ssr.fetchData(BACKEND), at: Date.now() }; pages.clear(); }
+  const mod = await ssr.bundle();
+  const hit = pages.get(p);
+  if (hit && hit.mod === mod) return { body: hit.body, data: data.value };
+  const body = await mod.render(p, data.value);
+  pages.set(p, { mod, body });
+  return { body, data: data.value };
+}
+
 const SKIP = /^\/(api|static|sockjs-node|ws|fonts|images|og|__)(\/|$)/;
+// Client-rendered app routes (private or tokenized). Anything else that is not a public route is a real 404.
+const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|automations\/[^/]+\/request)(\/.*)?$/;
+const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
 
 function seoMiddleware(devServer) {
   return async (req, res, next) => {
-    if (req.method !== "GET") return next();
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
     const p = req.path;
     try {
       if (p === "/robots.txt") return res.type("text/plain").send(robots(await publicBase()));
@@ -46,7 +65,25 @@ function seoMiddleware(devServer) {
       const extra = m && m[1] !== "sample" ? { title: await reportTitle(m[1]) } : {};
       const robotsHeader = /^\/(portal|admin|login|signup|type|unsubscribe|report)(\/|$)/.test(p);
       if (robotsHeader) res.set("X-Robots-Tag", "noindex, nofollow");
-      res.type("text/html").send(inject(html, buildHead(p, await publicBase(), extra)));
+      let page = inject(html, buildHead(p, await publicBase(), extra));
+      const route = clean(p);
+      const known = PUBLIC.has(route) || APP.test(route);
+      if (!known) {
+        try {
+          const r = await renderBody("/__not-found");
+          page = ssr.fill(inject(html, buildHead("/__not-found", await publicBase())), "/__not-found", r.body, r.data);
+        } catch { /* plain shell still renders the 404 page in the browser */ }
+        return res.status(404).type("text/html").send(page);
+      }
+      if (PUBLIC.has(route)) {
+        try {
+          const r = await renderBody(route);
+          page = ssr.fill(page, route, r.body, r.data);
+        } catch (e) {
+          console.warn("[seo] server render failed, serving the plain shell:", e && e.message);
+        }
+      }
+      res.type("text/html").send(page);
     } catch {
       next();
     }
