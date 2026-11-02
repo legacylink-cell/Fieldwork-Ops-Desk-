@@ -62,7 +62,7 @@ const Benchmarks = () => (
 
 const ServiceIndex = () => (
   <section className="wrap mt-24 sm:mt-32" data-testid="home-services">
-    <SectionHead n="01" label="What we do" title={<>Six ways we give a team its week back.</>} />
+    <SectionHead n="01" label="What we do" title={<>Four ways we give a team its week back.</>} />
     <ol className="mt-12 border-t border-rule">
       {SERVICES.map((s, i) => (
         <li key={s.slug}>

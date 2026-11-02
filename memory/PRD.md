@@ -208,3 +208,6 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 ## Backlog / next
 - Root approval of the truthful-claims table, then publish.
 - Outdated early test suites (phase3/phase8 billing, test_stripe_byok, test_sitemap list) need refreshing.
+
+## Truthful-claims approved (2026-11-02)
+- Root approved. Strategy and Process Optimization services removed (four service lines now). About page rewritten from the founder's 17 years in operations, with no team claims. OG images for automations and services redrawn (scripts/og_redraw.py). Ready for a single republish of everything.

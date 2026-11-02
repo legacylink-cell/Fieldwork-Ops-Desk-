@@ -7,7 +7,7 @@ const PRINCIPLES = [
   ["We price the outcome up front.", "Fixed quotes after the audit. If the scope changes, we tell you before the invoice does."],
   ["If it won't save time, we won't build it.", "Every item on the plan has an hours-per-week figure next to it. No figure, no build."],
   ["Custom builds are yours.", "On a done-for-you project, we build in your accounts and document it. If we part ways, it keeps running. Fieldwork tools stop when you cancel them."],
-  ["A person answers your email.", "We're a small team. We read every email and aim to reply within two business days, not through a ticket queue."],
+  ["A person answers your email.", "We read every email ourselves and aim to reply within two business days, not through a ticket queue."],
 ];
 
 export default function HowWeWork() {
@@ -32,9 +32,9 @@ export default function HowWeWork() {
 
       <section className="wrap mt-16 sm:mt-24">
         <div className="border border-ink overflow-hidden aspect-[16/9] sm:aspect-[21/9]">
-          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="Team working through a process map" className="photo w-full h-full object-cover" />
+          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="People reviewing work notes at a table" className="photo w-full h-full object-cover" />
         </div>
-        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 2: Week one. The whiteboard is where the real process shows up.</p>
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 2: Week one. We start from how the work gets done today.</p>
       </section>
 
       <section className="wrap mt-24" data-testid="how-principles">

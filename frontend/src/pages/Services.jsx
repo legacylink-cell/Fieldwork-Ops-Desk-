@@ -33,7 +33,7 @@ export default function Services() {
   return (
     <div data-testid="services-page">
       <PageHero n="02" label="Services" testid="services-hero"
-        title={<>Six service lines. One goal: fewer hours on <em className="font-normal">busywork.</em></>}
+        title={<>Four service lines. One goal: fewer hours on <em className="font-normal">busywork.</em></>}
         intro="Pick one, or let the audit pick for you. Every engagement starts with a number: how many hours a week this will give back, and what that's worth." />
       <section className="wrap">
         {SERVICES.map((s, i) => <ServiceRow key={s.slug} s={s} i={i} />)}
@@ -44,7 +44,7 @@ export default function Services() {
           <Link to="/audit" className="btn-accent mt-10" data-testid="services-audit-cta">Find out which one you need <ArrowRight size={16} /></Link>
         </div>
         <div className="lg:col-span-5 border border-ink overflow-hidden aspect-[4/3]">
-          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="Small team mapping a process on a whiteboard" className="photo w-full h-full object-cover" />
+          <img src={IMG.desk} width={1264} height={848} loading="lazy" decoding="async" alt="A desk with a delivery schedule, a calculator and an invoices binder" className="photo w-full h-full object-cover" />
         </div>
       </section>
     </div>

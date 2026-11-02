@@ -75,7 +75,7 @@ class TestPublicHead:
             assert "BreadcrumbList" in types
         if p == "/services":
             il = [x for x in ld(h) if x["@type"] == "ItemList"][0]
-            assert len(il["itemListElement"]) == 6
+            assert len(il["itemListElement"]) == 4
             assert all(i["item"]["@type"] == "Service" for i in il["itemListElement"])
         # og image resolves
         img = requests.get(meta(h, "property", "og:image"), timeout=30)

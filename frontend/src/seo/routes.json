@@ -7,20 +7,12 @@
   },
   "services": [
     [
-      "Strategy",
-      "Know what to automate before you spend a dollar."
-    ],
-    [
       "Automation",
       "Ready-made tools for the jobs that come back every week."
     ],
     [
       "Assistants & Agents",
       "Answer the repeat questions. Draft the replies. You send them."
-    ],
-    [
-      "Process Optimization",
-      "Fix the process first. Automating a mess gets you a faster mess."
     ],
     [
       "Content",
@@ -39,10 +31,10 @@
       "og_alt": "Fieldwork: your best people are retyping invoices."
     },
     "/services": {
-      "title": "Services: strategy, automation and CRM | Fieldwork",
-      "description": "Six ways we take repeat work off your team: strategy, ready-made tools, assistants, process fixes, content and one-way CRM sending.",
+      "title": "Services: automation, assistants and CRM | Fieldwork",
+      "description": "Four ways we take repeat work off your team: ready-made tools, website and email assistants, on-brand content and one-way CRM sending.",
       "og": "/og/services.png",
-      "og_alt": "Fieldwork services: six ways to take repeat work off your team.",
+      "og_alt": "Fieldwork services: four ways to take repeat work off your team.",
       "crumb": "Services"
     },
     "/how-we-work": {
@@ -58,8 +50,8 @@
       "crumb": "Pricing"
     },
     "/about": {
-      "title": "About us: operations people first | Fieldwork",
-      "description": "We're a small team of operations people who spent years running dispatch desks and receivables teams. Now we automate the work that buries them.",
+      "title": "About Fieldwork: built from years in operations | Fieldwork",
+      "description": "Our founder spent 17 years in operations across financial services, private firms and asset and wealth management. That's why Fieldwork exists.",
       "crumb": "About"
     },
     "/audit": {
@@ -85,7 +77,7 @@
       "title": "Automation menu: ready-made fixes | Fieldwork",
       "description": "Browse ready-made tools for invoice reminders, appointment reminders, lead follow-up, quotes and reports, each with a rough estimate of hours saved.",
       "og": "/og/automations.png",
-      "og_alt": "The Fieldwork automation menu.",
+      "og_alt": "Fieldwork automations: ready-made tools, one setup fee then monthly.",
       "crumb": "Automation menu"
     },
     "/try": {
