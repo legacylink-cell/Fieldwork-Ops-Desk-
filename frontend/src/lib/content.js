@@ -1,9 +1,10 @@
-export const IMG_SIZE = { workshop: [848, 1264], team: [1264, 848], desk: [1264, 848], dock: [848, 1264] };
+export const IMG_SIZE = { workshop: [848, 1264], team: [1264, 848], desk: [1264, 848], dock: [848, 1264], workspace: [1264, 848] };
 export const IMG = {
   workshop: "/images/workshop.webp",
   team: "/images/team.webp",
   desk: "/images/desk.webp",
   dock: "/images/dock.webp",
+  workspace: "/images/workspace.webp",
 };
 
 export const SERVICES = [

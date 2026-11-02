@@ -32,7 +32,7 @@ export default function HowWeWork() {
 
       <section className="wrap mt-16 sm:mt-24">
         <div className="border border-ink overflow-hidden aspect-[16/9] sm:aspect-[21/9]">
-          <img src={IMG.team} width={1264} height={848} loading="lazy" decoding="async" alt="People reviewing work notes at a table" className="photo w-full h-full object-cover" />
+          <img src={IMG.workspace} width={1264} height={848} loading="lazy" decoding="async" alt="A notebook, coffee mug and folders on a wooden table, with a hand holding a pen" className="photo w-full h-full object-cover" />
         </div>
         <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">Fig. 2: Week one. We start from how the work gets done today.</p>
       </section>
