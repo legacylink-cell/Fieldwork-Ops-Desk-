@@ -42,7 +42,7 @@ export const CatalogCard = ({ item, i }) => (
     <dl className="mt-6 grid grid-cols-3 border-t border-rule pt-4 gap-2">
       <div><dt className="kicker !text-[10px]">Setup</dt><dd className="figure text-lg mt-1" data-testid={`catalog-card-${item.slug}-setup`}>{money(item.setup_price)}</dd></div>
       <div><dt className="kicker !text-[10px]">Monthly</dt><dd className="figure text-lg mt-1" data-testid={`catalog-card-${item.slug}-monthly`}>{money(item.monthly_price)}</dd></div>
-      <div><dt className="kicker !text-[10px]">Saves</dt><dd className="figure text-lg mt-1" data-testid={`catalog-card-${item.slug}-hours`}>{num(item.hours_per_week)} h/wk</dd></div>
+      <div><dt className="kicker !text-[10px]">Est. saving</dt><dd className="figure text-lg mt-1" data-testid={`catalog-card-${item.slug}-hours`}>{num(item.hours_per_week)} h/wk</dd></div>
     </dl>
     <CardActions slug={item.slug} />
   </article>

@@ -190,7 +190,8 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
         res = await ingest_email(kind, ctag, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject,
                                               "body": clean_body(text) if kind != "reviews" else text[:20000], "to_self": own})
         if res["action"] == "unmatched":
-            return await _unmatched(mid, frm, subject, f"{kind}+{ctag}", source) | {"route": "unmatched"}
+            return await _unmatched(mid, frm, subject, kind, ctag, source, {"from_name": frm_name[:160], "from_email": frm,
+                                    "body": clean_body(text) if kind != "reviews" else text[:20000]})
         return {**res, "route": kind, "label": CONNECT_LABEL.format(kind.capitalize())}
     tag = find_tag(msg)
     st = await db.triage_settings.find_one({"tag": tag}) if tag else None
@@ -204,29 +205,32 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
             await db.triage_settings.update_one({"_id": doc["_id"]}, {"$set": {"forwarding": {
                 "code": code.group(1) if code else "", "link": (link.group(0).rstrip(").,>") if link else ""), "from": frm, "at": now_iso()}}})
             return {"action": "forwarding_confirmation", "client_id": doc["_id"], "label": label_of(doc)}
-        return await _unmatched(mid, frm, subject, tag, source)
+        if not tag:
+            return {"action": "ignored", "reason": "system mail"}
+        return await _unmatched(mid, frm, subject, "support", tag, source)
+    if not tag:
+        return {"action": "ignored", "reason": "no tag"}
     if is_auto(msg):
         return {"action": "ignored", "reason": "auto-reply"}
     text, atts = _text_of(msg)
     if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
         return {"action": "ignored", "reason": "too large"}
-    if not doc:
-        return await _unmatched(mid, frm, subject, tag, source)
     try:
         when = parsedate_to_datetime(str(msg.get("Date"))).astimezone(timezone.utc).isoformat()
     except Exception:
         when = now_iso()
-    res = await process(doc, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "received_at": when,
-                              "body": clean_body(text), "attachments": atts[:20], "source": source,
-                              "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000]})
+    m = {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "received_at": when,
+         "body": clean_body(text), "attachments": atts[:20], "source": source,
+         "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000]}
+    res = await process(doc, m) if doc else {"action": "unmatched"}
     if res["action"] == "unmatched":
-        return await _unmatched(mid, frm, subject, tag, source)
+        return await _unmatched(mid, frm, subject, "support", tag, source, {k: m[k] for k in ("from_name", "from_email", "body", "attachments", "received_at", "references")})
     return {**res, "route": "support", "client_id": doc["_id"], "label": label_of(doc)}
 
 
-async def _unmatched(mid, frm, subject, tag, source) -> dict:
-    await db.triage_unmatched.update_one({"message_id": mid}, {"$setOnInsert": {"message_id": mid, "from": frm, "subject": subject, "tag": tag,
-                                                                               "source": source, "at": now_iso()}}, upsert=True)
+async def _unmatched(mid, frm, subject, route, tag, source, payload=None) -> dict:
+    from unmatched import record
+    await record(mid, frm, subject, route, tag, source, payload)
     return {"action": "unmatched", "route": "unmatched", "label": UNMATCHED}
 
 

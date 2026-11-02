@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { http, errText } from "@/lib/api";
 
-const ROUTES = [["support", "Support"], ["leads", "Leads"], ["drafts", "Drafts"], ["reviews", "Reviews"], ["unmatched", "Unmatched"], ["ignored", "Skipped"]];
+const ROUTES = [["support", "Support"], ["leads", "Leads"], ["drafts", "Drafts"], ["reviews", "Reviews"], ["unmatched", "Unknown tag"], ["ignored", "Skipped"]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "never");
 const Row = ({ k, v, testid }) => (
   <li className="flex justify-between gap-3 border-b border-rule py-1.5"><span className="text-ink-2">{k}</span><span className="text-right" data-testid={testid}>{v}</span></li>
@@ -33,7 +33,7 @@ const Inbound = ({ inb, reload }) => {
         {ROUTES.map(([k, l]) => <Row key={k} k={`${l}, last 24h`} v={inb.counts_24h?.[k] ?? 0} testid={`admin-inbound-count-${k}`} />)}
       </ul>
       {inb.last_error && <p className="err mt-3" data-testid="admin-inbound-error">Last inbox error ({when(inb.last_error_at)}): {inb.last_error}</p>}
-      <p className="mt-2 text-xs text-ink-3">Check inbox now also retries mail from the last {inb.scan_days} days that was skipped or unmatched. Nothing is processed twice.</p>
+      <p className="mt-2 text-xs text-ink-3">Check inbox now also retries mail from the last {inb.scan_days} days that was skipped or unmatched. Nothing is processed twice. Plain mail to hello@ without a plus tag is skipped. <a href="#unmatched" className="underline" data-testid="admin-inbound-unmatched-link">Review unmatched mail</a></p>
     </div>
   );
 };

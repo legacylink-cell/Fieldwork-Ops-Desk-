@@ -48,9 +48,13 @@ const TONE = {
   "Over limit": "bg-vermilion text-sheet border-vermilion",
 };
 
-export const Pill = ({ status, testid }) => (
+// Stored values stay as saved; only the label is shown in US spelling.
+const LABELS = { Cancelled: "Canceled" };
+export const statusLabel = (s) => LABELS[s] || s;
+
+export const Pill = ({ status, label, testid }) => (
   <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] whitespace-nowrap ${TONE[status] || "border-ink/40"}`} data-testid={testid}>
-    {status}
+    {label || statusLabel(status)}
   </span>
 );
 

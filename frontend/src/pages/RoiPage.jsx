@@ -20,7 +20,7 @@ export default function RoiPage() {
             </p>
           </div>
           <div className="md:col-span-7">
-            <p className="text-ink-2 leading-relaxed">This is a single-task estimate. The free audit looks at six kinds of work at once, uses benchmark automation rates for each, and gives you a ranked plan.</p>
+            <p className="text-ink-2 leading-relaxed">This is a single-task estimate. The free audit looks at six kinds of work at once, uses our planning estimate of how much of each can be automated, and gives you a ranked plan.</p>
             <Link to="/audit" className="btn-accent mt-6" data-testid="roi-audit-cta">Run the full audit</Link>
           </div>
         </div>

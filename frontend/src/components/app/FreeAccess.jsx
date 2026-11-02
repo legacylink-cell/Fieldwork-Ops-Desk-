@@ -73,7 +73,7 @@ export const FreeAccess = ({ uid, reload }) => {
   const names = Object.fromEntries(d.tools.map((t) => [t.slug, t.name]));
   return (
     <Block n="·" title="Free access" testid="admin-free-access">
-      <p className="text-ink-2 max-w-2xl text-sm">Switch any tool on at no charge. Access starts and stops straight away, paid usage limits apply, and it never counts toward the discount, sales or MRR. Turning it off keeps the client's data.</p>
+      <p className="text-ink-2 max-w-2xl text-sm">Switch any tool on at no charge. Access starts and stops right away, paid usage limits apply, and it never counts toward the discount, sales or MRR. Turning it off keeps the client's data.</p>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-y border-ink py-4">
         <AllSwitch allOn={d.tools.every((t) => t.on)} run={all} busy={busy} />
         <div>

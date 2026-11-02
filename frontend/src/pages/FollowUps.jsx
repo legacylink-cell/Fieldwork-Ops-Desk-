@@ -114,7 +114,7 @@ export function FollowUps() {
   };
   const toggle = async () => {
     setBusy("toggle");
-    try { const { data } = await http.post(`/portal/sequences/${seq.id}/state`, { on: !seq.on }); setSeq(data); toast(data.on ? "Sequence is On. New leads will be enrolled." : "Sequence is Off. No new enrolments, sends paused."); } catch (e) { toast(errText(e)); } finally { setBusy(""); }
+    try { const { data } = await http.post(`/portal/sequences/${seq.id}/state`, { on: !seq.on }); setSeq(data); toast(data.on ? "Sequence is On. New leads will be enrolled." : "Sequence is Off. No new enrollments, sends paused."); } catch (e) { toast(errText(e)); } finally { setBusy(""); }
   };
   const test = async () => {
     setBusy("test");

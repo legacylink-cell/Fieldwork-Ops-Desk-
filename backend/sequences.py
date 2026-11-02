@@ -268,7 +268,7 @@ async def write_for_me(sid: str, body: WriteIn, doc: dict = Depends(followup_cli
     await owned_sequence(sid, doc["_id"])
     total = max(len(body.steps), body.index + 1)
     others = [s.subject for i, s in enumerate(body.steps) if i != body.index and s.subject.strip()]
-    when = f"{body.delay_value} {body.delay_unit} after {'they enquire' if body.index == 0 else 'the previous email'}"
+    when = f"{body.delay_value} {body.delay_unit} after {'they inquire' if body.index == 0 else 'the previous email'}"
     subject, text, model, secs = await write_step(doc, body.index, total, when, others, body.hint)
     return {"subject": subject, "body": text, "model": model, "seconds": secs}
 

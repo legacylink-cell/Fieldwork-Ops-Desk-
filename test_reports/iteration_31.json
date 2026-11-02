@@ -1,0 +1,48 @@
+{
+  "summary": "Phase 20 (admin delete clients, leads, messages) tested end to end. Backend: existing 11/11 pass, plus a new extra suite where 6 of 7 pass. One real data-loss bug: restoring from the trash after a conflict. UI (desktop 1920 and 390px) checked with throwaway tscheck-ta20-* data: client delete from the list and from the detail page, permanent two-step delete, paid-client block plus cancel-subs dialog, Trash restore and purge, Data safety intentional badges, leads single, bulk and per-entry delete, anonymous delete, admin thread per-message, whole-thread and inbox multi-select delete (client portal shows 0 afterwards), contact-form multi-select delete, and 390px with no horizontal scroll. Everything requested works. All test data and trash entries were cleaned up, and the seeded demo clients and owner admin are untouched.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/admin/trash/{batch}/restore", "issue": "DATA LOSS. restore_batch catches every insert_one exception (for example a duplicate key) with `except Exception: pass` and still runs db.trash.delete_one. Reproduced: soft-delete a client, re-register the same email via /api/auth/register, then Restore. The original user doc is neither restored nor left in trash, so it is gone forever. The response still says 'Restored N records' (it counts the messages), which hides the loss. The same pattern exists in account_admin.py restore (around line 102-107).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/admin/clients/{cid}/billing/cancel", "issue": "A missing or stale Stripe sub_id (stripe InvalidRequestError 'No such subscription') is unhandled and returns a 500 with a generic 'Something on our side failed (ref ...)' toast. After a sandbox reset, a client with a dead sub_id can never be unblocked for delete through the UI. Handle resource_missing by marking the tool canceled or inactive, or return a clear 4xx."},
+      {"endpoint": "GET /api/admin/clients", "issue": "One user with trial.status set but no trial.started_at makes billing._period_q raise KeyError, so the WHOLE clients list returns 500 and the admin sees 'Loading…' forever. Found because my first seed user lacked started_at. Use doc['trial'].get('started_at')."},
+      {"endpoint": "account_admin.record_deploy", "issue": "Restores are not subtracted from the planned (intentional) totals. A delete followed by a restore still counts as an intentional drop, which can mask a real accidental drop of the same size in the next deploy check."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminDelete Confirm", "issue": "The typed match is case-insensitive (toLowerCase), so 'permanently delete' and 'delete' enable the confirm button. The spec asks for exact 'PERMANENTLY DELETE' and 'DELETE'. It works only because the frontend sends the hardcoded canonical string, and the backend checks are exact. Compare exactly for the keyword phrases and keep emails case-insensitive.", "selector": "[data-testid=delete-client-permanent-dialog-typed], [data-testid=leads-bulk-delete-dialog-typed], [data-testid=anon-delete-dialog-typed], [data-testid=admin-trash-purge-dialog-typed]", "priority": "LOW"},
+      {"component": "DeleteClient blocked state", "issue": "When the client is blocked by paid tools, the 'Move to trash' confirm button stays enabled (typed=null makes ok true). Clicking it does nothing. Disable or hide it when p.blocked.", "selector": "[data-testid=delete-client-dialog-confirm]", "priority": "LOW"},
+      {"component": "TrashPanel at 390px", "issue": "The 'Delete permanently now' button sticks out a few px past the right border of the Trash card. The page has no horizontal scroll, but the button visibly overflows its container. Let the buttons wrap or go full width on mobile.", "selector": "[data-testid^=admin-trash-purge-]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Leads bulk select", "issue": "The selection (sel) is not cleared when search, source or status filters change. Leads that were selected and are now hidden by a filter still get bulk-deleted. The confirm lists up to 8 emails, but this is still risky. Clear sel on filter change, or intersect it with the visible people.", "affected_selectors": ["leads-select-all", "leads-delete-selected"]}
+    ],
+    "design_issues": [
+      {"screen": "Overview Trash", "issues": ["Batch labels like '2 messages', '1 message thread(s)' and '2 leads' don't say whose data it is, so you can't tell which batch to restore. Include the client company or email.", "Grammar: '1 records' should be '1 record', and 'message thread(s)' should be pluralized properly.", "Anonymous attempts delete toast and label say 'Moved 2 leads' or '2 leads'. Should say 'anonymous attempts'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase20_admin_delete.py", "/app/backend/tests/test_phase20_ta_extra.py", "/app/backend/tests/seed_ta20.py", "/app/test_reports/pytest/pytest_phase20_ta.xml"],
+  "action_items": [
+    "HIGH: Fix restore_batch (and account_admin restore) so a document that fails to insert stays in trash, and report conflicts in the response (for example 'Could not restore the account because tscheck@x is now used by another account'). Never delete the trash entry when the insert failed.",
+    "Handle Stripe 'No such subscription' in billing/cancel (mark the tool inactive) so stale paid clients can be deleted.",
+    "Make billing._period_q tolerate a missing trial.started_at so one bad user can't 500 /api/admin/clients.",
+    "Disable the delete-client confirm when blocked. Use exact-case matching for the DELETE and PERMANENTLY DELETE typed phrases.",
+    "Clear the leads bulk selection when filters or search change.",
+    "Trash labels: include the client or email. Fix '1 records' and 'thread(s)'. Fix the trash row buttons overflowing at 390px."
+  ],
+  "critical_code_review_comments": [
+    "admin_delete.restore_batch: the bare `except Exception: pass` followed by an unconditional trash delete causes silent data loss.",
+    "client_plan walks every non-KEPT collection by client_id, user_id or _id. Any future collection that stores a *different* user's id in user_id (for example an admin actor) would be swept into a client delete. An explicit allowlist would be safer than a denylist.",
+    "delete_messages with contact_ids removes the contact touchpoints but leaves an orphan lead_meta when that was the person's last entry. It is harmless but keeps stale status and notes. The same applies to delete_touchpoint.",
+    "Admin.jsx is 340 lines and AdminDelete.jsx 125, both fine. The Confirm component is nicely reused."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase20_ta_extra.py (new)", "/app/backend/tests/seed_ta20.py (new, seed/clean helper)"],
+  "success_rate": {"backend": "94% (17/18 incl. 11 existing + 6/7 new; restore-conflict data-loss fails)", "frontend": "100% of requested flows functional; 3 low UI nits"},
+  "seed_data_creation": "Created tscheck-ta20-{a..e}@example.com clients, tscheck-ta20-lead1..4, tscheck-ta20-cm contact leads, ta20anon* anonymous touchpoints. All removed, including trash entries ('python tests/seed_ta20.py clean'). safety_log entries remain (append-only by design).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use backend/tests/seed_ta20.py seed|clean for throwaway data (users need trial.started_at or /api/admin/clients 500s). Re-run test_phase20_ta_extra.py::test_restore_conflict_does_not_lose_data after the fix. Cancel-subs with a fake sub_id returns 500 (expected to fail, but it should be graceful).",
+  "rca of the issue": "Restore conflict: users has a unique email index. If the email gets re-registered while the account sits in trash, insert_one raises DuplicateKeyError. The handler swallows it and then deletes the trash entry anyway. Repro: test_restore_conflict_does_not_lose_data. Mitigation: only delete the trash entry after a successful insert. Collect the conflicts and return them, and keep the batch so the admin can resolve them."
+}

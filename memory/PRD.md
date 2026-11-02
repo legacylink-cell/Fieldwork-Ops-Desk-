@@ -177,3 +177,34 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Catalog point and Follow-ups page copy updated. Prod data impact: none.
 - Tests: backend/tests/test_chatbot_leads_switch.py (6 pass).
 
+## American English sweep (2026-11-02)
+- About 75 user-visible copy fixes across public pages, the portal, admin, FAQ, Privacy, Terms, toasts, emails and the brand kit. The kit was rebuilt: the colours/ folder is now colors/, with the color sheet, JSON and CSS. The existing share link serves the new ZIP.
+- AI output: core.US_RULE is added to every model call (tools.llm, chatbot.answer, audit), plus core.us_spelling, a safe-list normalizer applied to AI output only.
+- Read-compatible values: the Intent value "Apologize" is new and "Apologise" is still accepted. Appointment status "Cancelled" stays stored and is shown as "Canceled" (Ui.statusLabel). Checkout cancel_url now says canceled and Billing accepts both. The FAQ slug after-cancelling is kept so links don't break.
+- Pending root approval: the Support Triage catalog summary still says "summarised", because sync_catalog copies tool summaries into db.catalog on every start.
+- Tests: backend/tests/test_us_english.py (3 pass). Prod data impact: none.
+
+
+## Inbound unmatched-mail review (2026-11-02)
+- Only support+/leads+/drafts+/reviews+ mail with an unknown or revoked tag (or a known tag whose tool is off) counts as unmatched. Plain hello@/support@ mail, Google system mail, bounces and our own non-forwarded hello@ mail are skipped.
+- Admin Overview "Unmatched mail" (/admin#unmatched): Assign to client and route (runs the normal tool path with caps), Dismiss and Dismiss all from tag. Both are logged to safety_log. New items store their body so they can be filed. The KPI alert shows "N forwarded emails need review."
+- backend/unmatched.py; tests/test_unmatched_review.py (13). Report iteration_29.
+
+## Truthful-claims review (2026-11-02, preview only, awaiting root approval)
+- Services cards (CRM, Automation, Assistants, Strategy, Process, Content), Home hero/quote/benchmarks, About fact 03, How we work rules and step 04, Contact reply time (now two business days everywhere), ROI copy, "Est. saving" labels, SEO descriptions and JSON-LD, audit prompt (Fieldwork offering list, no third-party integration claims), sample report v2 (additive insert).
+- Flags pending: team bio, DFY pricing bullets, discovery call, OG image /og/automations.png.
+
+## Phase 19 CRM CSV import (2026-11-02)
+- crm_import.py + CrmImport.jsx; iteration_30 at 100%. Fixes: phone dedupe on digits only, PK header, duplicate header names, body limit. Tests: 8.
+
+## Phase 20 Admin deletes (2026-11-02)
+- admin_delete.py: client delete preview and delete (typed email, soft delete to the 30-day trash, permanent delete with "PERMANENTLY DELETE" and anonymized payments, blocked while paid Stripe subscriptions are active, owner protected), lead delete single/bulk/anonymous, single timeline entry delete, messages (single, thread, bulk threads, contact form tab), trash batches restore/purge. Restore keeps any conflicts in the trash.
+- The deploy drop check subtracts intentional deletions (safety_log watch). UI: AdminDelete.jsx (Confirm, DeleteClient, TrashPanel), AdminLeadsView, Admin Messages. Tests: test_phase20_admin_delete.py (12). Report iteration_31.
+
+## Phase 21 Admin pricing (2026-11-02)
+- pricing.py: db.pricing is the source of truth (seeded only where missing, reloaded every 60s), preview/apply/scheduled/cancel. Stripe changes are all or nothing: new Price with the transferred lookup key and the old one archived, a new coupon per discount change, Subscription Schedules for "move at next renewal" (notice 30 to 90 days, to match the Terms). Notice emails, db.price_changes, pricing_history.
+- billing.apply_sub records monthly_amount and coupon. Billing shows "Your price" and any scheduled change. MRR uses each client's own amount. Tests: test_phase21_pricing.py (7, test-mode Stripe). Report iteration_32.
+
+## Backlog / next
+- Root approval of the truthful-claims table, then publish.
+- Outdated early test suites (phase3/phase8 billing, test_stripe_byok, test_sitemap list) need refreshing.

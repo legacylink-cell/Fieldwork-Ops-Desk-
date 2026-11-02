@@ -1,9 +1,8 @@
 """Standalone tool catalog: one-time setup fee plus monthly price per tool."""
 from datetime import datetime, timezone
 
-BUNDLE_COUPON = "fw_bundle_15"
-BUNDLE_PERCENT = 15
-BUNDLE_MIN = 3
+# Code defaults; pricing.load_pricing() replaces them in place with the stored admin values.
+BUNDLE = {"coupon": "fw_bundle_15", "percent": 15, "min": 3}
 
 TOOLS = [
     {"slug": "website-chatbot", "name": "Website Chatbot", "setup": 900, "monthly": 79, "built": True, "limits": {"chats": 2000, "domains": 3},
@@ -38,7 +37,7 @@ TOOLS = [
      "summary": "Connect your calendar feed or add appointments yourself, and it emails each customer a reminder with Confirm and Reschedule links.",
      "points": ["Syncs a private Google, Outlook or Apple calendar link every 15 minutes, or add by hand or CSV",
                 "Reminders 24 hours and 2 hours before by default, up to 3 at times you choose",
-                "Times shown in your business timezone; moved events are rescheduled, removed ones cancelled",
+                "Times shown in your business timezone; moved events are rescheduled, removed ones canceled",
                 "Customers confirm or ask to reschedule in one click", "1,000 reminder emails a month"]},
     {"slug": "crm-data-entry", "name": "CRM Data Entry", "setup": 1800, "monthly": 89, "built": True, "limits": {"records": 1000},
      "summary": "Paste an email, note or call summary and get the contact, company, deal and next step as fields to check and save, then send them to HubSpot or Pipedrive.",
@@ -51,7 +50,7 @@ TOOLS = [
                 "Week-over-week change on every number, plus estimated hours saved", "A short summary and up to 3 notes written from those numbers",
                 "Add your own numbers by CSV upload or a published sheet link", "Archive in your portal; send to you and up to 3 more people"]},
     {"slug": "support-triage", "name": "Support Triage", "setup": 2000, "monthly": 129, "built": True, "limits": {"emails": 2000},
-     "summary": "Forward your support inbox to a private address and every email is sorted, summarised and given a draft reply in your voice for you to check and send.",
+     "summary": "Forward your support inbox to a private address and every email is sorted, summarized and given a draft reply in your voice for you to check and send.",
      "points": ["Categories: Urgent, Billing, Question, Complaint, Sales lead, Other, with priority", "Drafts use only your FAQs, website and business details; unknowns are marked [To confirm]",
                 "Nothing is sent without your click; Send reply goes out with your business name", "Instant alerts for urgent emails and a daily 8am digest",
                 "2,000 support emails a month"]},
@@ -114,7 +113,7 @@ def in_trial(doc: dict, slug: str) -> bool:
 
 
 def tool_active(doc: dict, slug: str) -> bool:
-    """Single gate for every tool: paid (incl. cancelling inside the period), free access, or an unexpired trial."""
+    """Single gate for every tool: paid (incl. canceling inside the period), free access, or an unexpired trial."""
     return entitlement(doc, slug).get("status") in PAID or bool(free_access(doc, slug)) or in_trial(doc, slug)
 
 
@@ -126,5 +125,5 @@ def tool_limit(doc: dict, slug: str, key: str):
 
 
 def active_count(doc: dict) -> int:
-    """Paid Stripe tools that will renew: cancelling, comped and trial tools never count toward the bundle discount."""
+    """Paid Stripe tools that will renew: canceling, comped and trial tools never count toward the bundle discount."""
     return sum(1 for e in ((doc or {}).get("tools") or {}).values() if e.get("status") == "active" and e.get("source") == "stripe")

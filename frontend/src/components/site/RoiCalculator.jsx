@@ -8,7 +8,7 @@ const SLIDERS = [
   { key: "rate", label: "Hourly cost of a team member ($)", ...RANGES.rate, fmt: (v) => `$${v}/h`, say: (v) => `${v} dollars an hour` },
   { key: "volume", label: "Repetitive tasks per person, per week", ...RANGES.volume, fmt: (v) => `${v} ${v === 1 ? "task" : "tasks"}` },
   { key: "minutes", label: "Minutes each task takes by hand", ...RANGES.minutes, fmt: (v) => `${v} min`, say: (v) => `${v} minute${v === 1 ? "" : "s"}` },
-  { key: "pct", label: "How much automation takes over", hint: "Most clients start around 40 to 60%.", ...RANGES.pct, fmt: (v) => `${v}%`, say: (v) => `${v} percent` },
+  { key: "pct", label: "How much automation takes over", hint: "A cautious starting point is 40 to 60%.", ...RANGES.pct, fmt: (v) => `${v}%`, say: (v) => `${v} percent` },
 ];
 
 const Slider = ({ s, value, onChange }) => {
@@ -67,7 +67,7 @@ export const RoiCalculator = ({ testid = "roi-calculator", syncUrl = false }) =>
         <Output label="Saved per year" value={money(r.annual)} testid="roi-annual" />
         <Output label="Payback" value={r.payback === null ? "Not yet" : `${num(r.payback, 1)} mo`} testid="roi-payback" />
         <p className="mt-auto pt-6 text-[13px] leading-relaxed text-paper/60" data-testid="roi-assumption">
-          Payback assumes a typical build of {money(SETUP_COST)} one-time plus ${PLAN_MONTHLY}/mo in running costs, paid from monthly savings. Your audit gives a tighter number.
+          Payback uses an example cost of {money(SETUP_COST)} one-time plus ${PLAN_MONTHLY}/mo, paid from monthly savings. Real tool prices are on the Pricing page.
         </p>
       </div>
     </div>

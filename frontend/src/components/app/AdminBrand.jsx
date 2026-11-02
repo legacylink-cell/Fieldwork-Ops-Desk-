@@ -4,7 +4,7 @@ import { Download, Copy, Link2, X } from "lucide-react";
 import { API, http, errText } from "@/lib/api";
 import { Block } from "@/components/app/Ui";
 
-const GROUP_ORDER = ["Logos", "Icons", "Social", "Colours", "Guidelines", "Email signature"];
+const GROUP_ORDER = ["Logos", "Icons", "Social", "Colors", "Guidelines", "Email signature"];
 const fileUrl = (p, dl) => `${API}/admin/brand/file/${p}${dl ? "?download=true" : ""}`;
 const kb = (b) => (b > 1024 * 1024 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const slug = (p) => p.replace(/[^a-z0-9]/gi, "-");
@@ -89,7 +89,7 @@ export const AdminBrandKit = () => {
   return (
     <Block n="·" title="Brand kit" testid="admin-brand-kit" right={
       <a href={`${API}/admin/brand/kit.zip`} className="btn-accent inline-flex items-center gap-2" data-testid="brand-download-zip"><Download size={14} />Download everything (ZIP, {kb(d.zip_bytes)})</a>}>
-      <p className="text-ink-2 max-w-2xl text-sm">Every file is built from the site's own fonts and colours. Logos are outlined SVG plus PNG at 1x, 2x and 4x. Fonts aren't included; the type sheet links to the official free downloads.</p>
+      <p className="text-ink-2 max-w-2xl text-sm">Every file is built from the site's own fonts and colors. Logos are outlined SVG plus PNG at 1x, 2x and 4x. Fonts aren't included; the type sheet links to the official free downloads.</p>
       <Shares shares={d.shares} reload={load} />
       {groups.map(([g, fs]) => (
         <section key={g} className="mt-10" data-testid={`brand-group-${slug(g)}`}>

@@ -5,6 +5,7 @@ import { http, errText, fmtDate } from "@/lib/api";
 import { Block, Pill, Empty } from "@/components/app/Ui";
 import { ToolGate, cur } from "@/components/app/ToolGate";
 import { TrialMeters, usageChanged } from "@/components/app/Trial";
+import { CrmImport } from "@/components/app/CrmImport";
 
 const STAGES = ["New lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 const BLANK = { first_name: "", last_name: "", email: "", phone: "", job_title: "", company: "", website: "", deal_name: "", deal_value: "", deal_stage: "", next_step: "", next_step_due: "", notes: "" };
@@ -79,12 +80,14 @@ const Extract = ({ onSaved }) => {
   );
 };
 
+const SYNC_LABEL = { Synced: "Sent to CRM", Failed: "Not sent to CRM", Queued: "Sending to CRM", "Not sent": "Not sent to CRM" };
+
 const SyncBadge = ({ r, reload, connected }) => {
   const retry = async () => { try { const { data } = await http.post(`/portal/crm/records/${r.id}/sync`); toast(data.sync.status === "Synced" ? "Sent to your CRM." : data.sync.error); reload(); } catch (e) { toast(errText(e)); } };
   const s = r.sync?.status || "Not connected";
   return (
     <span className="flex flex-wrap items-center gap-2 justify-end">
-      <Pill status={s} testid={`crm-sync-${r.id}`} />
+      <Pill status={s} label={SYNC_LABEL[s]} testid={`crm-sync-${r.id}`} />
       {s === "Synced" && r.sync.url && <a href={r.sync.url} target="_blank" rel="noreferrer" className="text-xs underline inline-flex items-center gap-1" data-testid={`crm-sync-link-${r.id}`}>Open <ExternalLink size={11} /></a>}
       {s === "Failed" && <span className="text-xs text-vermilion max-w-[220px] truncate" title={r.sync.error} data-testid={`crm-sync-error-${r.id}`}>{r.sync.error}</span>}
       {connected && s !== "Synced" && <button onClick={retry} className="text-xs underline" data-testid={`crm-sync-retry-${r.id}`}>{s === "Failed" ? "Retry" : "Send to CRM"}</button>}
@@ -165,6 +168,7 @@ const Connection = ({ c, setC }) => {
         </div>
       </form>
       {msg && <p className={msg.startsWith("Connected") ? "mt-4 display text-xl" : "err"} data-testid="crm-conn-message">{msg}</p>}
+      <p className="mt-4 text-sm">Have a list already? <a href="#crm-import" className="underline underline-offset-4" data-testid="crm-conn-import-link">Import from CSV</a> and choose Also send these to my CRM.</p>
       <p className="mt-4 text-xs text-ink-2 max-w-2xl">HubSpot: Settings, Integrations, Private apps, create an app with CRM contacts, companies, deals and tasks read and write scopes, then copy its access token. Pipedrive: Personal preferences, API, copy your personal API token. Tokens are stored encrypted and never shown in full.</p>
     </div>
   );
@@ -181,9 +185,11 @@ function CrmInner() {
   return (
     <div data-testid="crm-page">
       <TrialMeters only={["crm-data-entry"]} testid="crm-trial-meters" />
-      <Block n="01" title="New record" testid="crm-new"><Extract onSaved={load} /></Block>
-      <Block n="02" title="Contacts" testid="crm-contacts"><Records rows={rows} q={q} setQ={setQ} flt={flt} setFlt={setFlt} reload={load} connected={!!c?.connected} /></Block>
-      <Block n="03" title="Connect your CRM" testid="crm-connect">{c ? <Connection c={c} setC={setC} /> : <p className="kicker">Loading…</p>}</Block>
+      <Block n="01" title="New record" testid="crm-new"><Extract onSaved={load} />
+        <p className="mt-4 text-sm text-ink-2">Adding many at once? <a href="#crm-import" className="underline underline-offset-4" data-testid="crm-import-jump">Import from CSV</a></p></Block>
+      <div id="crm-import" className="scroll-mt-24"><Block n="02" title="Import from CSV" testid="crm-import-block"><CrmImport onDone={load} /></Block></div>
+      <Block n="03" title="Contacts" testid="crm-contacts"><Records rows={rows} q={q} setQ={setQ} flt={flt} setFlt={setFlt} reload={load} connected={!!c?.connected} /></Block>
+      <Block n="04" title="Connect your CRM" testid="crm-connect">{c ? <Connection c={c} setC={setC} /> : <p className="kicker">Loading…</p>}</Block>
     </div>
   );
 }

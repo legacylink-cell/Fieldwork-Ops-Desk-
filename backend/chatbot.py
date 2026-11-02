@@ -16,7 +16,7 @@ from fastapi.responses import Response, HTMLResponse
 from pydantic import BaseModel, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, now_iso, oid_or_404, MODELS, ModelLabel, host_is_public, current_month, BaseDocument, client_ip as core_client_ip, NO_DASH_RULE, undash, deep_undash
+from core import db, now_iso, oid_or_404, MODELS, ModelLabel, host_is_public, current_month, BaseDocument, client_ip as core_client_ip, NO_DASH_RULE, US_RULE, us_spelling, undash, deep_undash
 from auth import require_client
 from billing import limits_for, chats_used
 from models import User
@@ -252,7 +252,7 @@ Visitor: {message}"""
 
 async def answer(model_label: str, system: str, prompt: str, visitor_text: str, avoid: Optional[list] = None, _retry: bool = True) -> dict:
     provider, model_id = MODELS.get(model_label, MODELS["Claude Sonnet 5.5"])
-    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"bot-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
+    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"bot-{uuid.uuid4()}", system_message=f"{system}\n{US_RULE}").with_model(provider, model_id)
     try:
         raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=25)
     except Exception as e:
@@ -261,7 +261,7 @@ async def answer(model_label: str, system: str, prompt: str, visitor_text: str, 
         if isinstance(e, asyncio.TimeoutError):
             raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
         raise
-    raw = str(raw).strip()
+    raw = us_spelling(str(raw).strip())
     reply, lead = raw, None
     try:
         s, e = raw.find("{"), raw.rfind("}")

@@ -54,9 +54,9 @@ const MiniHero = ({ f }) => {
           </div>
           <blockquote className="border-l-4 border-vermilion pl-5">
             <p className="text-2xl sm:text-3xl leading-tight" style={quote}>
-              “I didn't need a robot. I needed the order sheet to stop being retyped three times before lunch.”
+              “Nobody needs a robot. They need the order sheet to stop being retyped three times before lunch.”
             </p>
-            <cite className="block mt-3 font-mono text-xs not-italic text-ink-2">Warehouse manager, after his first month</cite>
+            <cite className="block mt-3 font-mono text-xs not-italic text-ink-2">Our view</cite>
           </blockquote>
           <article className="border border-ink bg-sheet p-5">
             <p className="font-mono text-xs text-vermilion">02 · Service</p>
@@ -107,7 +107,7 @@ export default function TypeSpecimen() {
       <div className="wrap py-12 sm:py-16">
         <p className="kicker"><span className="text-vermilion">Internal</span> · Headline font comparison</p>
         <h1 className="display text-4xl sm:text-5xl lg:text-6xl mt-4 font-medium max-w-4xl">Five headline fonts, on the same homepage.</h1>
-        <p className="mt-5 max-w-2xl text-ink-2">Everything else stays the same: body text, figures, colours and layout. Only the headline font changes. Pick a number, then use its link to try it across every page.</p>
+        <p className="mt-5 max-w-2xl text-ink-2">Everything else stays the same: body text, figures, colors and layout. Only the headline font changes. Pick a number, then use its link to try it across every page.</p>
         <div className="mt-12">{FONTS.map((f, i) => <Option key={f.slug} f={f} i={i} />)}</div>
       </div>
     </div>

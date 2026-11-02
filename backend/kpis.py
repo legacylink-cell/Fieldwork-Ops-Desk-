@@ -301,9 +301,12 @@ async def health(w, ids) -> list:
         if t := ts(d.get("at")):
             routes.setdefault(d.get("route") or "other", []).append((t, 1))
     route_m = [from_events(f"inbound_{r}", f"Inbound: {label}", f"Forwarded emails the inbox reader filed as {label.lower()} in this period.", routes.get(r, []), w)
-               for r, label in (("support", "Support"), ("leads", "Leads"), ("drafts", "Drafts"), ("reviews", "Reviews"), ("unmatched", "Unmatched"))]
-    if route_m[-1]["value"]:
-        route_m[-1]["alert"] = {"text": "Some forwarded mail had no matching client tag. Check the unmatched list and the client's forwarding address.", "href": "/admin#email"}
+               for r, label in (("support", "Support"), ("leads", "Leads"), ("drafts", "Drafts"), ("reviews", "Reviews"))]
+    from unmatched import open_count
+    n = await open_count()
+    route_m.append(M("inbound_unmatched", "Inbound: Unmatched", "Forwarded emails sent to a support+, leads+, drafts+ or reviews+ address whose tag is unknown or revoked, "
+                     "and not yet assigned or dismissed. Plain mail to hello@ is not counted.", w, n, now_only=True,
+                     alert={"text": f"{n} forwarded email{'s' if n != 1 else ''} need{'' if n != 1 else 's'} review.", "href": "/admin#unmatched"} if n else None))
     last = ts(inb.get("last_poll"))
     mins = (w.now - last).total_seconds() / 60 if last else None
     inbox = M("inbox", "Last inbox check", "Minutes since the inbox reader last checked hello@ for forwarded mail. It should check every 2 minutes.", w, mins, fmt="min", now_only=True)

@@ -223,16 +223,20 @@ class TestHealth:
     def test_unmatched_and_failed_send_alerts(self, admin):
         iso = datetime.now(timezone.utc).isoformat()
         mdb.inbound_seen.insert_one({"_id": f"{TAG}-in1", "status": "done", "route": "unmatched", "at": iso})
+        mdb.triage_unmatched.insert_one({"_id": f"{TAG}-um1", "message_id": f"{TAG}-um1@x", "from": "a@example.com", "tag": "nobody-p18",
+                                         "route": "support", "status": "open", "at": iso})
         day = today()
         existed = mdb.mail_stats.find_one({"_id": day})
         mdb.mail_stats.update_one({"_id": day}, {"$inc": {"failed": 50}}, upsert=True)
         try:
             f = flat(kpis(admin))
             assert f["inbound_unmatched"]["value"] >= 1
-            assert f["inbound_unmatched"]["alert"]["href"] == "/admin#email"
+            assert f["inbound_unmatched"]["alert"]["href"] == "/admin#unmatched"
+            assert "need" in f["inbound_unmatched"]["alert"]["text"] and "review" in f["inbound_unmatched"]["alert"]["text"]
             assert f["emails_failed"]["alert"] and f["emails_failed"]["alert"]["href"] == "/admin#email"
         finally:
             mdb.inbound_seen.delete_one({"_id": f"{TAG}-in1"})
+            mdb.triage_unmatched.delete_one({"_id": f"{TAG}-um1"})
             if existed:
                 mdb.mail_stats.update_one({"_id": day}, {"$inc": {"failed": -50}})
             else:

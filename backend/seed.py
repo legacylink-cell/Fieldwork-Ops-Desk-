@@ -38,6 +38,8 @@ async def seed_catalog():
 async def sync_catalog():
     """Honest menu: the catalog mirrors the tool list; only built tools are visible. Removed tools are deleted."""
     from tool_catalog import TOOLS, REMOVED
+    from pricing import load_pricing
+    await load_pricing()
     await db.catalog.update_many({"slug": {"$in": REMOVED}}, {"$set": {"hidden": True, "removed": True}})
     cats = {"website-chatbot": "Support", "email-reply-drafter": "Support"}
     now = now_iso()

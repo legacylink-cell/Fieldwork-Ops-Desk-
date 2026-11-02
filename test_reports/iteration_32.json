@@ -1,0 +1,43 @@
+{
+  "summary": "Phase 21 admin pricing. Backend: the E1 suite test_phase21_pricing.py passes 7/7. My new suite test_phase21_pricing_ta.py passes 14/15. The one failure is a real bug: the billing API never sends the discount threshold. Frontend at 1920px and 390px: the Admin Pricing tab, pricing table, mode badge, validation toasts, the 'Nothing changed' toast, the preview dialog (old/new values, Stripe new/archive lookup keys, keep/move radios with keep as default, notice-days input with min 30, no typed confirm in test mode), the save toast, history, and the setup-fee preview note all work. After the change, $104 shows on /pricing, /automations and the FAQ. Admin Catalog has no price inputs and has admin-catalog-pricing-link. A discount change to 20% and threshold 4 shows on /pricing and /automations. Portal Billing shows 'Your price: $99/month' and the scheduled-change line. I fixed one bug: the scheduled-change date showed 'Invalid Date'. Every price is back to its original value (quote-generator $2,200/$99, 15%, threshold 3). All temporary data is removed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/billing (BillingOut)", "issue": "The response has no bundle_min/discount_min field. The portal copy hardcodes '3 or more', so after a threshold change to 4 the portal still says 3. This goes against REQ-1102 and JRN-294."},
+      {"endpoint": "POST /api/admin/pricing/apply (move then revert)", "issue": "Reverting a price with 'keep' after a 'move' leaves the db.price_changes rows and the Stripe SubscriptionSchedules in place. Those schedules point at the old Price, which is now archived. Clients would still be switched to the reverted price, and their Billing page keeps showing 'Your price changes to...'. There is no API or UI to cancel a scheduled change."},
+      {"endpoint": "ChangeIn.notice_days", "issue": "Validation allows 30 to 90. REQ-1106 says 7 to 60 (marked as interpreted). Confirm which range is intended."},
+      {"endpoint": "Validation messages", "issue": "Raw Pydantic text such as 'Input should be greater than or equal to 1' does not say which field failed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Billing.jsx ToolCard price_change", "issue": "Showed 'Your price changes to $104 on Invalid Date.' dayLabel() appends T12:00:00Z, but price_change.at is a full ISO datetime. FIXED by slicing it to YYYY-MM-DD. Retested: 'Dec 17, 2026'.", "selector": "[data-testid=billing-tool-quote-generator-price-change]", "priority": "HIGH (fixed)"},
+      {"component": "Billing.jsx discount note", "issue": "Hardcodes 'Pay for 3 or more renewing tools'. It still says 3 when the threshold is 4.", "selector": "[data-testid=billing-discount-note]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin Pricing history", "issues": ["Duplicate words in the history labels: 'Multi-tool discount discount %' and 'Discount threshold threshold'"]},
+      {"screen": "Preview dialog", "issues": ["Wrong plural: '1 subscriptions'", "At 390px the preview table sits flush with the dialog's left edge, with no inner padding"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase21_pricing.py", "/app/backend/tests/test_phase21_pricing_ta.py", "/app/test_reports/pytest/phase21_ta.xml"],
+  "action_items": [
+    "Add bundle_min to BillingOut and use it in the Billing.jsx discount note instead of the hardcoded 3",
+    "Handle scheduled moves when a price changes again or is reverted. Option 1: release the existing SubscriptionSchedules and mark the db.price_changes rows canceled when a new change for the same slug or percent is applied. Option 2: add an admin 'Cancel scheduled change' action.",
+    "Correct the agent context note: email-reply-drafter's 5 paying subs (tscheck-p8* users) are REAL test-mode subscriptions. 'Move' SUCCEEDED (5 schedules created) and did not return 409. I released those schedules and deleted the price_changes rows by hand.",
+    "Fix the duplicate words in the history labels and the '1 subscriptions' plural",
+    "Optional: map validation errors to the field name"
+  ],
+  "critical_code_review_comments": [
+    "pricing.py: the 'move' path skips subscriptions whose status is canceling or payment_issue. Paying counts include them, but they are not moved. That may be intended, but the preview does not explain it.",
+    "billing_state.monthly_effective uses the current BUNDLE percent, not the client's own coupon. your_effective is correct, so this only affects the fallback display.",
+    "Each revert or discount change creates a new coupon id (fw_bundle_15_<ts>). This is fine, but coupons pile up in Stripe."
+  ],
+  "updated_files": ["/app/frontend/src/pages/Billing.jsx", "/app/backend/tests/test_phase21_pricing_ta.py", "/app/backend/tests/_p21_inspect.py", "/app/backend/tests/_p21_northside.py"],
+  "success_rate": {"backend": "95% (21/22 across both phase21 suites; the 1 failure is the threshold field bug)", "frontend": "92% (date bug fixed; threshold copy open)"},
+  "seed_data_creation": "Temporary only, all reverted. Northside's quote-generator entitlement was set to source=stripe with a fake sub, plus one price_changes doc. Both were restored and deleted with tests/_p21_northside.py restore. The 5 accidental email-reply-drafter schedules were released in Stripe and their db rows deleted. Prices are back to their original values.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the pytest suites with '-n 0' because pytest.ini uses xdist. Do NOT apply 'move' on email-reply-drafter, review-replies or lead-follow-up: they have real test-mode subs and the schedules really get created. tests/_p21_inspect.py lists price_changes, and 'release' cleans up email-reply-drafter schedules. To see 'Your price' for Northside, run tests/_p21_northside.py setup, then restore.",
+  "test_credentials": "admin@fieldwork.co / Fieldwork-Admin-2026; maya@northsidedental.co / Northside-Demo-2026"
+}

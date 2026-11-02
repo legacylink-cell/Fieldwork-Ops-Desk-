@@ -3,7 +3,7 @@ import { fmtDate } from "@/lib/api";
 
 const time = (iso) => `${fmtDate(iso)}, ${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 
-export const Thread = ({ messages, me, onSend, testid = "thread", placeholder = "Write a message…" }) => {
+export const Thread = ({ messages, me, onSend, testid = "thread", placeholder = "Write a message…", onDelete }) => {
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
@@ -25,6 +25,7 @@ export const Thread = ({ messages, me, onSend, testid = "thread", placeholder = 
               <div className={`max-w-[85%] sm:max-w-[70%] p-4 ${mine ? "bg-ink text-paper" : "bg-paper border border-rule"}`}>
                 <p className={`font-mono text-[10px] uppercase tracking-[0.14em] ${mine ? "text-paper/60" : "text-ink-3"}`}>
                   {m.sender === "admin" ? (m.sender_name || "Fieldwork team") : (m.sender_name || "Client")} · {time(m.created_at)}
+                  {onDelete && <button onClick={() => onDelete(m)} className="ml-3 underline underline-offset-2 normal-case tracking-normal" data-testid={`${testid}-delete-${m.id}`}>Delete</button>}
                 </p>
                 <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
               </div>

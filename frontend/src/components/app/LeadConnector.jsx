@@ -141,7 +141,7 @@ export const LeadConnector = () => {
   if (!c) return <p className="kicker mt-14">Loading lead connector…</p>;
   const save = async (body) => { try { const { data } = await http.put("/portal/connect", body); setC(data); toast("Saved."); } catch (e) { toast(errText(e)); } };
   const regen = async () => {
-    if (!window.confirm("Make a new web address? The old one stops working straight away, so update your form or Zap after this.")) return;
+    if (!window.confirm("Make a new web address? The old one stops working right away, so update your form or Zap after this.")) return;
     try { const { data } = await http.post("/portal/connect/regenerate"); setC(data); toast("New web address ready. The old one no longer works."); } catch (e) { toast(errText(e)); }
   };
   return (

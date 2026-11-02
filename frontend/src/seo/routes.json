@@ -12,11 +12,11 @@
     ],
     [
       "Automation",
-      "Wire the tools you already pay for so work moves itself."
+      "Ready-made tools for the jobs that come back every week."
     ],
     [
       "Assistants & Agents",
-      "Answer the repeat questions. Draft the replies. Hand off the rest."
+      "Answer the repeat questions. Draft the replies. You send them."
     ],
     [
       "Process Optimization",
@@ -28,7 +28,7 @@
     ],
     [
       "CRM Integration",
-      "One clean customer record, not four half-right spreadsheets."
+      "Get contacts into your CRM without retyping them."
     ]
   ],
   "routes": {
@@ -40,7 +40,7 @@
     },
     "/services": {
       "title": "Services: strategy, automation and CRM | Fieldwork",
-      "description": "Six ways we take repeat work off your team: strategy, automation, assistants, process fixes, content and CRM integration, priced in hours saved.",
+      "description": "Six ways we take repeat work off your team: strategy, ready-made tools, assistants, process fixes, content and one-way CRM sending.",
       "og": "/og/services.png",
       "og_alt": "Fieldwork services: six ways to take repeat work off your team.",
       "crumb": "Services"
@@ -52,7 +52,7 @@
     },
     "/pricing": {
       "title": "Pricing: one setup fee, then monthly | Fieldwork",
-      "description": "Pick only the tools you need: a one-time setup fee, then monthly, with every monthly price discounted once you run 3 or more. Done-for-you automation is quoted separately.",
+      "description": "Pick only the tools you need: a one-time setup fee, then monthly, with a discount once you pay for 3 or more. Custom projects are quoted separately.",
       "og": "/og/pricing.png",
       "og_alt": "Fieldwork pricing: every tool on its own, setup plus monthly, 14-day free trial.",
       "crumb": "Pricing"
@@ -78,12 +78,12 @@
     },
     "/contact": {
       "title": "Contact us or book a 20-minute discovery call | Fieldwork",
-      "description": "Tell us what's eating your team's week. A real person replies within one business day, or book a free 20-minute discovery call.",
+      "description": "Tell us what's eating your team's week. We read every message and aim to reply within two business days, or book a free 20-minute discovery call.",
       "crumb": "Contact"
     },
     "/automations": {
       "title": "Automation menu: ready-made fixes | Fieldwork",
-      "description": "Browse ready-made automations for invoicing, scheduling, follow-ups and reporting, each with the hours it typically gives back.",
+      "description": "Browse ready-made tools for invoice reminders, appointment reminders, lead follow-up, quotes and reports, each with a rough estimate of hours saved.",
       "og": "/og/automations.png",
       "og_alt": "The Fieldwork automation menu.",
       "crumb": "Automation menu"
@@ -107,7 +107,7 @@
     },
     "/faq": {
       "title": "FAQ: questions, answered | Fieldwork",
-      "description": "Plain answers about Fieldwork: what each tool does and how it connects, pricing and the free trial, what we don't do, your data, cancelling and working with us.",
+      "description": "Plain answers about Fieldwork: what each tool does and how it connects, pricing and the free trial, what we don't do, your data, canceling and working with us.",
       "og": "/og/faq.png",
       "og_alt": "Fieldwork FAQ: questions, answered.",
       "crumb": "FAQ"

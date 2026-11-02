@@ -19,7 +19,7 @@ const e_status_ok = (e) => e?.status !== "payment_issue";
 
 const ToolRow = ({ t, e, uid, call, trial, free }) => {
   const [confirm, setConfirm] = useState(false);
-  const revoke = () => call(() => http.post(`/admin/clients/${uid}/tools/${t.slug}/comp`, { on: false }), `${t.name} subscription cancelled.`).then(() => setConfirm(false));
+  const revoke = () => call(() => http.post(`/admin/clients/${uid}/tools/${t.slug}/comp`, { on: false }), `${t.name} subscription canceled.`).then(() => setConfirm(false));
   const paid = e?.source === "stripe" && isOn(e);
   return (
   <li className="py-4 border-b border-rule grid grid-cols-12 gap-3 items-center" data-testid={`admin-tool-row-${t.slug}`}>
@@ -108,7 +108,7 @@ export const AdminPlanTools = ({ data, reload }) => {
           <input type="checkbox" checked={!!u.test_timing} onChange={(e) => call(() => http.patch(`/admin/clients/${u.id}/tools`, { test_timing: e.target.checked }), e.target.checked ? "Test timing on: days are now minutes." : "Test timing off.")} data-testid="admin-test-timing" />
           Test timing (days become minutes)
         </label>}
-        <button onClick={() => (confirm ? call(() => http.post(`/admin/clients/${u.id}/billing/cancel`), "Paid tools cancelled.").then(() => setConfirm(false)) : setConfirm(true))}
+        <button onClick={() => (confirm ? call(() => http.post(`/admin/clients/${u.id}/billing/cancel`), "Paid tools canceled.").then(() => setConfirm(false)) : setConfirm(true))}
           className={`btn border ${confirm ? "bg-vermilion text-sheet border-vermilion" : "border-ink/40"}`} data-testid="admin-cancel-subscription">{confirm ? "Confirm cancel" : "Cancel all paid tools"}</button>
         <LimitForm uid={u.id} field="chat_limit_override" label="Chat limit override" value={u.chat_limit_override} call={call} testid="admin-chat-limit" />
         <LimitForm uid={u.id} field="email_limit_override" label="Email limit override" value={u.email_limit_override} call={call} testid="admin-email-limit" />

@@ -24,7 +24,7 @@
      "slug": "how-to-start",
      "q": "How do I get started?",
      "a": [
-      "Create an account and verify your email. Your {trial_days}-day free trial of every tool starts straight away, with no card needed.",
+      "Create an account and verify your email. Your {trial_days}-day free trial of every tool starts right away, with no card needed.",
       "Not ready for an account? Run the [free automation audit](/audit) to see where your team's time goes, try a tool on the [Try it](/try) page, or work out your own savings with the [ROI calculator](/roi-calculator)."
      ]
     },
@@ -96,7 +96,7 @@
      "q": "How do leads from my website or other apps get in?",
      "a": [
       "Lead Follow-up gives you a private web address. Point your website form at it, or send leads to it from Webhooks by Zapier. It accepts form fields or JSON, understands common field names like name, email, phone, company and message, and can send visitors on to your own thank-you page.",
-      "A lead needs an email or a phone number. Repeat submissions from the same person update the same lead instead of creating a new one. If the address ever leaks, make a new one in the portal and the old one stops working straight away."
+      "A lead needs an email or a phone number. Repeat submissions from the same person update the same lead instead of creating a new one. If the address ever leaks, make a new one in the portal and the old one stops working right away."
      ]
     },
     {
@@ -126,7 +126,7 @@
      "slug": "csv-imports",
      "q": "Can I import from a spreadsheet?",
      "a": [
-      "Yes. Invoice Chaser imports unpaid invoices from a CSV, Lead Follow-up imports leads from a CSV with a preview so you can match the columns, and the Weekly Ops Report can take extra numbers from a CSV or a published spreadsheet link."
+      "Yes. Invoice Chaser imports unpaid invoices from a CSV, Lead Follow-up imports leads from a CSV with a preview so you can match the columns, CRM Data Entry imports contacts and deals from a CSV using a template you can download (with the same column preview, duplicates skipped by default), and the Weekly Ops Report can take extra numbers from a CSV or a published spreadsheet link."
      ]
     },
     {
@@ -175,7 +175,7 @@
      "slug": "crm-scope",
      "q": "Which CRMs do you sync with?",
      "a": [
-      "HubSpot and Pipedrive only, and only one way: from Fieldwork into your CRM. For any other CRM, export your records as a CSV."
+      "HubSpot and Pipedrive only, and only one way: from Fieldwork into your CRM. For any other CRM, export your records as a CSV. To bring contacts in, use Import from CSV on the CRM Data Entry page, with a template you can download."
      ]
     },
     {
@@ -238,7 +238,7 @@
   },
   {
    "id": "account",
-   "title": "Account and cancelling",
+   "title": "Account and canceling",
    "items": [
     {
      "slug": "cancel",
@@ -396,7 +396,7 @@
    "q": "CRM Data Entry: what does it do and how do I connect it?",
    "a": [
     "What it does: reads an email, note or call summary you paste in and fills in the contact, company, deal and next step. It only fills fields with details that actually appear in your text.",
-    "How you connect it: optionally add a HubSpot or Pipedrive token so saved records are sent to your CRM. Without one, export a CSV.",
+    "How you connect it: optionally add a HubSpot or Pipedrive token so saved records are sent to your CRM. Without one, export a CSV. To add many contacts at once, download the import template, fill it in Excel or Google Sheets, and upload it as a CSV (up to 1,000 rows). Contacts you already have are skipped unless you choose to fill in their empty fields.",
     "What you still do: check the fields before saving.",
     "Trial: {cap:crm-data-entry}. Paid: {limit:crm-data-entry}. {price:crm-data-entry}."
    ]

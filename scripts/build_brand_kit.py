@@ -258,7 +258,7 @@ def icons():
         m = mark_png(560, None, f, dot)
         im.paste(m, (260, 260), m)
         im.convert("RGB").save(d / f"avatar-1080-{name}.png", optimize=True)
-        add("Icons", f"icons/avatar-1080-{name}.png", f"Social avatar 1080 x 1080, {name} background", "Mark sits inside the centre circle, safe for round crops")
+        add("Icons", f"icons/avatar-1080-{name}.png", f"Social avatar 1080 x 1080, {name} background", "Mark sits inside the center circle, safe for round crops")
 
 
 # ---------- social ----------
@@ -269,8 +269,8 @@ def font(key, size):
 BANNERS = [("linkedin-company-1128x191", 1128, 191, (300, 20, 1108, 171), "LinkedIn company cover. Logo overlaps bottom left on mobile."),
            ("linkedin-personal-1584x396", 1584, 396, (600, 40, 1544, 356), "LinkedIn profile banner. Photo covers the bottom left."),
            ("x-header-1500x500", 1500, 500, (420, 70, 1430, 420), "X header. Avatar overlaps bottom left; top and bottom may crop."),
-           ("facebook-cover-1640x624", 1640, 624, (220, 100, 1420, 524), "Facebook cover. Keep content in the centre, sides crop on mobile."),
-           ("youtube-banner-2560x1440", 2560, 1440, (507, 509, 2053, 932), "YouTube banner. Only the centre 1546 x 423 shows on every device.")]
+           ("facebook-cover-1640x624", 1640, 624, (220, 100, 1420, 524), "Facebook cover. Keep content in the center, sides crop on mobile."),
+           ("youtube-banner-2560x1440", 2560, 1440, (507, 509, 2053, 932), "YouTube banner. Only the center 1546 x 423 shows on every device.")]
 TAGLINE = "Operations automation for owner-run businesses."
 
 
@@ -336,24 +336,24 @@ def rgb(hx):
 
 
 def colours():
-    d = OUT / "colours"
+    d = OUT / "colors"
     d.mkdir()
     data = [{"name": n, "token": k, "hex": h, "rgb": rgb(h), "cmyk": cmyk(h), "use": u} for n, k, h, u in COLOURS]
-    (d / "fieldwork-colours.json").write_text(json.dumps({"note": "CMYK values are converted from screen colours. Ask your printer for a proof.", "colours": data}, indent=2))
-    (d / "fieldwork-colours.css").write_text(":root {\n" + "".join(f"  --fw-{c['token']}: {c['hex']};\n" for c in data) + "}\n")
+    (d / "fieldwork-colors.json").write_text(json.dumps({"note": "CMYK values are converted from screen colors. Ask your printer for a proof.", "colors": data}, indent=2))
+    (d / "fieldwork-colors.css").write_text(":root {\n" + "".join(f"  --fw-{c['token']}: {c['hex']};\n" for c in data) + "}\n")
     im = Image.new("RGB", (1600, 140 + 150 * len(data)), C["paper"])
     dr = ImageDraw.Draw(im)
-    dr.text((80, 50), "Fieldwork colours", font=font("display", 56), fill=C["ink"])
+    dr.text((80, 50), "Fieldwork colors", font=font("display", 56), fill=C["ink"])
     for i, c in enumerate(data):
         y = 140 + i * 150
         dr.rectangle([80, y, 300, y + 120], fill=c["hex"], outline=C["rule"])
         dr.text((340, y + 8), c["name"], font=font("sans", 34), fill=C["ink"])
         dr.text((340, y + 56), f"HEX {c['hex']}   RGB {', '.join(map(str, c['rgb']))}   CMYK {', '.join(map(str, c['cmyk']))}", font=font("mono", 24), fill=C["ink-2"])
         dr.text((340, y + 92), c["use"], font=font("sans", 22), fill=C["ink-3"])
-    im.save(d / "fieldwork-colour-sheet.png", optimize=True)
-    add("Colours", "colours/fieldwork-colour-sheet.png", "Colour sheet (PNG)", "HEX, RGB and CMYK for every brand colour")
-    add("Colours", "colours/fieldwork-colours.json", "Colours (JSON)", "For design tools and scripts")
-    add("Colours", "colours/fieldwork-colours.css", "Colours (CSS variables)", "Paste into any stylesheet")
+    im.save(d / "fieldwork-color-sheet.png", optimize=True)
+    add("Colors", "colors/fieldwork-color-sheet.png", "Color sheet (PNG)", "HEX, RGB and CMYK for every brand color")
+    add("Colors", "colors/fieldwork-colors.json", "Colors (JSON)", "For design tools and scripts")
+    add("Colors", "colors/fieldwork-colors.css", "Colors (CSS variables)", "Paste into any stylesheet")
     return data
 
 
@@ -382,10 +382,10 @@ def typography():
     im.save(d / "fieldwork-type-sheet.png", optimize=True)
     lines = ["Fieldwork typography", "", "Font files are not included. Download them from the official pages below.", ""]
     for name, _, use, url, lic in TYPE:
-        lines += [name, f"  Use: {use}", f"  Download: {url}", f"  Licence: {lic}", ""]
+        lines += [name, f"  Use: {use}", f"  Download: {url}", f"  License: {lic}", ""]
     (d / "typography.txt").write_text("\n".join(lines))
     add("Guidelines", "guidelines/fieldwork-type-sheet.png", "Type sheet (PNG)", "Gambarino, Schibsted Grotesk, IBM Plex Mono")
-    add("Guidelines", "guidelines/typography.txt", "Typography and font links (TXT)", "Official free download pages and licence notes")
+    add("Guidelines", "guidelines/typography.txt", "Typography and font links (TXT)", "Official free download pages and license notes")
 
 
 # ---------- guidelines PDF ----------
@@ -440,7 +440,7 @@ def guidelines(data):
 
     page(0, "Fieldwork brand guidelines")
     img("logos/fieldwork-wordmark-ops-desk-ink@4x.png", 48, H / 2 - 40, 420)
-    text(["Operations automation for owner-run businesses.", "How to use the Fieldwork name, mark, colours, type and voice."], 48, H / 2 - 90, 14, width=600)
+    text(["Operations automation for owner-run businesses.", "How to use the Fieldwork name, mark, colors, type and voice."], 48, H / 2 - 90, 14, width=600)
     c.showPage()
 
     page(1, "Logo")
@@ -451,7 +451,7 @@ def guidelines(data):
     text(["Primary: the Fieldwork wordmark in Gambarino with the Ops desk mark in IBM Plex Mono, set on the baseline.",
           "Clear space: keep empty space on every side at least the height of the capital F.",
           "Minimum size: wordmark 96 px wide on screen, 25 mm in print. Below that, use the square mark (16 px minimum).",
-          "Colourways: ink on light backgrounds, paper on dark backgrounds, vermilion only as an accent."], 48, H - 430, 12, width=W - 96)
+          "Colorways: ink on light backgrounds, paper on dark backgrounds, vermilion only as an accent."], 48, H - 430, 12, width=W - 96)
     c.showPage()
 
     page(2, "Logo: do and don't")
@@ -459,11 +459,11 @@ def guidelines(data):
     y = text(["Use the supplied SVG or PNG files.", "Keep the clear space.", "Use ink or paper versions on plain backgrounds with strong contrast.",
               "Use the square mark for avatars and app icons."], 48, y, 12, width=W / 2 - 80)
     y = text(["Don't"], W / 2, H - 160, 20, "Gambarino")
-    text(["Retype the wordmark or set it in another font.", "Make it bold, italic, outlined or shadowed.", "Stretch, rotate or recolour it outside the palette.",
-          "Place it on busy photos or low-contrast colours.", "Separate Ops desk from Fieldwork or move it."], W / 2, y, 12, width=W / 2 - 80)
+    text(["Retype the wordmark or set it in another font.", "Make it bold, italic, outlined or shadowed.", "Stretch, rotate or recolor it outside the palette.",
+          "Place it on busy photos or low-contrast colors.", "Separate Ops desk from Fieldwork or move it."], W / 2, y, 12, width=W / 2 - 80)
     c.showPage()
 
-    page(3, "Colours")
+    page(3, "Colors")
     for i, col in enumerate(data):
         x = 48 + (i % 3) * ((W - 96) / 3)
         y = H - 230 - (i // 3) * 120
@@ -472,7 +472,7 @@ def guidelines(data):
         c.rect(x, y, 70, 70, fill=1, stroke=1)
         text([col["name"]], x + 84, y + 54, 13, "Schibsted-600")
         text([f"HEX {col['hex']}", f"RGB {', '.join(map(str, col['rgb']))}", f"CMYK {', '.join(map(str, col['cmyk']))}"], x + 84, y + 36, 8.5, "PlexMono", 1.1)
-    text(["CMYK values are converted from screen colours. Ask your printer for a proof before a large run."], 48, 60, 10, colour=C["ink-3"])
+    text(["CMYK values are converted from screen colors. Ask your printer for a proof before a large run."], 48, 60, 10, colour=C["ink-3"])
     c.showPage()
 
     page(4, "Type")
@@ -488,8 +488,8 @@ def guidelines(data):
     page(5, "Voice")
     text(["Plain and human. Write the way a capable office manager talks: short sentences, everyday words, no hype.",
           "Specific over grand. Name the task, the hours and the dollars. Estimates are called estimates.",
-          "No em dashes or en dashes. Use a full stop, a comma or a colon instead.",
-          "No jargon. Say \"chasing unpaid invoices\", not \"accounts receivable workflow optimisation\".",
+          "No em dashes or en dashes. Use a period, a comma or a colon instead.",
+          "No jargon. Say \"chasing unpaid invoices\", not \"accounts receivable workflow optimization\".",
           "Honest about limits. Say what a tool doesn't do as clearly as what it does."], 48, H - 170, 13, width=W - 96)
     c.showPage()
 
@@ -500,7 +500,7 @@ def guidelines(data):
           "Plenty of empty space. Let type and numbers lead."], 48, H - 170, 13, width=W - 96)
     c.showPage()
     c.save()
-    add("Guidelines", "guidelines/fieldwork-brand-guidelines.pdf", "Brand guidelines (PDF, 7 pages)", "Logo, colours, type, voice and image style")
+    add("Guidelines", "guidelines/fieldwork-brand-guidelines.pdf", "Brand guidelines (PDF, 7 pages)", "Logo, colors, type, voice and image style")
 
 
 # ---------- email signature ----------
@@ -551,7 +551,7 @@ def zip_all():
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for m in manifest:
             zf.write(OUT / m["path"], f"fieldwork-brand-kit/{m['path']}")
-        zf.writestr("fieldwork-brand-kit/README.txt", "Fieldwork brand kit\n\nFolders: logos, icons, social, colours, guidelines, email-signature.\n"
+        zf.writestr("fieldwork-brand-kit/README.txt", "Fieldwork brand kit\n\nFolders: logos, icons, social, colors, guidelines, email-signature.\n"
                     "Fonts are not included. See guidelines/typography.txt for the official free download pages.\n")
     return z
 

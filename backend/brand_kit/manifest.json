@@ -476,7 +476,7 @@
    "group": "Icons",
    "path": "icons/avatar-1080-paper.png",
    "label": "Social avatar 1080 x 1080, paper background",
-   "note": "Mark sits inside the centre circle, safe for round crops",
+   "note": "Mark sits inside the center circle, safe for round crops",
    "bytes": 5732,
    "size": [
     1080,
@@ -488,7 +488,7 @@
    "group": "Icons",
    "path": "icons/avatar-1080-ink.png",
    "label": "Social avatar 1080 x 1080, ink background",
-   "note": "Mark sits inside the centre circle, safe for round crops",
+   "note": "Mark sits inside the center circle, safe for round crops",
    "bytes": 5776,
    "size": [
     1080,
@@ -572,7 +572,7 @@
    "group": "Social",
    "path": "social/facebook-cover-1640x624.png",
    "label": "Facebook Cover (1640 x 624)",
-   "note": "Facebook cover. Keep content in the centre, sides crop on mobile.",
+   "note": "Facebook cover. Keep content in the center, sides crop on mobile.",
    "bytes": 40871,
    "size": [
     1640,
@@ -596,7 +596,7 @@
    "group": "Social",
    "path": "social/youtube-banner-2560x1440.png",
    "label": "Youtube Banner (2560 x 1440)",
-   "note": "YouTube banner. Only the centre 1546 x 423 shows on every device.",
+   "note": "YouTube banner. Only the center 1546 x 423 shows on every device.",
    "bytes": 63061,
    "size": [
     2560,
@@ -725,29 +725,29 @@
    "preview": "social/og/try.png"
   },
   {
-   "group": "Colours",
-   "path": "colours/fieldwork-colour-sheet.png",
-   "label": "Colour sheet (PNG)",
-   "note": "HEX, RGB and CMYK for every brand colour",
-   "bytes": 135766,
+   "group": "Colors",
+   "path": "colors/fieldwork-color-sheet.png",
+   "label": "Color sheet (PNG)",
+   "note": "HEX, RGB and CMYK for every brand color",
+   "bytes": 135155,
    "size": [
     1600,
     1490
    ],
-   "preview": "colours/fieldwork-colour-sheet.png"
+   "preview": "colors/fieldwork-color-sheet.png"
   },
   {
-   "group": "Colours",
-   "path": "colours/fieldwork-colours.json",
-   "label": "Colours (JSON)",
+   "group": "Colors",
+   "path": "colors/fieldwork-colors.json",
+   "label": "Colors (JSON)",
    "note": "For design tools and scripts",
-   "bytes": 2441,
+   "bytes": 2439,
    "preview": null
   },
   {
-   "group": "Colours",
-   "path": "colours/fieldwork-colours.css",
-   "label": "Colours (CSS variables)",
+   "group": "Colors",
+   "path": "colors/fieldwork-colors.css",
+   "label": "Colors (CSS variables)",
    "note": "Paste into any stylesheet",
    "bytes": 238,
    "preview": null
@@ -768,7 +768,7 @@
    "group": "Guidelines",
    "path": "guidelines/typography.txt",
    "label": "Typography and font links (TXT)",
-   "note": "Official free download pages and licence notes",
+   "note": "Official free download pages and license notes",
    "bytes": 752,
    "preview": null
   },
@@ -776,8 +776,8 @@
    "group": "Guidelines",
    "path": "guidelines/fieldwork-brand-guidelines.pdf",
    "label": "Brand guidelines (PDF, 7 pages)",
-   "note": "Logo, colours, type, voice and image style",
-   "bytes": 217852,
+   "note": "Logo, colors, type, voice and image style",
+   "bytes": 217853,
    "preview": null
   },
   {
@@ -809,5 +809,5 @@
    "preview": null
   }
  ],
- "zip_bytes": 1991593
+ "zip_bytes": 1990395
 }

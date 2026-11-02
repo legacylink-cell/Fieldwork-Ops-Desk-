@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from auth import require_admin
 from core import db, IS_PROD, now_iso
-from tool_catalog import BY_SLUG, BUNDLE_MIN, BUNDLE_PERCENT, in_trial
+from tool_catalog import BY_SLUG, BUNDLE, in_trial
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 TZ = ZoneInfo("America/Chicago")
@@ -60,10 +60,15 @@ async def record_failed_payment(inv: dict, uid):
                                         "created": _iso(inv.get("created"))})
 
 
+def _sub_amount(sub: dict):
+    items = (sub.get("items") or {}).get("data") or []
+    return (items[0].get("price") or {}).get("unit_amount") if items and isinstance(items[0].get("price"), dict) else None
+
+
 async def record_cancel(uid: str, slug: str, sub: dict):
     """One cancellation per subscription, valued at the tool's monthly price (MRR lost)."""
     await _upsert(f"cancel:{sub['id']}", {"kind": "cancel", "client_id": uid, "tool": slug, "livemode": bool(sub.get("livemode")),
-                                          "currency": "usd", "amount": round(BY_SLUG[slug]["monthly"] * 100),
+                                          "currency": "usd", "amount": _sub_amount(sub) or round(BY_SLUG[slug]["monthly"] * 100),
                                           "created": _iso(sub.get("ended_at") or sub.get("canceled_at"))})
 
 
@@ -82,8 +87,9 @@ def mrr_for(doc: dict, live: bool) -> int:
     tools = (doc.get("tools") or {})
     paying = [s for s, e in tools.items() if s in BY_SLUG and e.get("status") == "active" and e.get("source") == "stripe"
               and bool(e.get("livemode")) == live and not in_trial(doc, s)]
-    off = BUNDLE_PERCENT if len(paying) >= BUNDLE_MIN else 0
-    return sum(round(BY_SLUG[s]["monthly"] * 100 * (100 - off) / 100) for s in paying)
+    from pricing import own_effective_cents
+    old_rule = len(paying) >= BUNDLE["min"]
+    return sum(own_effective_cents(tools[s] if "discounted" in tools[s] else {**tools[s], "discounted": old_rule}, s) for s in paying)
 
 
 class SalesSummary(BaseModel):

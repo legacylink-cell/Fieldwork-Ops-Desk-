@@ -113,7 +113,7 @@ async def send_verification(user: dict):
                                              "expires_at": now + VERIFY_TTL, "used_at": None})
     link = f"{os.environ['PUBLIC_BASE_URL'].rstrip('/')}/verify-email?token={token}"
     html, text = branded_email("Free trial", "Verify your email", user.get("name") or "",
-                               ["Confirm this is your email and your 14-day free trial of every Fieldwork tool starts straight away. No card needed.",
+                               ["Confirm this is your email and your 14-day free trial of every Fieldwork tool starts right away. No card needed.",
                                 "The button below works once and expires in 24 hours."],
                                ("Verify and start my trial", link), "Didn't sign up? You can ignore this email.")
     _spawn(_deliver(user["email"], "Verify your email to start your Fieldwork trial", html, text))

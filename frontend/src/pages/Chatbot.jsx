@@ -69,7 +69,7 @@ const Look = ({ s, setS }) => {
             {["Friendly", "Professional", "Concise"].map((t) => <option key={t}>{t}</option>)}</select>
           <p className="mt-1 text-xs text-ink-2" data-testid="chatbot-tone-note">Starts from your brand voice. Change it here for the chatbot only.</p></div>
         <div className="sm:col-span-2"><label htmlFor="b-greet" className="label">Greeting</label><input id="b-greet" value={f.greeting} onChange={(e) => setF({ ...f, greeting: e.target.value })} className="field !text-base" data-testid="chatbot-greeting-input" /></div>
-        <div><label htmlFor="b-accent" className="label">Accent colour</label>
+        <div><label htmlFor="b-accent" className="label">Accent color</label>
           <div className="flex items-center gap-3"><input type="color" value={f.accent} onChange={(e) => setF({ ...f, accent: e.target.value.toUpperCase() })} className="w-12 h-10 border border-ink bg-transparent" data-testid="chatbot-accent-picker" />
             <input id="b-accent" value={f.accent} onChange={(e) => setF({ ...f, accent: e.target.value })} className="field !text-base font-mono" data-testid="chatbot-accent-input" /></div></div>
         <div className="sm:col-span-2">

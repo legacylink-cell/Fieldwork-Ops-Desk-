@@ -1,0 +1,39 @@
+{
+  "summary": "Phase 19 CRM CSV import tested end to end. Backend: 11 new live API tests (public URL) + 7 existing unit tests all pass. UI (Northside, desktop 1920 and 390px): template download, filled template import (3 imported, example skipped), mapping dropdown remap, invalid reasons, Already exists skip + Update existing (fills empty only), .xlsx / 3 MB / 1,200 rows errors, BOM/semicolon/quotes/blank rows, client isolation (fresh trial client B), trial cap 10 then Over trial limit (API), FAQ copy. All requested journeys pass; only minor issues found. JRN-275 (send to CRM) not tested against a real CRM, as instructed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/portal/crm/import/preview", "issue": "A body over 3,000,000 chars returns Pydantic's raw 422 list (string_too_long) instead of the friendly '2 MB' message. The UI blocks files over 2 MB first, so this only affects direct API callers."},
+      {"endpoint": "crm_import.parse", "issue": "Any CSV whose first header starts with 'PK' (e.g. a column called 'PK id') is rejected as not a CSV. Check for the zip magic 'PK\\x03\\x04' instead."},
+      {"endpoint": "crm_import.analyze", "issue": "In-file phone dedupe strips non-digits, but the DB match uses the raw phone string. So '(512) 555-0101' already saved and '512-555-0101' in the CSV (no email) is imported again as a duplicate."},
+      {"endpoint": "crm_import.parse", "issue": "Duplicate header names collapse in dict(zip()) and the earlier column is lost silently. If two columns are mapped to the same field, the later one wins with no warning."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CrmImport run toast", "issue": "An update-only import shows the toast 'Imported 0 contacts.' even though 1 record was updated. It should mention updates.", "selector": "[data-testid='crm-import-run']", "priority": "LOW"},
+      {"component": "CrmImport template()", "issue": "The template download has no try/catch, so a failed request gives the user no feedback.", "selector": "[data-testid='crm-import-template']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/portal/crm at 390px result rows", "issues": ["Status label placement varies with name length: IMPORTED wraps under a long name, but INVALID sits right-aligned on short rows. Cosmetic only. No horizontal scroll (scrollWidth 390)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase19_crm_import_api.py", "/app/backend/tests/test_phase19_crm_import.py", "/app/test_reports/pytest/phase19_results.xml"],
+  "action_items": [
+    "Optional: return a friendly 413 for csv bodies over 3M chars (raise max_length or check the size before validation)",
+    "Optional: tighten the non-CSV check to the 'PK\\x03\\x04' magic bytes",
+    "Optional: normalize phone digits for the DB duplicate match too",
+    "Optional: make the toast say 'Updated N' when nothing was imported, and add error handling to the template download"
+  ],
+  "critical_code_review_comments": [
+    "The paid monthly 'records' limit (1,000/month in tool_catalog) is not enforced on import; only the trial cap is. This matches save_record, which also only enforces the trial cap, so check that it is intended.",
+    "The update_existing and send_to_crm options persist across new uploads in the same session. That is fine, but users may not notice the checkbox is still on."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase19_crm_import_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created a temporary trial user tscheck-crmi<tag>@resend.dev via register+verify_token; deleted with its records, usage and trial_claims. All test_* CSV import records for Northside were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Juniper does NOT have crm-data-entry (402), so use a fresh trial signup with a unique non-'delivered+' email (delivered@resend.dev's trial claim is already used) as client B and for the trial cap. The live API test file covers JRN-270..278 and cleans up after itself."
+}

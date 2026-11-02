@@ -63,7 +63,7 @@ const ImportCsv = ({ onDone }) => {
   };
   return (
     <div data-testid="chaser-import">
-      <p className="text-sm text-ink-2 max-w-2xl">Columns we recognise: customer name, email, invoice number, amount, due date, plus optional currency, issue date and pay link. Header names can vary.</p>
+      <p className="text-sm text-ink-2 max-w-2xl">Columns we recognize: customer name, email, invoice number, amount, due date, plus optional currency, issue date and pay link. Header names can vary.</p>
       <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => go(e.target.files[0])} data-testid="chaser-import-input" />
       <button onClick={() => ref.current.click()} className="btn-line mt-4" data-testid="chaser-import-button"><Upload size={15} /> Import a CSV</button>
       {err && <p className="err" data-testid="chaser-import-error">{err}</p>}

@@ -20,7 +20,7 @@ export default function Automations() {
     <div data-testid="automations-page">
       <PageHero n="08" label="Done-for-you automations" testid="automations-hero"
         title={<>The menu. <em className="font-normal">Pick only</em> what you need.</>}
-        intro={`Every tool here is built and running today. One setup fee, then monthly, with an honest estimate of the hours it gives back. ${bundleShort(rules)}`}
+        intro={`Every tool here is built and running today. One setup fee, then monthly, with a rough estimate of the hours it could give back. ${bundleShort(rules)}`}
         aside={<TrialCta testid="automations-trial" className="mt-6" btn="btn-accent" />} />
       <section className="wrap">
         {items === null ? <p className="kicker min-h-[150vh]">Loading the menu…</p> : <CatalogGrid items={items} />}
@@ -44,7 +44,7 @@ export function RequestAutomation() {
     setBusy(true); setErr("");
     try {
       await http.post("/portal/requests", { catalog_id: item.id, note });
-      toast(`Request sent for ${item.name}. We'll be in touch within a business day.`);
+      toast(`Request sent for ${item.name}. We aim to reply within two business days.`);
       nav("/portal/requests");
     } catch (ex) { setErr(errText(ex)); } finally { setBusy(false); }
   };
@@ -60,7 +60,7 @@ export function RequestAutomation() {
         <dl className="mt-8 grid grid-cols-3 border-y border-ink py-4">
           <div><dt className="kicker">Setup</dt><dd className="figure text-2xl mt-1">{money(item.setup_price)}</dd></div>
           <div><dt className="kicker">Monthly</dt><dd className="figure text-2xl mt-1">{money(item.monthly_price)}</dd></div>
-          <div><dt className="kicker">Saves</dt><dd className="figure text-2xl mt-1">{num(item.hours_per_week)} h/wk</dd></div>
+          <div><dt className="kicker">Est. saving</dt><dd className="figure text-2xl mt-1">{num(item.hours_per_week)} h/wk</dd></div>
         </dl>
       </div>
       <form onSubmit={submit} className="lg:col-span-6 lg:col-start-7 border border-ink bg-sheet p-6 sm:p-10" data-testid="request-form">

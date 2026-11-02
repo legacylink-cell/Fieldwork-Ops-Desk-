@@ -28,7 +28,7 @@ export const DataSafety = () => {
             {d.deploys.map((x, i) => (
               <tr key={x.at} className={`border-t border-rule ${Object.keys(x.drops || {}).length ? "text-vermilion" : ""}`} data-testid={`admin-data-safety-row-${i}`}>
                 <td className="py-1.5 pr-4 whitespace-nowrap">{when(x.at)}</td><td className="pr-4">{x.build}</td>
-                {KEYS.slice(0, 6).map(([k]) => <td key={k} className="pr-4">{x.counts[k]}{x.drops?.[k] ? ` (was ${x.drops[k][0]})` : ""}</td>)}
+                {KEYS.slice(0, 6).map(([k]) => <td key={k} className="pr-4">{x.counts[k]}{x.drops?.[k] ? ` (was ${x.drops[k][0]})` : ""}{x.intentional?.[k] ? ` (${x.intentional[k]} deleted by admin)` : ""}</td>)}
               </tr>
             ))}
           </tbody>
@@ -36,7 +36,8 @@ export const DataSafety = () => {
       </div>
       {d.events.length > 0 && (
         <ul className="mt-4 text-xs text-ink-2 space-y-1" data-testid="admin-data-safety-events">
-          {d.events.map((e, i) => <li key={i}>{when(e.at)}: {e.event.replaceAll("_", " ")}{e.emails?.length ? `, ${e.emails.slice(0, 5).join(", ")}` : ""}</li>)}
+          {d.events.map((e, i) => <li key={i} data-testid={`admin-data-safety-event-${i}`}>{when(e.at)}: {e.event.replaceAll("_", " ")}{e.by ? ` by ${e.by}` : ""}{e.emails?.length ? `, ${e.emails.slice(0, 5).join(", ")}` : ""}
+            {e.intentional && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.12em] border border-ink px-1.5" data-testid={`admin-data-safety-intentional-${i}`}>intentional admin action</span>}</li>)}
         </ul>
       )}
       <p className="mt-3 text-xs text-ink-3">One row is added every time the server starts. Rows are never edited or removed.</p>

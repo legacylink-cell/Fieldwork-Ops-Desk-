@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, now_iso, oid_or_404, MODELS, ModelLabel, BaseDocument, NO_DASH_RULE, undash, deep_undash
+from core import db, now_iso, oid_or_404, MODELS, ModelLabel, BaseDocument, NO_DASH_RULE, US_RULE, us_spelling, undash, deep_undash
 from auth import require_client
 from billing import email_limit_for, emails_used, enforce_trial_cap
 from tool_catalog import BY_SLUG, SELF_SERVE, tool_active
@@ -27,7 +27,7 @@ EMPTY_REVIEW = "Paste the review you want to reply to"
 HISTORY_KEEP = 20
 
 Tone = Literal["Friendly", "Professional", "Warm", "Concise", "Playful"]
-Intent = Literal["Answer", "Apologise", "Decline politely", "Ask for details"]
+Intent = Literal["Answer", "Apologize", "Apologise", "Decline politely", "Ask for details"]
 Platform = Literal["Google", "Yelp", "Facebook", "Other"]
 
 router = APIRouter(prefix="/api/portal/tools", tags=["tools"])
@@ -37,7 +37,7 @@ TONE_HINT = {
     "Professional": "polished, courteous and professional, no slang",
     "Warm": "warm, kind and personal",
     "Concise": "brief and direct, no small talk, short sentences",
-    "Playful": "light and good-humoured, but never flippant about a problem",
+    "Playful": "light and good-humored, but never flippant about a problem",
 }
 SELF_REF = re.compile(r"\b(as an ai|as a language model|ai language model|i am an ai|i'm an ai|large language model|chatgpt|openai|anthropic|claude|gemini)\b", re.I)
 
@@ -177,9 +177,9 @@ def ensure_signoff(text: str, doc: dict) -> str:
 
 async def llm(model_label: str, system: str, prompt: str, timeout: float = 40) -> str:
     provider, model_id = MODELS.get(model_label, MODELS["Claude Sonnet 5.5"])
-    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"tool-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
+    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"tool-{uuid.uuid4()}", system_message=f"{system}\n{US_RULE}").with_model(provider, model_id)
     try:
-        return str(await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout))
+        return us_spelling(str(await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout)))
     except Exception as e:
         logger.warning("Tool model call failed (%s): %s", model_label, e)
         from events import note
@@ -268,15 +268,16 @@ async def save_history(doc: dict, tool: str, inp: dict, output: str, model: str,
 
 INTENTS = {
     "Answer": "Answer their question or handle their request clearly and helpfully, using only facts from the business description or their email.",
-    "Apologise": "Apologise sincerely for the problem they describe, without excuses or blame, and say what you'll do next in general terms. Do not invent compensation.",
+    "Apologize": "Apologize sincerely for the problem they describe, without excuses or blame, and say what you'll do next in general terms. Do not invent compensation.",
     "Decline politely": "Decline their request politely and briefly, with a kind reason if one is obvious from the input, and leave the door open.",
     "Ask for details": "Ask for the specific details you need before you can help, as a few short, clear questions.",
 }
+INTENTS["Apologise"] = INTENTS["Apologize"]  # older saved value
 
 
 def review_brief(stars: int) -> str:
     if stars <= 2:
-        return ("This is a negative review. Apologise sincerely and specifically for their experience. Do not argue, correct them, make excuses or blame them. "
+        return ("This is a negative review. Apologize sincerely and specifically for their experience. Do not argue, correct them, make excuses or blame them. "
                 "Say you'd like to put it right and invite them to get in touch directly so you can talk it through offline (use the phone or email from the business description if given, otherwise say 'please get in touch with us directly'). "
                 "Do not offer refunds, discounts, credits or anything free.")
     if stars == 3:
@@ -352,7 +353,7 @@ async def history_item(hid: str, user: User = Depends(require_client)):
 
 
 async def write_step(doc: dict, index: int, total: int, delay: str, others: List[str], hint: str) -> tuple:
-    prompt = f"""Write email {index + 1} of {total} in a short follow-up sequence sent to a person who recently enquired with the business (through its website chat or contact form). This email goes out {delay}.
+    prompt = f"""Write email {index + 1} of {total} in a short follow-up sequence sent to a person who recently inquired with the business (through its website chat or contact form). This email goes out {delay}.
 Earlier/later subjects in the sequence, for context: {', '.join(others) or '(none)'}
 {('Extra direction from the business: ' + hint) if hint.strip() else ''}
 Goal: {'thank them for getting in touch and make it easy to take the next step' if index == 0 else 'a gentle, useful nudge that does not repeat the earlier email'}.

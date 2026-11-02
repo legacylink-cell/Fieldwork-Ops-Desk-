@@ -66,7 +66,7 @@ const ReportBody = ({ r }) => (
 
     <section className="mt-20">
       <SectionHead n="02" label="The math" title="Every figure, worked out.">
-        {r.totals.formula} Automation rates are our benchmarks for each kind of task. All figures are estimates.
+        {r.totals.formula} Automation rates are our planning estimates for each kind of task, not measured results. All figures are estimates.
       </SectionHead>
       <div className="mt-10"><MathTable r={r} /></div>
       <NotPrioritised items={r.not_prioritised} />

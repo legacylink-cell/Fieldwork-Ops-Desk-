@@ -25,6 +25,26 @@ def env(name: str) -> str:
     return "" if v.lower() == "unset" else v
 
 NO_DASH_RULE = "Never use em dashes or en dashes (the long dash characters). Use commas, periods, colons or parentheses instead; for number ranges write 'to' or a plain hyphen."
+US_RULE = "Write in American English (US spelling and punctuation): color, organize, apologize, canceled, center, license, enroll, toward, percent."
+_US = [(r"organis", "organiz"), (r"prioritis", "prioritiz"), (r"personalis", "personaliz"), (r"customis", "customiz"), (r"optimis", "optimiz"),
+       (r"recognis", "recogniz"), (r"summaris", "summariz"), (r"apologis", "apologiz"), (r"analys(?=e|ed|es|ing)", "analyz"), (r"realis(?=e|ed|es|ing|ation)", "realiz"),
+       (r"utilis", "utiliz"), (r"minimis", "minimiz"), (r"maximis", "maximiz"), (r"categoris", "categoriz"), (r"authoris", "authoriz"), (r"finalis", "finaliz"),
+       (r"specialis", "specializ"), (r"emphasis(?=e|ed|es|ing)", "emphasiz"), (r"standardis", "standardiz"), (r"familiaris", "familiariz"), (r"visualis", "visualiz"),
+       (r"colour", "color"), (r"behaviour", "behavior"), (r"favourit", "favorit"), (r"favour", "favor"), (r"honour", "honor"), (r"labour", "labor"),
+       (r"neighbour", "neighbor"), (r"flavour", "flavor"), (r"humour", "humor"), (r"centre(?=s|d)?", "center"), (r"licence", "license"),
+       (r"cancell(?=ed|ing)", "cancel"), (r"travell(?=ed|ing|er)", "travel"), (r"enrolment", "enrollment"), (r"enrol(?=s?\b)", "enroll"), (r"catalogue", "catalog"),
+       (r"programme", "program"), (r"cheque", "check"), (r"whilst", "while"), (r"amongst", "among"), (r"learnt", "learned"), (r"per cent", "percent"),
+       (r"enquir", "inquir"), (r"judgement", "judgment"), (r"fulfilment", "fulfillment"), (r"instalment", "installment"), (r"defence", "defense"), (r"towards", "toward")]
+_US_RE = [(re.compile(rf"\b{a}", re.I), b) for a, b in _US]
+
+
+def us_spelling(text):
+    """Light post-processing for AI output only (never the user's own words): common British spellings to US."""
+    if not isinstance(text, str):
+        return text
+    for rx, rep in _US_RE:
+        text = rx.sub(lambda m: rep.upper() if m.group(0).isupper() else rep.capitalize() if m.group(0)[0].isupper() else rep, text)
+    return text
 _DASH = re.compile("[\u2013\u2014]")
 
 

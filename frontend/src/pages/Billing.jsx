@@ -6,7 +6,7 @@ import { http, errText, num, fmtDate } from "@/lib/api";
 import { Block, Pill } from "@/components/app/Ui";
 import { dayLabel } from "@/components/app/FreeAccess";
 
-export const CANCELLED = "Checkout cancelled, you haven't been charged.";
+export const CANCELLED = "Checkout canceled, you haven't been charged.";
 const STATUS = { active: ["Live", "Active"], canceling: ["Ending", "Ends at period end"], payment_issue: ["Paused", "Payment issue"], trial: ["Trial", "Free trial"], included: ["Included", "Included"], inactive: [null, "Not active"] };
 
 export const startCheckout = async (tool) => {
@@ -34,8 +34,10 @@ export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
       <p className="mt-3 text-sm text-ink-2">{t.summary}</p>
       <ul className="mt-4 space-y-1.5 text-sm flex-1">{t.points.map((p) => <li key={p} className="flex gap-2"><Check size={15} className="text-vermilion mt-0.5 shrink-0" />{p}</li>)}</ul>
       <p className="mt-5 font-mono text-sm" data-testid={`billing-tool-${t.slug}-price`}>
-        ${num(t.setup, 0)} setup + {t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month
+        {t.your_monthly != null ? <>Your price: {t.your_effective < t.your_monthly ? <><s className="text-ink-3">${num(t.your_monthly, 2)}</s> ${num(t.your_effective, 2)}</> : `$${num(t.your_monthly, 2)}`}/month</>
+          : <>${num(t.setup, 0)} setup + {t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month</>}
       </p>
+      {t.price_change && <p className="mt-1 text-sm border-l-2 border-vermilion pl-3" data-testid={`billing-tool-${t.slug}-price-change`}>Your price changes to ${num(t.price_change.new, 2)} on {dayLabel(String(t.price_change.at).slice(0, 10))}.</p>}
       <p className="mt-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2" data-testid={`billing-tool-${t.slug}-status`}>
         {t.status === "included" ? (t.free_until ? `Included until ${dayLabel(t.free_until)}` : "Included, no end date") : label}{t.period_end && on && t.status !== "included" ? ` · ${t.status === "canceling" ? "until" : "renews"} ${fmtDate(new Date(t.period_end * 1000).toISOString())}` : ""}
       </p>
@@ -61,7 +63,7 @@ export function PortalBilling() {
   const { reload } = useOutletContext();
   const [params, setParams] = useSearchParams();
   const [b, setB] = useState(null);
-  const [note, setNote] = useState(params.get("checkout") === "cancelled" ? CANCELLED : "");
+  const [note, setNote] = useState(["canceled", "cancelled"].includes(params.get("checkout")) ? CANCELLED : "");
   const sessionId = params.get("session_id");
   const focus = params.get("tool");
 
@@ -88,7 +90,7 @@ export function PortalBilling() {
   }, [sessionId, setParams, reload]);
 
   const cancel = async (slug) => {
-    try { const { data } = await http.post(`/billing/tools/${slug}/cancel`); setB(data); setNote("Cancelled. The tool keeps working until the end of the period you've paid for."); reload(); }
+    try { const { data } = await http.post(`/billing/tools/${slug}/cancel`); setB(data); setNote("Canceled. The tool keeps working until the end of the period you've paid for."); reload(); }
     catch (e) { toast(errText(e)); }
   };
   const resume = async (slug) => {
@@ -107,7 +109,7 @@ export function PortalBilling() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <p className="text-ink-2 max-w-2xl" data-testid="billing-discount-note">
-              {b.discount_active ? `You pay for ${b.active_count} tools, so every monthly price is ${b.discount_percent}% off.` : `Pay for 3 or more renewing tools and every monthly price is ${b.discount_percent}% off. You pay for ${b.active_count} right now. Trial, included and cancelled tools don't count.`}
+              {b.discount_active ? `You pay for ${b.active_count} tools, so every monthly price is ${b.discount_percent}% off.` : `Pay for ${b.discount_min ?? 3} or more renewing tools and every monthly price is ${b.discount_percent}% off. You pay for ${b.active_count} right now. Trial, included and canceled tools don't count.`}
             </p>
             {b.can_manage && <button onClick={manage} className="btn-ink" data-testid="billing-manage-button">Manage billing</button>}
           </div>

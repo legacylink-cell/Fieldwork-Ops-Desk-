@@ -12,13 +12,13 @@ from core import db, now_iso, current_month, IS_PROD
 from auth import require_client, require_admin
 from models import User
 from stripe_bootstrap import STATUS as STRIPE_STATUS, active_key, bootstrap, webhook_secrets, permission_message, key_mode
-from tool_catalog import (free_access, paid_by_client, BY_SLUG, BUILT, BUNDLE_COUPON, BUNDLE_MIN, BUNDLE_PERCENT, entitlement, tool_active, active_count, in_trial, tool_limit, TRIAL_CAPS, TRIAL_UNITS,
+from tool_catalog import (free_access, paid_by_client, BY_SLUG, BUILT, BUNDLE, entitlement, tool_active, active_count, in_trial, tool_limit, TRIAL_CAPS, TRIAL_UNITS,
                           monthly_lookup, setup_lookup)
 
 logger = logging.getLogger("fieldwork.billing")
 stripe.api_key = active_key()[0] or None
 
-MSG_CANCELLED = "Checkout cancelled, you haven't been charged."
+MSG_CANCELLED = "Checkout canceled, you haven't been charged."
 MSG_PAYMENT = "Payment issue, update your billing to keep this tool running."
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
@@ -39,7 +39,7 @@ async def _period_q(client_id: str, slug: str, field: str) -> dict:
     """Trial usage counts from the trial start; paid usage counts this calendar month."""
     doc = await db.users.find_one({"_id": client_id}, {"trial": 1, "tools": 1})
     if doc and in_trial(doc, slug):
-        return {"client_id": client_id, field: {"$gte": doc["trial"]["started_at"]}}
+        return {"client_id": client_id, field: {"$gte": doc["trial"].get("started_at") or ""}}
     return {"client_id": client_id, "month": current_month()}
 
 
@@ -122,6 +122,25 @@ def _period_end(sub) -> Optional[int]:
     return (items[0].get("current_period_end") if items else None) or sub.get("current_period_end")
 
 
+async def _coupon_of(sub) -> Optional[str]:
+    """Which bundle coupon this subscription carries, so grandfathered percentages are counted right."""
+    d = sub.get("discount")
+    if isinstance(d, dict) and d.get("coupon"):
+        return d["coupon"]["id"] if isinstance(d["coupon"], dict) else d["coupon"]
+    ds = sub.get("discounts") or []
+    if ds and isinstance(ds[0], str):
+        try:
+            ds = (await _s(stripe.Subscription.retrieve, sub["id"], expand=["discounts"])).get("discounts") or []
+        except Exception:  # noqa: BLE001
+            return None
+    for x in ds:
+        c = x.get("coupon") if isinstance(x, dict) else None
+        c = c or ((x.get("source") or {}).get("coupon") if isinstance(x, dict) else None)
+        if c:
+            return c["id"] if isinstance(c, dict) else c
+    return None
+
+
 async def apply_sub(uid: str, sub) -> dict:
     slug = (sub.get("metadata") or {}).get("tool")
     if slug not in BY_SLUG:
@@ -139,9 +158,12 @@ async def apply_sub(uid: str, sub) -> dict:
     if status == "inactive" and ((doc.get("tools") or {}).get(slug) or {}).get("status") in ("active", "canceling", "payment_issue"):
         from sales import record_cancel
         await record_cancel(uid, slug, sub)
+    items = (sub.get("items") or {}).get("data") or []
+    amount = ((items[0].get("price") or {}).get("unit_amount") if items and isinstance(items[0].get("price"), dict) else None)
     await db.users.update_one({"_id": uid}, {"$set": {
         f"tools.{slug}": {"status": status, "source": "stripe", "sub_id": sub["id"], "stripe_status": st,
                           "period_end": _period_end(sub), "discounted": bool(sub.get("discounts") or sub.get("discount")),
+                          "monthly_amount": amount, "coupon": await _coupon_of(sub),
                           "livemode": bool(sub.get("livemode")), "updated_at": now_iso()},
         "stripe_customer_id": sub["customer"]}})
     return await rebalance_discount(uid)
@@ -150,14 +172,14 @@ async def apply_sub(uid: str, sub) -> dict:
 async def rebalance_discount(uid: str) -> dict:
     """15% off every monthly price while 3+ tools are active; removed from the next cycle when it drops below 3."""
     doc = await db.users.find_one({"_id": uid})
-    want = active_count(doc) >= BUNDLE_MIN
+    want = active_count(doc) >= BUNDLE["min"]
     for slug, e in (doc.get("tools") or {}).items():
         if e.get("source") != "stripe" or e.get("status") not in ("active", "canceling", "payment_issue") or not e.get("sub_id"):
             continue
         if want != bool(e.get("discounted")):
             try:
-                await _s(stripe.Subscription.modify, e["sub_id"], discounts=[{"coupon": BUNDLE_COUPON}] if want else "")
-                await db.users.update_one({"_id": uid}, {"$set": {f"tools.{slug}.discounted": want}})
+                await _s(stripe.Subscription.modify, e["sub_id"], discounts=[{"coupon": BUNDLE["coupon"]}] if want else "")
+                await db.users.update_one({"_id": uid}, {"$set": {f"tools.{slug}.discounted": want, f"tools.{slug}.coupon": BUNDLE["coupon"] if want else None}})
             except stripe.error.StripeError as ex:
                 logger.warning("Discount update failed for %s/%s: %s", uid, slug, ex)
     return await db.users.find_one({"_id": uid})
@@ -188,13 +210,17 @@ class ToolBill(BaseModel):
     message: Optional[str] = None
     trial_note: Optional[str] = None
     free_until: Optional[str] = None
+    your_monthly: Optional[float] = None
+    your_effective: Optional[float] = None
+    price_change: Optional[dict] = None
 
 
 class BillingOut(BaseModel):
     tools: List[ToolBill]
     active_count: int
     discount_active: bool
-    discount_percent: int = BUNDLE_PERCENT
+    discount_percent: int = 15
+    discount_min: int = 3
     suspended: bool
     chats_limit: Optional[int]
     domains_limit: int
@@ -212,8 +238,10 @@ def trial_note(slug: str) -> str:
 
 
 async def billing_state(doc: dict) -> BillingOut:
+    from pricing import own_monthly_cents, own_effective_cents, scheduled_for
     _, chats, domains = limits_for(doc)
-    discount = active_count(doc) >= BUNDLE_MIN
+    discount = active_count(doc) >= BUNDLE["min"]
+    changes = await scheduled_for(doc["_id"])
     rows = []
     for t in BUILT:
         e = entitlement(doc, t["slug"])
@@ -222,11 +250,14 @@ async def billing_state(doc: dict) -> BillingOut:
         if fa and not paid_by_client(doc, t["slug"]):
             st = "included"
         rows.append(ToolBill(slug=t["slug"], name=t["name"], summary=t["summary"], points=t["points"], setup=t["setup"], monthly=t["monthly"],
-                             monthly_effective=round(t["monthly"] * (1 - BUNDLE_PERCENT / 100), 2) if discount and st in ("active", "canceling") and e.get("source") == "stripe" else t["monthly"],
+                             monthly_effective=round(t["monthly"] * (1 - BUNDLE["percent"] / 100), 2) if discount and st in ("active", "canceling") and e.get("source") == "stripe" else t["monthly"],
+                             your_monthly=own_monthly_cents(e, t["slug"]) / 100 if e.get("source") == "stripe" and st in ("active", "canceling", "payment_issue") else None,
+                             your_effective=own_effective_cents(e, t["slug"]) / 100 if e.get("source") == "stripe" and st in ("active", "canceling", "payment_issue") else None,
+                             price_change=changes.get(t["slug"]),
                              status=st, source=e.get("source"), period_end=e.get("period_end"),
                              message=MSG_PAYMENT if st == "payment_issue" else None, trial_note=trial_note(t["slug"]) if st == "trial" else None,
                              free_until=(fa or {}).get("until") if st == "included" else None))
-    return BillingOut(tools=rows, active_count=active_count(doc), discount_active=discount, suspended=bool(doc.get("suspended")),
+    return BillingOut(tools=rows, active_count=active_count(doc), discount_active=discount, discount_percent=BUNDLE["percent"], discount_min=BUNDLE["min"], suspended=bool(doc.get("suspended")),
                       chats_limit=chats, domains_limit=domains, chats_used=await chats_used(doc["_id"]),
                       can_manage=bool(doc.get("stripe_customer_id")), emails_used=await emails_used(doc["_id"]),
                       emails_limit=email_limit_for(doc), email_limit_override=doc.get("email_limit_override"))
@@ -253,7 +284,7 @@ async def pricing_rules():
         main, label = TRIAL_UNITS.get(t["slug"], ("", ""))
         caps[t["slug"]] = [{"n": n, "unit": label if k == main else k} for k, n in TRIAL_CAPS.get(t["slug"], {}).items()]
     caps.get("lead-follow-up", []).append({"n": TRIAL_LEADS, "unit": "leads"})
-    return {"bundle_percent": BUNDLE_PERCENT, "bundle_min": BUNDLE_MIN, "trial_days": TRIAL_DAYS, "trial_caps": caps,
+    return {"bundle_percent": BUNDLE["percent"], "bundle_min": BUNDLE["min"], "trial_days": TRIAL_DAYS, "trial_caps": caps,
             "limits": {t["slug"]: t.get("limits") or {} for t in BUILT}}
 
 
@@ -348,11 +379,11 @@ def _session_args(t: dict, customer: str, uid: str, discount: bool) -> tuple:
     base = dict(
         customer=customer, client_reference_id=uid, mode="subscription",
         success_url=f"{origin}/portal/billing?session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=f"{origin}/portal/billing?checkout=cancelled&tool={t['slug']}",
+        cancel_url=f"{origin}/portal/billing?checkout=canceled&tool={t['slug']}",
         metadata=meta, subscription_data={"metadata": meta},
     )
     if discount:
-        base["discounts"] = [{"coupon": BUNDLE_COUPON}]
+        base["discounts"] = [{"coupon": BUNDLE["coupon"]}]
     return base, {"consent_collection": {"terms_of_service": "required"}, "custom_text": {"terms_of_service_acceptance": {"message": legal}}}
 
 
@@ -365,7 +396,7 @@ async def _checkout(body: CheckoutIn, user: User):
         raise HTTPException(409, f"{t['name']} is already active")
     customer = await _customer(doc)
     monthly, setup = await _price(monthly_lookup(t["slug"])), await _price(setup_lookup(t["slug"]))
-    base, legal = _session_args(t, customer, user.id, active_count(doc) + 1 >= BUNDLE_MIN)
+    base, legal = _session_args(t, customer, user.id, active_count(doc) + 1 >= BUNDLE["min"])
     base["line_items"] = [{"price": monthly.id, "quantity": 1}, {"price": setup.id, "quantity": 1}]
     session = await _create_session(base, legal)
     await db.payment_transactions.insert_one({
@@ -547,7 +578,7 @@ async def stripe_checkout_check():
             sess = await _step(steps, "create checkout session (plain)", session_create(**base))
         if sess:
             await _step(steps, "expire checkout session", _s(stripe.checkout.Session.expire, sess.id))
-        disc = dict(base, discounts=[{"coupon": BUNDLE_COUPON}])
+        disc = dict(base, discounts=[{"coupon": BUNDLE["coupon"]}])
         s2 = await _step(steps, "create checkout session with bundle discount", session_create(**disc))
         if s2:
             await _step(steps, "expire discounted session", _s(stripe.checkout.Session.expire, s2.id))
@@ -655,7 +686,13 @@ async def admin_cancel(cid: str):
     doc = await _client_doc(cid)
     for slug, e in (doc.get("tools") or {}).items():
         if e.get("source") == "stripe" and e.get("sub_id") and e.get("status") != "inactive":
-            await apply_sub(cid, await _s(stripe.Subscription.cancel, e["sub_id"]))
+            try:
+                await apply_sub(cid, await _s(stripe.Subscription.cancel, e["sub_id"]))
+            except stripe.error.InvalidRequestError as ex:
+                if getattr(ex, "code", "") != "resource_missing":
+                    raise HTTPException(409, f"Stripe refused to cancel {slug}: {ex.user_message or 'try again'}")
+                # Stripe no longer has this subscription (e.g. sandbox reset), so nothing is billing.
+                await db.users.update_one({"_id": cid}, {"$set": {f"tools.{slug}.status": "inactive", f"tools.{slug}.canceled_note": "missing in Stripe"}})
     return await billing_state(await db.users.find_one({"_id": cid}))
 
 

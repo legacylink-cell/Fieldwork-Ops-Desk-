@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Unmatched mail review end to end: admin UI at desktop 1920 and mobile 390, the KPI health metric and alert, and backend checks. I seeded 4 plus-tag items and 1 plain hello@ mail through POST /api/admin/triage/inject. Working: the list shows sender, full plus address, subject, received time and reason (Unknown tag). The count badge reads 'N to review'. Assigning to Tom (no lead tool) shows the 409 toast 'This client doesn't have that tool active (no lead follow-up access).' and the item stays. Assigning a leads+ item to Northside as Leads shows 'Filed for maya@northsidedental.co (Leads). Result: lead.', creates the inbound_leads doc and removes the item (count 4 to 3). 'Dismiss all from this tag' removed both support+ items ('Dismissed 2 emails.'). A single dismiss works, and the empty state 'Nothing to review.' shows with '0 to review'. The safety_log has unmatched_assigned and unmatched_dismissed entries (all_from_tag and dismissed count). KPI shows 'Inbound: Unmatched' with the value 4, alert '4 forwarded emails need review.', and Fix it href=/admin#unmatched. After dismissing everything and clicking Refresh, the value is 0 and the alert is gone. The mailer card link admin-inbound-unmatched-link scrolls correctly (section top at y=95). At 390px there is no horizontal scroll on /admin or /admin/kpis (scrollWidth 390). Plain hello@ mail returns ignored 'no tag' and is not listed. A client session gets 403. tests/test_unmatched_review.py: 13 passed. Two problems found: (1) hash scroll on page load lands short, (2) KPI is stale up to 5 minutes after a review.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/inbound/unmatched/{id}/assign and /dismiss vs GET /api/admin/kpis", "issue": "KPI results are cached for 5 minutes (kpis._cache), and assign/dismiss do not clear that cache. After I dismissed all items, /admin/kpis still showed 'Inbound: Unmatched 4' with the red alert until I clicked Refresh. The brief says the KPI should reflect only unreviewed items. Fix: clear kpis._cache (or just the health section) in assign(), dismiss() and record(), or compute inbound_unmatched fresh outside the cache."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminOverview hash scroll (Admin.jsx lines 40-47)", "issue": "Loading /admin#unmatched on desktop, including the KPI 'Fix it' link (a full page navigation), does not land on the Unmatched section. The scroll fires as soon as #unmatched exists, which is right away because UnmatchedMail always renders. The overview cells, Stripe and Mailer cards above it then load and push the section down. Measured at 1920x1080: scrollY 444, section top at y=1077, so it is fully off screen and the user sees the Email card instead. Mobile happened to land correctly. Fix: scroll again after the cards above finish loading, for example retry scrollIntoView for about 2s or until the layout settles (ResizeObserver), wait until overview/Stripe/Mailer data is loaded, or reserve their height.", "selector": "[data-testid=kpi-inbound_unmatched-fix-link] -> [data-testid=admin-unmatched]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin > Unmatched mail", "issues": ["The 409 assign error uses a plain toast() rather than toast.error(), so it looks the same as a success message. Minor.", "The client select lists every client (314 options, mostly tscheck test accounts) with no search. It works but is hard to use. Consider a searchable combobox or a filter to clients with the matching tool."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/um_helper.py", "/app/backend/tests/test_unmatched_review.py"],
+  "action_items": [
+    "Fix the /admin#unmatched scroll on desktop so the section lands at the top after the async cards above it finish loading (Admin.jsx hash effect)",
+    "Clear the KPI cache when an unmatched item is recorded, assigned or dismissed, so the Inbound: Unmatched value and alert update without Refresh",
+    "Optional: use toast.error for assign/dismiss failures"
+  ],
+  "critical_code_review_comments": [
+    "kpis.py health(): open_count() sits inside the 5-minute cached payload, so the alert can disagree with the live list",
+    "Admin.jsx: the hash scroll stops after the first success, so later layout shifts are not corrected",
+    "unmatched.py: _find() with an invalid id falls back to a string _id lookup, which is fine. assign() checks that status is open, but dismiss() does not, so you can dismiss an already assigned item by id (harmless but inconsistent)"
+  ],
+  "updated_files": ["/app/tests/um_helper.py"],
+  "success_rate": {"backend": "100%", "frontend": "90%"},
+  "test_credentials": "admin@fieldwork.co / Fieldwork-Admin-2026; tom@haldenandsons.co / Halden-Demo-2026 (client 403 check). Northside id user_ec9c6b94c866 (has lead-follow-up), Tom id user_4e972a9de9af (no tools).",
+  "seed_data_creation": "Seeded 4 triage_unmatched items (message_id @um.test) and 1 plain hello@ mail. Cleaned up afterwards: triage_unmatched @um.test deleted, the created Northside inbound_leads doc il_a3dc87adf8b63cc9 deleted, and the 3 safety_log entries for those message_ids deleted. No users were created.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /app/tests/um_helper.py: seed / list / clients / clientcheck / state / cleanup. The KPI page needs the 'Refresh' button to bypass the 5-minute cache. KPI testids: kpi-inbound_unmatched, -value, -alert, -fix-link. Login inputs: auth-email-input / auth-password-input. Retest the desktop hash scroll after the fix by loading /admin#unmatched at 1920x1080 and checking that the section's bounding box y is near 0 to 100 after about 4s."
+}

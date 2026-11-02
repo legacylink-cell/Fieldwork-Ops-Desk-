@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Upload, RefreshCw } from "lucide-react";
 import { http, errText } from "@/lib/api";
-import { Block, Pill, Empty } from "@/components/app/Ui";
+import { Block, Pill, Empty, statusLabel } from "@/components/app/Ui";
 import { ToolGate } from "@/components/app/ToolGate";
 import { TrialMeters } from "@/components/app/Trial";
 
@@ -94,7 +94,7 @@ const Row = ({ a, reload, open, setOpen }) => {
           <p className="text-sm text-ink-2">{a.duration_min} min{a.location ? ` · ${a.location}` : ""}{a.notes ? ` · ${a.notes}` : ""} · from {a.source === "feed" ? "your calendar" : a.source === "csv" ? "CSV import" : "added by hand"}</p>
           <ol className="mt-3 flex flex-wrap gap-2" data-testid={`appt-history-${a.id}`}>
             {a.reminders.length ? a.reminders.map((r) => (
-              <li key={r.offset} className="border border-rule px-2 py-1 font-mono text-xs" title={r.error || ""}>{hrs(r.offset)} before: {r.status}{r.sent_at ? ` ${new Date(r.sent_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : r.due_at ? ` ${new Date(r.due_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}{r.error && r.status !== "Sent" ? ` (${r.error})` : ""}</li>
+              <li key={r.offset} className="border border-rule px-2 py-1 font-mono text-xs" title={r.error || ""}>{hrs(r.offset)} before: {r.status}{r.sent_at ? ` ${new Date(r.sent_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : r.due_at ? ` ${new Date(r.due_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}{r.error && r.status !== "Sent" ? ` (${statusLabel(r.error)})` : ""}</li>
             )) : <li className="font-mono text-xs text-ink-2">No reminders scheduled</li>}
           </ol>
           <div className="mt-4 flex gap-3">

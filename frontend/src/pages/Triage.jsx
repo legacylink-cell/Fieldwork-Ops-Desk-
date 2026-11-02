@@ -14,7 +14,7 @@ const copy = (t, msg) => { navigator.clipboard?.writeText(t); toast(msg); };
 
 const GUIDES = {
   Gmail: ["Open Gmail Settings (gear icon), See all settings, then Forwarding and POP/IMAP.", "Click Add a forwarding address and paste your private address.", "Gmail sends a confirmation to us. The code and link appear on this page within a few minutes: click the link (or enter the code in Gmail).", "Back in Gmail choose Forward a copy of incoming mail to your private address, keep Gmail's copy in the Inbox, and Save."],
-  Outlook: ["In Outlook on the web open Settings, Mail, then Forwarding.", "Turn on Enable forwarding and paste your private address.", "Tick Keep a copy of forwarded messages, then Save.", "If your organisation blocks forwarding, ask your IT admin to allow it for this address, or use a rule (Settings, Mail, Rules) that forwards to it."],
+  Outlook: ["In Outlook on the web open Settings, Mail, then Forwarding.", "Turn on Enable forwarding and paste your private address.", "Check Keep a copy of forwarded messages, then Save.", "If your organization blocks forwarding, ask your IT admin to allow it for this address, or use a rule (Settings, Mail, Rules) that forwards to it."],
   Other: ["Find the forwarding or redirect setting for your support inbox (often under Settings, Mail, Forwarding or Filters).", "Forward all mail, or only mail to your support address, to your private address.", "Keep a copy in your own inbox so nothing is lost.", "Send yourself a test email; it should appear below within a few minutes."],
 };
 
@@ -39,7 +39,7 @@ const Setup = ({ s, setS }) => {
         {Object.keys(GUIDES).map((g) => <button key={g} role="tab" onClick={() => setTab(g)} className={`px-3 py-1.5 text-sm border ${tab === g ? "bg-ink text-paper border-ink" : "border-rule"}`} data-testid={`triage-guide-${g.toLowerCase()}`}>{g}</button>)}
       </div>
       <ol className="mt-4 list-decimal pl-5 space-y-2 max-w-2xl text-sm" data-testid="triage-guide-steps">{GUIDES[tab].map((t, i) => <li key={i}>{t}</li>)}</ol>
-      <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" checked={s.alerts_on} onChange={toggle} data-testid="triage-alerts-toggle" /> Email me straight away about urgent or high-priority messages</label>
+      <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" checked={s.alerts_on} onChange={toggle} data-testid="triage-alerts-toggle" /> Email me right away about urgent or high-priority messages</label>
       <p className="mt-2 text-xs text-ink-2">A daily digest arrives at 8:00 a.m. when there were messages in the last 24 hours. Replies are never sent without your click.</p>
     </div>
   );

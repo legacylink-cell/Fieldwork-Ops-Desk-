@@ -162,7 +162,7 @@ export function PortalMessages() {
   };
   return (
     <Block n="·" title="Messages" testid="portal-messages">
-      <p className="mb-5 text-ink-2">Straight to the Fieldwork team. We reply within one business day, usually sooner.</p>
+      <p className="mb-5 text-ink-2">Straight to the Fieldwork team. We read every message and aim to reply within two business days.</p>
       {data ? <Thread messages={data} me="client" onSend={send} testid="portal-thread" /> : <p className="kicker">Loading…</p>}
     </Block>
   );

@@ -9,9 +9,7 @@ import stripe
 from core import db, env, now_iso
 from cryptography.fernet import Fernet
 from tool_catalog import (
-    BUNDLE_COUPON,
-    BUNDLE_MIN,
-    BUNDLE_PERCENT,
+    BUNDLE,
     TOOLS,
     monthly_lookup,
     setup_lookup,
@@ -129,13 +127,13 @@ async def _archive_legacy(existing) -> int:
 
 async def _ensure_coupon(monthly_ids) -> str:
     try:
-        c = (await _s(stripe.Coupon.retrieve, BUNDLE_COUPON, expand=["applies_to"])).to_dict()
-        if c.get("percent_off") == BUNDLE_PERCENT and set((c.get("applies_to") or {}).get("products") or []) == set(monthly_ids):
+        c = (await _s(stripe.Coupon.retrieve, BUNDLE["coupon"], expand=["applies_to"])).to_dict()
+        if c.get("percent_off") == BUNDLE["percent"] and set((c.get("applies_to") or {}).get("products") or []) == set(monthly_ids):
             return "ok"
-        await _s(stripe.Coupon.delete, BUNDLE_COUPON)
+        await _s(stripe.Coupon.delete, BUNDLE["coupon"])
     except stripe.error.InvalidRequestError:
         pass
-    await _s(stripe.Coupon.create, id=BUNDLE_COUPON, name=f"{BUNDLE_MIN}+ tools: {BUNDLE_PERCENT}% off monthly", percent_off=BUNDLE_PERCENT,
+    await _s(stripe.Coupon.create, id=BUNDLE["coupon"], name=f"{BUNDLE['min']}+ tools: {BUNDLE['percent']}% off monthly", percent_off=BUNDLE["percent"],
              duration="forever", applies_to={"products": monthly_ids})
     return "created"
 

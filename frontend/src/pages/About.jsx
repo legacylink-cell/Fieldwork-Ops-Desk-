@@ -5,7 +5,7 @@ import { PageHero, PullQuote, SectionHead } from "@/components/site/Bits";
 const FACTS = [
   ["Ex-operators", "Dispatchers, bookkeepers, office managers and a former warehouse lead."],
   ["Small on purpose", "We take on a handful of builds a month so the person you meet is the person doing the work."],
-  ["Tool-agnostic", "QuickBooks or Xero, HubSpot or a spreadsheet. We work with what you have."],
+  ["Works with what you have", "CSV imports from most accounting software, calendar links from Google, Outlook or Apple, and one-way sending to HubSpot or Pipedrive."],
 ];
 
 export default function About() {

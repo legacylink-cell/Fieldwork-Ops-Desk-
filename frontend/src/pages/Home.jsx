@@ -25,7 +25,7 @@ const Hero = () => (
           Your best people are <em className="font-normal">retyping</em> invoices<span className="text-vermilion">.</span>
         </h1>
         <p className="mt-8 max-w-xl text-lg sm:text-xl leading-relaxed text-ink-2 rise d2">
-          Fieldwork finds the hours your team loses to copy-paste, chasing and re-keying, puts a dollar figure on each one, then builds the fixes inside the tools you already use.
+          Fieldwork finds the hours your team loses to copy-paste, chasing and re-keying, puts a dollar figure on each one, then fixes them with ready-made tools you switch on, or a custom project our team builds for you.
         </p>
         <div className="mt-10 flex flex-col sm:flex-row gap-3 rise d3">
           <Link to="/audit" className="btn-accent" data-testid="home-hero-audit-cta">Run the free audit <ArrowRight size={16} /></Link>
@@ -56,7 +56,7 @@ const Benchmarks = () => (
         </div>
       ))}
     </div>
-    <p className="wrap pb-5 -mt-1 font-mono text-[11px] text-ink-3">The share of each task we typically take off a team's plate. These are the same benchmarks the audit uses.</p>
+    <p className="wrap pb-5 -mt-1 font-mono text-[11px] text-ink-3">Planning estimates, not results: the share of each task we assume can be automated. The audit uses the same figures, and your results will vary.</p>
   </section>
 );
 
@@ -84,11 +84,11 @@ const Quote = () => (
       <img src={IMG.dock} width={848} height={1264} loading="lazy" decoding="async" alt="Operations manager on a loading dock" className="photo img-zoom w-full h-full object-cover" />
     </figure>
     <div className="lg:col-span-8 lg:pb-6">
-      <PullQuote cite="Warehouse manager, after his first month">
-        I didn't need a robot. I needed the order sheet to stop being retyped three times before lunch.
+      <PullQuote cite="Our view">
+        Nobody needs a robot. They need the order sheet to stop being retyped three times before lunch.
       </PullQuote>
       <p className="mt-8 max-w-xl text-ink-2 leading-relaxed">
-        Most of what we build is unglamorous: a reminder that goes out on day 7, a form that writes straight into the CRM, a report that's ready on Monday at 8. It's also where the hours are.
+        Most of what we do is unglamorous: an invoice reminder that goes out 7 days after the due date, a website form that drops new leads into your follow-up list, a report that's in your inbox on Monday at 8. It's also where the hours are.
       </p>
     </div>
   </section>

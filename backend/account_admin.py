@@ -102,8 +102,10 @@ async def restore(body: ResetIn):
         try:
             await db[e["coll"]].insert_one(e["doc"])
             n += 1
-        except Exception as ex:  # already back (duplicate key)
-            logger.warning("Restore skipped %s %s: %s", e["coll"], e["doc"].get("_id"), type(ex).__name__)
+        except Exception as ex:  # same _id already back is fine; anything else stays in the trash
+            if not await db[e["coll"]].find_one({"_id": e["doc"]["_id"]}, {"_id": 1}):
+                logger.warning("Restore kept in trash %s %s: %s", e["coll"], e["doc"].get("_id"), type(ex).__name__)
+                continue
         await db.trash.delete_one({"_id": e["_id"]})
     await db.safety_log.insert_one({"at": datetime.now(timezone.utc).isoformat(), "event": "restored_from_trash", "emails": [email], "documents": n})
     return {"ok": True, "restored": "from trash", "documents": n, "has_password": bool(t["doc"].get("password_hash"))}
@@ -132,9 +134,15 @@ async def counts() -> dict:
 async def record_deploy(build: str):
     now = await counts()
     prev = await db.deploy_log.find_one(sort=[("at", -1)])
-    drops = {k: [prev["counts"].get(k, 0), now[k]] for k in WATCH if prev and now[k] < prev["counts"].get(k, 0)}
+    planned = {k: 0 for k in WATCH}
+    if prev:
+        async for e in db.safety_log.find({"at": {"$gte": prev["at"]}, "watch": {"$exists": True}}, {"watch": 1}):
+            for k, v in (e.get("watch") or {}).items():
+                if k in planned:
+                    planned[k] += v or 0
+    drops = {k: [prev["counts"].get(k, 0), now[k]] for k in WATCH if prev and now[k] < prev["counts"].get(k, 0) - planned[k]}
     await db.deploy_log.insert_one({"at": datetime.now(timezone.utc).isoformat(), "build": build, "app_env": env("APP_ENV"),
-                                    "db": env("DB_NAME"), "counts": now, "drops": drops})
+                                    "db": env("DB_NAME"), "counts": now, "drops": drops, "intentional": {k: v for k, v in planned.items() if v}})
     if drops:
         logger.error("DATA SAFETY: counts dropped since the last start: %s", drops)
 

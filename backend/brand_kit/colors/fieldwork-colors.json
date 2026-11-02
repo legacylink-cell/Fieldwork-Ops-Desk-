@@ -1,6 +1,6 @@
 {
-  "note": "CMYK values are converted from screen colours. Ask your printer for a proof.",
-  "colours": [
+  "note": "CMYK values are converted from screen colors. Ask your printer for a proof.",
+  "colors": [
     {
       "name": "Ink",
       "token": "ink",

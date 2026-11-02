@@ -182,7 +182,7 @@ const useDraftTool = (tool) => {
   return { item, setItem, hist, busy, err, setErr, run };
 };
 
-const INTENTS = ["Answer", "Apologise", "Decline politely", "Ask for details"];
+const INTENTS = ["Answer", "Apologize", "Decline politely", "Ask for details"];
 
 export function EmailDrafter() {
   const [email, setEmail] = useState("");

@@ -6,8 +6,8 @@ import { PageHero, SectionHead } from "@/components/site/Bits";
 const PRINCIPLES = [
   ["We price the outcome up front.", "Fixed quotes after the audit. If the scope changes, we tell you before the invoice does."],
   ["If it won't save time, we won't build it.", "Every item on the plan has an hours-per-week figure next to it. No figure, no build."],
-  ["You own everything.", "It's built in your accounts, on your tools, documented. If we part ways, it keeps running."],
-  ["A person answers your email.", "You'll have a named contact who knows your business, not a ticket queue."],
+  ["Custom builds are yours.", "On a done-for-you project, we build in your accounts and document it. If we part ways, it keeps running. Fieldwork tools stop when you cancel them."],
+  ["A person answers your email.", "We're a small team. We read every email and aim to reply within two business days, not through a ticket queue."],
 ];
 
 export default function HowWeWork() {

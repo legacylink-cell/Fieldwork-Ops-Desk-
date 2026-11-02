@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, undash, deep_undash, IS_PROD, env
+from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel, NO_DASH_RULE, US_RULE, us_spelling, undash, deep_undash, IS_PROD, env
 from auth import router as auth_router, require_admin, ensure_auth_indexes
 from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
@@ -48,6 +48,10 @@ from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
 from account_admin import router as account_admin_router, record_deploy, ensure_safety_indexes
 from kpis import router as kpis_router, public as kpis_public, ensure_kpi_indexes
+from crm_import import router as crm_import_router
+from unmatched import admin as unmatched_admin
+from admin_delete import router as admin_delete_router
+from pricing import router as pricing_router, pricing_loop
 from inbound import imap_loop, inbound_status, imap_configured, _poll_and_record
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
@@ -75,13 +79,13 @@ TASK_TYPES = {
     "leads": {"label": "Lead follow-up", "unit": "new leads", "pct": "0.60",
               "basis": "First reply, qualification questions and follow-up nudges can be sent automatically; calls and closing stay human."},
     "invoices": {"label": "Invoicing & payment chasing", "unit": "invoices", "pct": "0.70",
-                 "basis": "Invoice creation from jobs/orders and reminder sequences are rules-based; disputes stay human."},
+                 "basis": "Reminder emails before and after the due date are rules-based; disputes stay human."},
     "support_emails": {"label": "Support email triage & replies", "unit": "support emails", "pct": "0.50",
                        "basis": "Sorting, routing and drafting replies to repeat questions; a person approves anything unusual."},
     "scheduling": {"label": "Scheduling & reminders", "unit": "bookings", "pct": "0.75",
-                   "basis": "Self-serve booking, confirmations and reminders replace most back-and-forth."},
+                   "basis": "Confirmations and reminders replace most back-and-forth; the booking itself stays with you."},
     "data_entry": {"label": "Data entry & re-keying", "unit": "records", "pct": "0.80",
-                   "basis": "Copying data between forms, inboxes, spreadsheets and the CRM is the most automatable work there is."},
+                   "basis": "Turning emails, notes and spreadsheets into clean records is highly repeatable work; a person checks before saving."},
     "reporting": {"label": "Weekly reporting", "unit": "reports", "pct": "0.65",
                   "basis": "Pulling numbers together and formatting them is automated; reading them and deciding stays with you."},
 }
@@ -308,9 +312,24 @@ Hard rules:
 - Never refer to yourself as an AI, a model, an assistant, a bot or software. Never say "As an AI", "language model" or anything similar. Never mention how this text was produced. Write as a person at Fieldwork ("we").
 - Never invent numbers. You may only quote figures that appear in COMPUTED FIGURES, exactly as given. Do not calculate new totals, percentages or prices.
 - No buzzwords: avoid "leverage", "synergy", "revolutionize", "unlock", "supercharge", "AI-powered", "game-changer", "seamless". No emoji. No exclamation marks.
-- Name concrete tools and steps (e.g. "a reminder sequence in QuickBooks", "a shared inbox rule") that fit the tools the business already uses.
+- Recommend only what Fieldwork actually offers (see WHAT FIELDWORK OFFERS). Never say or imply that Fieldwork connects to, syncs with, logs in to or builds inside any other software (for example QuickBooks, Xero, Zoho, Salesforce, Slack, Zapier apps, Google Calendar accounts, Gmail or Outlook mailboxes, job software). You may mention the business's own tools only as a source of CSV exports, calendar links or forwarding rules, as described below.
+- If something needs work beyond the tools, call it a done-for-you project that our team would scope and quote by hand. Do not describe how that project would connect to other software.
 - {NO_DASH_RULE}
-- Reply with a single JSON object and nothing else."""
+- Reply with a single JSON object and nothing else.
+
+WHAT FIELDWORK OFFERS (self-serve tools in the client portal):
+- Website Chatbot: answers website visitors from the pages and FAQs the business gives it, saves name and email as a lead.
+- Email Reply Drafter: drafts a reply in the business's voice from a pasted or forwarded email. The owner sends it.
+- Review Replies: drafts replies to pasted or forwarded review notifications. The owner posts them.
+- Lead Follow-up: sends the business's own 1 to 4 step email sequence to new leads from website forms (a private web address), forwarded lead emails, the chatbot, CSV or by hand. Stops on reply or unsubscribe.
+- Quote Generator: quotes priced only from the business's rate card, sent as a page the customer accepts online, with optional reminders.
+- Client Onboarding Docs: welcome pack and online intake form for new customers.
+- Invoice Chaser: reminder emails before and after the due date for invoices added by hand or imported from CSV. It does not create invoices and does not connect to accounting software.
+- Appointment Reminders: reads a private calendar link (ICS) every 15 minutes or appointments added by hand or CSV, emails reminders with Confirm and Reschedule links. It does not book appointments.
+- CRM Data Entry: turns an email, note or call summary into contact, company, deal and next-step fields, with CSV import, and optional one-way sending to HubSpot or Pipedrive only.
+- Weekly Ops Report: Monday 8am email with last week's numbers from the Fieldwork tools, plus extra numbers from a CSV or published sheet link.
+- Support Triage: sorts and summarizes support email forwarded to a private address, drafts replies, alerts for urgent mail. Nothing is sent without a click.
+Done-for-you projects: custom work our team scopes after the audit and quotes in writing."""
 
 
 def build_prompt(req: AuditRequest, lines: List[dict], site: Website, site_text: str) -> str:
@@ -338,7 +357,7 @@ Return JSON with exactly this shape:
   "summary": "two short paragraphs, max 110 words total, separated by \\n\\n. What you'd fix first and why, referencing what they do.",
   "pull_quote": "one memorable sentence, max 22 words, an operator's observation about their week",
   "opportunities": [
-    {{"task_key": "one of the task_keys above", "title": "max 8 words", "rationale": "max 40 words: why this is worth doing for them", "approach": "max 40 words: how we'd build it with their tools"}}
+    {{"task_key": "one of the task_keys above", "title": "max 8 words", "rationale": "max 40 words: why this is worth doing for them", "approach": "max 40 words: which Fieldwork tool does it and how the business feeds it, or that it would be a done-for-you project"}}
   ],
   "roadmap": {{
     "day_30": [{{"title": "max 8 words", "detail": "max 30 words"}}],
@@ -369,9 +388,9 @@ def scrub(text: Any) -> str:
 
 async def call_model(label: str, system: str, prompt: str, timeout: float) -> dict:
     provider, model_id = MODELS[label]
-    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"audit-{uuid.uuid4()}", system_message=system).with_model(provider, model_id)
+    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"audit-{uuid.uuid4()}", system_message=f"{system}\n{US_RULE}").with_model(provider, model_id)
     raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout)
-    return _extract_json(raw if isinstance(raw, str) else str(raw))
+    return _extract_json(us_spelling(raw if isinstance(raw, str) else str(raw)))
 
 
 def merge_opportunities(data: dict, lines: List[dict]):
@@ -586,6 +605,10 @@ app.include_router(leads_admin)
 app.include_router(account_admin_router)
 app.include_router(kpis_router)
 app.include_router(kpis_public)
+app.include_router(crm_import_router)
+app.include_router(unmatched_admin)
+app.include_router(admin_delete_router)
+app.include_router(pricing_router)
 app.include_router(brand_admin)
 app.include_router(brand_public)
 app.include_router(leads_public)
@@ -756,12 +779,16 @@ SAMPLE_REQUEST = AuditRequest(
 )
 
 
+SAMPLE_VERSION = 2
+
+
 async def seed_sample_report():
+    """Additive: a new sample is written when the audit prompt changes; older samples are kept, the newest is shown."""
     try:
-        doc = await db.reports.find_one({"sample": True}, {"_id": 1})
+        doc = await db.reports.find_one({"sample": True, "sample_version": SAMPLE_VERSION}, {"_id": 1})
         if not doc:
             report = await generate_report(SAMPLE_REQUEST, sample=True)
-            await db.reports.insert_one(report.to_mongo())
+            await db.reports.insert_one({**report.to_mongo(), "sample_version": SAMPLE_VERSION})
             logger.info("Seeded sample report %s", report.id)
             doc = {"_id": report.id}
         if not IS_PROD:
@@ -813,6 +840,7 @@ async def on_startup():
     asyncio.create_task(onb_loop())
     asyncio.create_task(seed_sample_report())
     asyncio.create_task(stripe_bootstrap())
+    asyncio.create_task(pricing_loop())
 
 
 @app.on_event("shutdown")

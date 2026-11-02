@@ -3,7 +3,7 @@ import { http, EMAIL_RE } from "@/lib/api";
 import { PageHero } from "@/components/site/Bits";
 import { BookCall } from "@/components/site/BookCall";
 
-const SUCCESS = "Thanks, a real person will reply within one business day.";
+const SUCCESS = "Thanks, a person on our team will reply, usually within two business days.";
 const EMPTY = { name: "", email: "", company: "", phone: "", message: "" };
 
 const validate = (f) => {
@@ -88,7 +88,7 @@ export default function Contact() {
         <aside className="lg:col-span-4 lg:col-start-9 border-t border-ink pt-6" data-testid="contact-aside">
           <p className="kicker-accent">What happens next</p>
           <ol className="mt-4">
-            {["A real person reads it, usually the same day.", "We reply with two or three questions and a time for a call.", "On the call we look at your numbers together. If we're not a fit, we'll say so."].map((t, i) => (
+            {["A person on our team reads every message.", "We aim to reply within two business days, with two or three questions and a time for a call.", "On the call we look at your numbers together. If we're not a fit, we'll say so."].map((t, i) => (
               <li key={t} className="py-4 border-b border-rule flex gap-4"><span className="figure text-vermilion text-sm">{String(i + 1).padStart(2, "0")}</span><span className="text-ink-2">{t}</span></li>
             ))}
           </ol>
