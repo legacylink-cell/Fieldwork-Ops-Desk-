@@ -7,6 +7,7 @@ import { TrialCta } from "@/components/site/TrialCta";
 import { CatalogGrid } from "@/components/app/Catalog";
 import { usePricingRules, bundleShort } from "@/lib/pricing";
 import { preloaded } from "@/lib/preload";
+import { ProblemTable } from "@/components/site/ProblemTable";
 
 export const useCatalog = () => {
   const [items, setItems] = useState(() => preloaded("/catalog") || null);
@@ -23,6 +24,11 @@ export default function Automations() {
         title={<>The menu. <em className="font-normal">Pick only</em> what you need.</>}
         intro={`Every tool here is built and running today. One setup fee, then monthly, with a rough estimate of the hours it could give back. ${bundleShort(rules)}`}
         aside={<TrialCta testid="automations-trial" className="mt-6" btn="btn-accent" />} />
+      <section className="wrap mb-20 sm:mb-28" data-testid="automations-problems-section">
+        <h2 className="display text-4xl sm:text-5xl font-medium pt-6 rule-ink">Sound familiar?</h2>
+        <p className="mt-4 max-w-2xl text-base sm:text-lg leading-relaxed text-ink-2">Find the sentence you've said this week. That's the tool that fixes it.</p>
+        <ProblemTable prefix="automations" />
+      </section>
       <section className="wrap">
         {items === null ? <p className="kicker min-h-[150vh]">Loading the menu…</p> : <CatalogGrid items={items} />}
       </section>

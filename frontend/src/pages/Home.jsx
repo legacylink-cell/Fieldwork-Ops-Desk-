@@ -7,6 +7,7 @@ import { SectionHead, PullQuote, SampleReportButton } from "@/components/site/Bi
 import { RoiCalculator } from "@/components/site/RoiCalculator";
 import { ContactForm } from "@/components/site/ContactForm";
 import { PhoneLink, EmailLink } from "@/components/site/ContactLinks";
+import { ProblemTable } from "@/components/site/ProblemTable";
 
 const BENCH = [
   ["80%", "of data entry and re-keying"],
@@ -63,9 +64,18 @@ const Benchmarks = () => (
   </section>
 );
 
+const Problems = () => (
+  <section className="wrap mt-24 sm:mt-32" data-testid="home-problems-section">
+    <SectionHead n="01" label="Problems we solve" title="Sound familiar?">
+      Find the sentence you've said this week. That's the tool that fixes it.
+    </SectionHead>
+    <ProblemTable prefix="home" />
+  </section>
+);
+
 const ServiceIndex = () => (
   <section className="wrap mt-24 sm:mt-32" data-testid="home-services">
-    <SectionHead n="01" label="What we do" title={<>Four ways we give a team its week back.</>} />
+    <SectionHead n="02" label="What we do" title={<>Four ways we give a team its week back.</>} />
     <ol className="mt-12 border-t border-rule">
       {SERVICES.map((s, i) => (
         <li key={s.slug}>
@@ -99,7 +109,7 @@ const Quote = () => (
 
 const CalcTeaser = () => (
   <section className="wrap mt-24 sm:mt-32" data-testid="home-roi">
-    <SectionHead n="02" label="Back-of-envelope" title="Run your own numbers.">
+    <SectionHead n="03" label="Back-of-envelope" title="Run your own numbers.">
       Five sliders. No email, no button. Move them and watch the hours and dollars change.
     </SectionHead>
     <div className="mt-12"><RoiCalculator testid="home-roi-calculator" /></div>
@@ -109,7 +119,7 @@ const CalcTeaser = () => (
 
 const Method = () => (
   <section className="wrap mt-24 sm:mt-32" data-testid="home-method">
-    <SectionHead n="03" label="How we work" title="Four steps. No mystery." />
+    <SectionHead n="04" label="How we work" title="Four steps. No mystery." />
     <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-ink">
       {PHASES.map((p, i) => (
         <div key={p.n} className={`pt-6 pb-8 sm:pr-6 ${i ? "lg:pl-6 lg:border-l border-rule" : ""} ${i % 2 ? "sm:pl-6 sm:border-l border-rule" : ""} border-b sm:border-b-0 border-rule`}>
@@ -145,7 +155,7 @@ const Closing = () => (
 
 const HomeContact = () => (
   <section className="wrap mt-24 sm:mt-32" data-testid="home-contact">
-    <SectionHead n="04" label="Contact" title="Tell us what's eating your week.">
+    <SectionHead n="05" label="Contact" title="Tell us what's eating your week.">
       We read every message ourselves and aim to reply within two business days.
     </SectionHead>
     <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
@@ -167,6 +177,7 @@ export default function Home() {
     <div data-testid="home-page">
       <Hero />
       <Benchmarks />
+      <Problems />
       <ServiceIndex />
       <Quote />
       <CalcTeaser />
