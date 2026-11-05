@@ -5,6 +5,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -71,6 +72,11 @@ class LeadIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     company: str = Field(default="", max_length=160)
+    start: bool = True
+
+
+class PlanIn(BaseModel):
+    email: str = Field(max_length=254)
 
 
 class LeadStatusIn(BaseModel):
@@ -83,6 +89,7 @@ class TestOut(BaseModel):
     status: Literal["Sent", "Failed"]
     message_id: Optional[str] = None
     error: Optional[str] = None
+    step: Optional[int] = None
 
 
 class SequenceOut(BaseModel):
@@ -95,6 +102,7 @@ class SequenceOut(BaseModel):
     emails_limit: int
     limit_reached: bool
     leads: int
+    timezone: str = ""
 
 
 class StepStatus(BaseModel):
@@ -119,6 +127,7 @@ class LeadOut(BaseModel):
     status: str
     created_at: str
     steps: List[StepStatus]
+    last_reply: Optional[dict] = None
 
 
 # ---------- helpers ----------
@@ -167,7 +176,41 @@ async def seq_out(seq: dict, user_doc: dict) -> SequenceOut:
     used, cap = await emails_used(user_doc["_id"]), email_limit_for(user_doc)
     return SequenceOut(id=str(seq["_id"]), name=seq["name"], on=bool(seq.get("on")), steps=[StepIn(**s) for s in seq["steps"]],
                        last_test=TestOut(**seq["last_test"]) if seq.get("last_test") else None, emails_used=used, emails_limit=cap,
-                       limit_reached=used >= cap, leads=await db.seq_leads.count_documents({"sequence_id": str(seq["_id"])}))
+                       limit_reached=used >= cap, leads=await db.seq_leads.count_documents({"sequence_id": str(seq["_id"])}),
+                       timezone=str(tz_of(user_doc)))
+
+
+def tz_of(doc: dict) -> ZoneInfo:
+    from business import profile_of
+    try:
+        return ZoneInfo(profile_of(doc).timezone or "America/Chicago")
+    except Exception:
+        return ZoneInfo("America/Chicago")
+
+
+def local_label(t: datetime, tz: ZoneInfo) -> str:
+    lt = t.astimezone(tz)
+    return lt.strftime("%A, %B %-d at %-I:%M %p ") + (lt.tzname() or "")
+
+
+async def plan_for(doc: dict, seq: dict, email: str) -> dict:
+    """What enrolling this email would send and when, in the client's timezone. Writes nothing."""
+    email = email.strip().lower()
+    held = None
+    if not EMAIL_RE.match(email):
+        raise HTTPException(422, DUP)
+    if not seq.get("on"):
+        held = "Your sequence is Off. Turn it On to start follow-ups, or add the lead without follow-ups."
+    elif await db.seq_leads.find_one({"client_id": doc["_id"], "email": email, "status": {"$ne": "Not started"}}, {"_id": 1}):
+        held = "This email is already in your follow-ups, or it unsubscribed or was stopped. It won't be enrolled again."
+    now, t, steps, tz = utcnow(), utcnow(), [], tz_of(doc)
+    for i, s in enumerate(seq["steps"]):
+        t = t + delay_of(s)
+        steps.append({"step": i + 1, "when": "Right away" if t - now < timedelta(minutes=2) else local_label(t, tz)})
+    first = steps[0]["when"]
+    msg = held or (f"First email goes to {email} right away." if first == "Right away" else f"First email goes to {email} on {first}.")
+    return {"held": held, "message": msg, "steps": [] if held else steps, "right_away": not held and first == "Right away",
+            "note": None if held or len(steps) < 2 else "Later emails go out on these times if each one before it sends on time. Any reply stops the rest."}
 
 
 def render(text: str, lead: dict) -> str:
@@ -186,7 +229,7 @@ async def stop_lead(lead_id: str, status: str, reason: str):
     await db.seq_sends.update_many({"lead_id": lead_id, **PENDING}, {"$set": {"status": "Stopped", "error": reason, "stopped_at": utcnow()}})
 
 
-async def enroll(user_doc: dict, seq: dict, name: str, email: str, company: str, source: str) -> dict:
+async def enroll(user_doc: dict, seq: dict, name: str, email: str, company: str, source: str, start: bool = True) -> dict:
     email = email.strip().lower()
     if not EMAIL_RE.match(email):
         raise HTTPException(422, DUP)
@@ -194,18 +237,24 @@ async def enroll(user_doc: dict, seq: dict, name: str, email: str, company: str,
     lead_id = "lead_" + secrets.token_hex(8)
     lead = {"_id": lead_id, "client_id": user_doc["_id"], "sequence_id": str(seq["_id"]), "name": name.strip(),
             "first_name": name.strip().split(" ")[0] if name.strip() else "", "email": email, "company": company.strip(),
-            "source": source, "status": "Active", "unsub_token": secrets.token_urlsafe(24), "created_at": now, "updated_at": now}
+            "source": source, "status": "Active" if start else "Not started", "unsub_token": secrets.token_urlsafe(24), "created_at": now, "updated_at": now}
     try:
         await db.seq_leads.insert_one(lead)
     except DuplicateKeyError:
         raise HTTPException(422, DUP)
+    if start:
+        await queue_steps(lead, seq)
+    return lead
+
+
+async def queue_steps(lead: dict, seq: dict):
+    now = now_iso()
     due, base = [], utcnow()
     for i, step in enumerate(seq["steps"]):
         base = base + delay_of(step)
-        due.append({"_id": f"{lead_id}_s{i}", "client_id": user_doc["_id"], "sequence_id": str(seq["_id"]), "lead_id": lead_id,
+        due.append({"_id": f"{lead['_id']}_s{i}", "client_id": lead["client_id"], "sequence_id": str(seq["_id"]), "lead_id": lead["_id"],
                     "step_index": i, "status": "Scheduled" if i == 0 else "Waiting", "due_at": base, "attempts": 0, "message_id": None, "error": None, "created_at": now})
     await db.seq_sends.insert_many(due)
-    return lead
 
 
 async def auto_enroll(client_id: str, name: str, email: str, source: str = "chatbot"):
@@ -231,13 +280,29 @@ async def lead_out(lead: dict) -> LeadOut:
                                 retrying=s["status"] == "Failed" and s.get("attempts", 0) == 1,
                                 note=RETRYING if st == "Scheduled" and s.get("transient_retries") else None))
     return LeadOut(id=lead["_id"], sequence_id=lead["sequence_id"], name=lead["name"], email=lead["email"], company=lead.get("company", ""),
-                   source=lead["source"], status=lead["status"], created_at=lead["created_at"], steps=steps)
+                   source=lead["source"], status=lead["status"], created_at=lead["created_at"], steps=steps, last_reply=lead.get("last_reply"))
 
 
 # ---------- routes ----------
 @router.get("", response_model=List[SequenceOut])
 async def list_sequences(doc: dict = Depends(followup_client)):
     return [await seq_out(await get_or_create(doc["_id"]), doc)]
+
+
+@router.post("/plan")
+async def enroll_plan(body: PlanIn, doc: dict = Depends(followup_client)):
+    return await plan_for(doc, await get_or_create(doc["_id"]), body.email)
+
+
+SAMPLE_LEAD = {"first_name": "Jordan", "company": "Smith Plumbing"}
+
+
+@router.get("/{sid}/preview")
+async def preview_steps(sid: str, doc: dict = Depends(followup_client)):
+    seq = await owned_sequence(sid, doc["_id"])
+    company = doc.get("company") or doc.get("name") or "our team"
+    return [{"step": i + 1, "subject": render(s["subject"], SAMPLE_LEAD), "html": render_html(render(s["body"], SAMPLE_LEAD), company, f"{APP_URL}/unsubscribe/preview")}
+            for i, s in enumerate(seq["steps"])]
 
 
 @router.get("/{sid}", response_model=SequenceOut)
@@ -275,16 +340,27 @@ async def write_for_me(sid: str, body: WriteIn, doc: dict = Depends(followup_cli
 
 @router.post("/{sid}/test", response_model=SequenceOut)
 async def send_test(sid: str, doc: dict = Depends(followup_client)):
+    return await _send_test(sid, doc, 1)
+
+
+@router.post("/{sid}/test/{n}", response_model=SequenceOut)
+async def send_step_test(sid: str, n: int, doc: dict = Depends(followup_client)):
+    return await _send_test(sid, doc, n)
+
+
+async def _send_test(sid: str, doc: dict, n: int) -> SequenceOut:
     seq = await owned_sequence(sid, doc["_id"])
+    if not 1 <= n <= len(seq["steps"]):
+        raise HTTPException(404, "Step not found")
     if await emails_used(doc["_id"]) >= email_limit_for(doc):
         if in_trial(doc, "lead-follow-up"):
             raise HTTPException(402, cap_msg("lead-follow-up"))
         raise HTTPException(429, LIMIT)
-    step = seq["steps"][0]
+    step = seq["steps"][n - 1]
     me = {"first_name": (doc.get("name") or "").split(" ")[0], "company": doc.get("company", "")}
     company = doc.get("company") or doc.get("name") or "our team"
     html = render_html(render(step["body"], me), company, f"{APP_URL}/unsubscribe/preview")
-    rec = {"at": now_iso(), "to": doc["email"]}
+    rec = {"at": now_iso(), "to": doc["email"], "step": n}
     try:
         mid = await send_email(to=doc["email"], subject=f"[Test] {render(step['subject'], me)}", html=html, reply_to=doc["email"])
         await log_send(doc["_id"], "test", mid, doc["email"])
@@ -309,9 +385,9 @@ async def add_lead(sid: str, body: LeadIn, doc: dict = Depends(followup_client))
     seq = await owned_sequence(sid, doc["_id"])
     if not EMAIL_RE.match(body.email.strip()):
         raise HTTPException(422, DUP)
-    if not seq.get("on"):
+    if body.start and not seq.get("on"):
         raise HTTPException(409, TURN_ON)
-    return await lead_out(await enroll(doc, seq, body.name, body.email, body.company, "manual"))
+    return await lead_out(await enroll(doc, seq, body.name, body.email, body.company, "manual", start=body.start))
 
 
 @leads.get("/{lid}", response_model=LeadOut)
@@ -320,6 +396,23 @@ async def get_lead(lid: str, user: User = Depends(require_client)):
     if not lead:
         raise HTTPException(404, "Not found")
     return await lead_out(lead)
+
+
+@leads.post("/{lid}/start", response_model=LeadOut)
+async def start_lead(lid: str, doc: dict = Depends(followup_client)):
+    """Start follow-ups for a lead that was added without them. The plan is shown to the client first."""
+    lead = await db.seq_leads.find_one({"_id": lid, "client_id": doc["_id"]})
+    if not lead:
+        raise HTTPException(404, "Not found")
+    if lead["status"] != "Not started":
+        raise HTTPException(409, "Follow-ups already started or stopped for this lead.")
+    seq = await owned_sequence(lead["sequence_id"], doc["_id"])
+    if not seq.get("on"):
+        raise HTTPException(409, TURN_ON)
+    res = await db.seq_leads.update_one({"_id": lid, "status": "Not started"}, {"$set": {"status": "Active", "updated_at": now_iso()}})
+    if res.modified_count:
+        await queue_steps(lead, seq)
+    return await lead_out(await db.seq_leads.find_one({"_id": lid}))
 
 
 @leads.post("/{lid}/status", response_model=LeadOut)
@@ -374,9 +467,15 @@ async def deliver(send: dict):
     step = seq["steps"][send["step_index"]]
     company = user.get("company") or user.get("name") or "our team"
     html = render_html(render(step["body"], lead), company, f"{APP_URL}/unsubscribe/{lead['unsub_token']}")
+    tag = lead.get("reply_tag")
+    if not tag:
+        tag = secrets.token_hex(8)
+        await db.seq_leads.update_one({"_id": lead["_id"]}, {"$set": {"reply_tag": tag}})
+    from connect import address
     attempts = send.get("attempts", 0) + 1
     try:
-        mid = await send_email(to=lead["email"], subject=render(step["subject"], lead), html=html, reply_to=user["email"],
+        # Replies come back through our inbox so the sequence stops; the client gets every reply forwarded.
+        mid = await send_email(to=lead["email"], subject=render(step["subject"], lead), html=html, reply_to=address("followup", tag),
                                idempotency_key=f"{send['_id']}-{attempts}")
     except MailError as e:
         tries = send.get("transient_retries", 0)
@@ -402,6 +501,27 @@ async def deliver(send: dict):
     await db.seq_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {"status": "Sent", "sent_at": sent_at, "message_id": mid, "attempts": attempts, "error": None, "last_transient_error": None}})
     await log_send(send["client_id"], "sequence", mid, lead["email"])
     await release_next(lead, seq, send["step_index"], sent_at)
+
+
+async def handle_reply(tag: str, m: dict) -> dict:
+    """A lead replied to a follow-up: stop the rest of their sequence, keep the reply, and forward it to the client."""
+    from replies import first_time, reply_of, tell_client
+    lead = await db.seq_leads.find_one({"reply_tag": tag})
+    if not lead:
+        return {"action": "ignored", "reason": "unknown follow-up"}
+    if not await first_time("seq_replies", m["message_id"], lead_id=lead["_id"], client_id=lead["client_id"]):
+        return {"action": "duplicate"}
+    reply = reply_of(m)
+    await db.seq_leads.update_one({"_id": lead["_id"]}, {"$set": {"last_reply": reply, "updated_at": now_iso()}})
+    if lead["status"] == "Active":
+        await stop_lead(lead["_id"], "Replied", "Lead replied")
+    doc = await db.users.find_one({"_id": lead["client_id"]})
+    who = lead.get("name") or lead["email"]
+    await tell_client(doc, reply, kind="lead_reply", who=who, path="/portal/tools/follow-ups", button="Open your follow-ups",
+                      notice=f"{who} replied to your follow-up. Their remaining emails are stopped.",
+                      intro=f"{who} ({reply['from']}) replied to your follow-up email. We stopped the rest of their sequence. "
+                            "Reply to this email to answer them directly.")
+    return {"action": "followup_reply", "client_id": doc["_id"], "lead_id": lead["_id"]}
 
 
 async def release_next(lead: dict, seq: dict, index: int, done_at: datetime):
@@ -494,6 +614,7 @@ async def ensure_sequence_indexes():
     await db.seq_leads.create_index([("client_id", 1), ("email", 1)], unique=True)
     await db.seq_leads.create_index("unsub_token", unique=True)
     await db.seq_leads.create_index("sequence_id")
+    await db.seq_leads.create_index("reply_tag", sparse=True)
     await db.seq_sends.create_index([("lead_id", 1), ("step_index", 1)], unique=True)
     await db.seq_sends.create_index([("status", 1), ("due_at", 1)])
     await db.email_log.create_index([("client_id", 1), ("month", 1)])

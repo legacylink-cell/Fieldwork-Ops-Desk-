@@ -1,0 +1,31 @@
+{
+  "summary": "Phase 25 ask-before-sending and reply-stop testing on maya's account, run one test at a time. Backend: a new TA suite test_phase25_ta_confirm.py passed 9/9, covering sequences plan, add lead with start true and false, sequence-leads start, preview, test/{n}, appointments plan, add with remind, import preview and import with remind, appointment plan and resume. The existing test_phase25_reply_stop.py was rerun and passed 18/18. Frontend: all requested flows work at 1920px and 390px. Follow-ups: with the sequence Off, the add confirm says it is Off and offers only 'Add without follow-ups' and Cancel. With it On, the confirm says 'First email goes to ... CST' and lists each step; Start makes an Active lead; Add without makes a 'Not started' lead whose Start button shows a confirm and then starts it; Cancel creates nothing. Previews: 2 steps, the iframe opens, and 'Send me a test' shows an honest Resend 422 toast for maya's demo address. Mark replied and Stop work, and step times show CST. Lead connector: the auto-enroll label is correct, and 'Enroll in follow-ups' opens the confirm before enrolling (New to Enrolled). Appointments: the add confirm says 'First reminder goes to ... (1 day before)'; Schedule vs Save without both work; the 'Saved without reminders' label and appt-resume show a confirm and then schedule 24h and 2h. CSV import confirm summary is correct (2 ready, 1 will get reminders, 1 no email, 1 skipped, first reminder date) and nothing is saved before you confirm. Calendar connect shows the one-time confirm with 'Connect and send reminders' and Cancel; an invalid link then shows the not-a-feed error. FAQ answers match how the app behaves, and there are no em or en dashes. 390px: no horizontal scroll on either page. No blocking bugs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Appointments Feed", "issue": "After Connect and send reminders fails (not-a-feed error), the appt-feed-confirm panel stays open under the error. It should close or reset on error.", "selector": "[data-testid='appt-feed-confirm']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/portal/appointments", "issues": ["The add form Start field uses the browser's native datetime-local picker, not the shadcn calendar", "Times are formatted differently: row times show '10:00 a.m. CST' but the confirm and reminder history show '10:00 AM CST'", "Seed appointment Sam Patel (today at 9:00 a.m., already started) still appears under 'Upcoming appointments' with a SCHEDULED pill"]},
+      {"screen": "/portal/tools/follow-ups Preview and test", "issues": ["The last test status line doesn't say which step was tested (last_test.step is stored but not shown)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase25_ta_confirm.py", "/app/backend/tests/test_phase25_reply_stop.py", "/app/test_reports/pytest/p25_ta.xml"],
+  "action_items": [
+    "Optional: close or reset the appt-feed-confirm panel when the feed connect fails",
+    "Optional: use one time format across the appointment rows and the confirms",
+    "Optional: hide appointments that have already started from 'Upcoming appointments', or mark them as such",
+    "Optional: show the step number in followups-test-status"
+  ],
+  "critical_code_review_comments": [
+    "There is no API endpoint to delete seq_leads or inbound_leads, so test cleanup needed a DB delete by id. A client also can't remove a lead added by mistake (only Stop).",
+    "Feed.connect re-uses the local ack state: once ack is true, pressing Connect again skips the confirm. This is fine because the user has already been asked."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase25_ta_confirm.py"],
+  "success_rate": {"backend": "100% (27/27 run: 9 TA + 18 existing)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None kept. Created TEST_P25 leads (lead_a5e746fb11b296d4, lead_b3f2bd4142f91722, lead_24d6da5a416d2109, plus pytest leads), inbound lead il_3491f667982dad17, and TEST_P25 appointments. All were deleted by id (appointments through the API; seq_leads, seq_sends and inbound_leads through the DB by id). No follow-up emails were sent (leads were stopped before the 5-minute step 1). Maya's sequence was restored to Off, and feed_ack is still false.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Maya's sequence has 2 steps (5 minutes, 2 days); keep it Off. Leads have no delete API, so clean up by id in Mongo (seq_leads, seq_sends by lead_id, inbound_leads). Test sends to maya's address fail with Resend 422, which is expected. Use the connect web_url from GET /api/portal/connect to create inbound leads. Run tests one at a time on maya."
+}

@@ -6,6 +6,7 @@ import { http, errText } from "@/lib/api";
 import { Block, Pill, Empty, statusLabel } from "@/components/app/Ui";
 import { ToolGate } from "@/components/app/ToolGate";
 import { TrialMeters } from "@/components/app/Trial";
+import { ConfirmPlan } from "@/components/app/ChaserSafety";
 
 const NOT_FEED = "That link isn't a calendar feed. Use your calendar's private iCal address.";
 
@@ -24,10 +25,13 @@ const Feed = ({ s, reload }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [help, setHelp] = useState(false);
+  const [ack, setAck] = useState(false);
   const connect = async (e) => {
-    e.preventDefault(); setErr(""); setBusy(true);
-    try { const { data } = await http.post("/portal/appointments/feed", { url, keyword: kw }); toast(data.message); setUrl(""); reload(); }
-    catch (e2) { const m = errText(e2); setErr(m); if (m === NOT_FEED) setHelp(true); } finally { setBusy(false); }
+    e.preventDefault(); setErr("");
+    if (!s.feed_ack && !ack) { setAck(true); return; }
+    setBusy(true);
+    try { const { data } = await http.post("/portal/appointments/feed", { url, keyword: kw, confirm: true }); toast(data.message); setUrl(""); setAck(false); reload(); }
+    catch (e2) { const m = errText(e2); setErr(m); setAck(false); if (m === NOT_FEED) setHelp(true); } finally { setBusy(false); }
   };
   const sync = async () => {
     setBusy(true);
@@ -52,6 +56,8 @@ const Feed = ({ s, reload }) => {
         <div className="md:col-span-2"><button disabled={busy} className="btn-accent w-full" data-testid="appt-feed-connect">{busy ? "Checking…" : "Connect"}</button></div>
       </form>
       {err && <p className="err" data-testid="appt-feed-error">{err}</p>}
+      {ack && <ConfirmPlan plan={{ message: "Reminders will go out automatically for new events in this calendar, at the times set under Reminder email. You won't be asked for each event. A customer reply pauses that appointment's reminders.", steps: [] }}
+        testid="appt-feed-confirm" startLabel="Connect and send reminders" onStart={() => connect({ preventDefault() {} })} onCancel={() => setAck(false)} />}
       <button onClick={() => setHelp(!help)} className="mt-3 text-sm underline underline-offset-4" data-testid="appt-feed-help-toggle">Where do I find this link?</button>
       {help && <Help />}
       <p className="mt-3 font-mono text-xs text-ink-2">We read it every 15 minutes. All-day and declined events are skipped. Times use your business timezone ({s.timezone}).</p>
@@ -78,29 +84,42 @@ const AddEmail = ({ a, reload }) => {
 
 const hrs = (m) => (m % 60 === 0 ? `${m / 60}h` : `${m}m`);
 
-const Row = ({ a, reload, open, setOpen }) => {
+const Row = ({ a, reload, open, setOpen, tz }) => {
+  const [plan, setPlan] = useState(null);
+  const at = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz || undefined, timeZoneName: tz ? "short" : undefined });
   const cancel = async () => { try { await http.post(`/portal/appointments/${a.id}/cancel`); reload(); } catch (e) { toast(errText(e)); } };
   const del = async () => { await http.delete(`/portal/appointments/${a.id}`); reload(); };
+  const ask = async () => { try { setPlan((await http.get(`/portal/appointments/${a.id}/plan`)).data); } catch (e) { toast(errText(e)); } };
+  const resume = async () => { try { await http.post(`/portal/appointments/${a.id}/resume`); setPlan(null); toast("Reminders scheduled."); reload(); } catch (e) { toast(errText(e)); } };
   return (
     <li className="border-b border-rule" data-testid={`appt-row-${a.id}`}>
       <button onClick={() => setOpen(open ? null : a.id)} className="w-full py-3 grid grid-cols-12 gap-3 items-center text-left hover:bg-sheet">
         <span className="col-span-12 sm:col-span-4 font-mono text-xs" data-testid={`appt-row-time-${a.id}`}>{a.start_local}</span>
         <span className="col-span-7 sm:col-span-4" data-testid={`appt-row-name-${a.id}`}>{a.customer_name}{a.title && a.title !== a.customer_name ? <span className="text-ink-2 text-sm"> · {a.title}</span> : ""}</span>
-        <span className="col-span-5 sm:col-span-4 text-right"><Pill status={a.status} testid={`appt-row-status-${a.id}`} /></span>
+        <span className="col-span-5 sm:col-span-4 text-right"><Pill status={new Date(a.start) <= new Date() && ["Scheduled", "Reminded"].includes(a.status) ? "Past" : a.status} testid={`appt-row-status-${a.id}`} /></span>
       </button>
-      <div className="pb-3 -mt-1">{a.customer_email ? <span className="text-sm text-ink-2" data-testid={`appt-row-email-${a.id}`}>{a.customer_email}</span> : a.status !== "Cancelled" && <AddEmail a={a} reload={reload} />}</div>
+      <div className="pb-3 -mt-1">{a.customer_email ? <span className="text-sm text-ink-2" data-testid={`appt-row-email-${a.id}`}>{a.customer_email}</span> : a.status !== "Cancelled" && <AddEmail a={a} reload={reload} />}
+        {a.pause_reason && a.status !== "Cancelled" && <span className="ml-3 font-mono text-xs text-vermilion" data-testid={`appt-row-paused-${a.id}`}>{a.pause_reason}</span>}</div>
       {open && (
         <div className="pb-5" data-testid={`appt-detail-${a.id}`}>
           <p className="text-sm text-ink-2">{a.duration_min} min{a.location ? ` · ${a.location}` : ""}{a.notes ? ` · ${a.notes}` : ""} · from {a.source === "feed" ? "your calendar" : a.source === "csv" ? "CSV import" : "added by hand"}</p>
+          {a.last_reply && (
+            <div className="mt-3 border-l-2 border-vermilion pl-3" data-testid={`appt-reply-${a.id}`}>
+              <p className="kicker">Reply from {a.last_reply.from} · {at(a.last_reply.at)}</p>
+              <p className="mt-1 text-sm whitespace-pre-line break-words">{a.last_reply.text || "(no text)"}</p>
+            </div>
+          )}
           <ol className="mt-3 flex flex-wrap gap-2" data-testid={`appt-history-${a.id}`}>
             {a.reminders.length ? a.reminders.map((r) => (
-              <li key={r.offset} className="border border-rule px-2 py-1 font-mono text-xs" title={r.error || ""}>{hrs(r.offset)} before: {r.status}{r.sent_at ? ` ${new Date(r.sent_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : r.due_at ? ` ${new Date(r.due_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}{r.error && r.status !== "Sent" ? ` (${statusLabel(r.error)})` : ""}</li>
+              <li key={r.offset} className="border border-rule px-2 py-1 font-mono text-xs" title={r.error || ""}>{hrs(r.offset)} before: {r.status}{r.sent_at ? ` ${at(r.sent_at)}` : r.due_at ? ` ${at(r.due_at)}` : ""}{r.error && r.status !== "Sent" ? ` (${statusLabel(r.error)})` : ""}</li>
             )) : <li className="font-mono text-xs text-ink-2">No reminders scheduled</li>}
           </ol>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex flex-wrap gap-3">
+            {a.pause_reason && a.status !== "Cancelled" && <button onClick={ask} className="btn-ink !py-2" data-testid={`appt-resume-${a.id}`}>Schedule reminders</button>}
             {a.status !== "Cancelled" && <button onClick={cancel} className="btn-line !py-2" data-testid={`appt-cancel-${a.id}`}>Cancel appointment</button>}
             <button onClick={del} className="text-sm underline underline-offset-4 text-vermilion" data-testid={`appt-delete-${a.id}`}>Delete</button>
           </div>
+          {plan && <ConfirmPlan plan={plan} testid={`appt-resume-confirm-${a.id}`} startLabel="Schedule reminders" onStart={plan.count ? resume : null} onCancel={() => setPlan(null)} />}
         </div>
       )}
     </li>
@@ -111,11 +130,17 @@ const AddAppt = ({ onDone }) => {
   const blank = { customer_name: "", customer_email: "", start: "", duration_min: 30, location: "", notes: "" };
   const [f, setF] = useState(blank);
   const [err, setErr] = useState("");
+  const [plan, setPlan] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const go = async (e) => {
     e.preventDefault(); setErr("");
-    try { await http.post("/portal/appointments", { ...f, duration_min: Number(f.duration_min) }); setF(blank); onDone(); toast("Appointment added. Reminders are scheduled."); }
-    catch (e2) { setErr(errText(e2)); }
+    try { setPlan((await http.post("/portal/appointments/plan", { start: f.start, customer_email: f.customer_email })).data); } catch (e2) { setErr(errText(e2)); }
+  };
+  const save = async (remind) => {
+    try {
+      await http.post("/portal/appointments", { ...f, duration_min: Number(f.duration_min), remind }); setF(blank); setPlan(null); onDone();
+      toast(remind ? "Appointment added. Reminders are scheduled." : "Appointment saved without reminders.");
+    } catch (e2) { setErr(errText(e2)); setPlan(null); }
   };
   const fields = [["customer_name", "Customer name", "text", true], ["customer_email", "Customer email", "email", false], ["start", "Start (your business time)", "datetime-local", true],
     ["duration_min", "Minutes", "number", true], ["location", "Location", "text", false], ["notes", "Notes", "text", false]];
@@ -125,7 +150,9 @@ const AddAppt = ({ onDone }) => {
         <div key={k}><label className="label" htmlFor={`ap-${k}`}>{l}</label>
           <input id={`ap-${k}`} type={t} required={r} min={t === "number" ? 5 : undefined} className="field !text-base" value={f[k]} onChange={set(k)} data-testid={`appt-add-${k}`} /></div>
       ))}
-      <div className="md:col-span-3"><button className="btn-accent" data-testid="appt-add-submit">Add appointment</button>{err && <p className="err" data-testid="appt-add-error">{err}</p>}</div>
+      <div className="md:col-span-3"><button className="btn-accent" data-testid="appt-add-submit">Add appointment</button>{err && <p className="err" data-testid="appt-add-error">{err}</p>}
+        {plan && <ConfirmPlan plan={plan} testid="appt-add-confirm" startLabel="Schedule reminders" saveLabel="Save without reminders"
+          onStart={plan.count ? () => save(true) : null} onSave={() => save(false)} onCancel={() => setPlan(null)} />}</div>
     </form>
   );
 };
@@ -134,11 +161,16 @@ const ImportCsv = ({ onDone }) => {
   const ref = useRef(null);
   const [rep, setRep] = useState(null);
   const [err, setErr] = useState("");
+  const [pre, setPre] = useState(null);
   const go = async (file) => {
-    setErr(""); setRep(null);
+    setErr(""); setRep(null); setPre(null);
     if (!file) return;
-    try { const { data } = await http.post("/portal/appointments/import", { csv: await file.text() }); setRep(data); onDone(); }
+    try { const text = await file.text(); const { data } = await http.post("/portal/appointments/import/preview", { csv: text }); setPre({ ...data, text }); }
     catch (e) { setErr(errText(e)); } finally { ref.current.value = ""; }
+  };
+  const run = async (remind) => {
+    try { const { data } = await http.post("/portal/appointments/import", { csv: pre.text, remind }); setRep(data); setPre(null); onDone(); }
+    catch (e) { setErr(errText(e)); setPre(null); }
   };
   return (
     <div data-testid="appt-import">
@@ -146,6 +178,8 @@ const ImportCsv = ({ onDone }) => {
       <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => go(e.target.files[0])} data-testid="appt-import-input" />
       <button onClick={() => ref.current.click()} className="btn-line mt-4" data-testid="appt-import-button"><Upload size={15} /> Import a CSV</button>
       {err && <p className="err" data-testid="appt-import-error">{err}</p>}
+      {pre && <ConfirmPlan plan={{ message: pre.summary + (pre.first ? ` The first reminder goes out on ${pre.first}.` : ""), steps: [] }} testid="appt-import-confirm"
+        startLabel="Schedule reminders" saveLabel="Save without reminders" onStart={pre.ready ? () => run(true) : null} onSave={pre.ready ? () => run(false) : null} onCancel={() => setPre(null)} />}
       {rep && <div className="mt-4 border border-ink p-4" data-testid="appt-import-report"><p className="display text-2xl" data-testid="appt-import-summary">{rep.summary}</p>
         {rep.reasons.length > 0 && <ul className="mt-2 text-sm">{rep.reasons.map((r) => <li key={r.row}>Row {r.row}: {r.reason}</li>)}</ul>}</div>}
     </div>
@@ -207,7 +241,7 @@ function ApptInner() {
       <Block n="01" title="Your calendar" testid="appt-calendar">{s ? <Feed s={s} reload={load} /> : <p className="kicker">Loading…</p>}</Block>
       <Block n="02" title="Upcoming appointments" testid="appt-list">
         {!rows ? <p className="kicker">Loading…</p> : !rows.length ? <Empty testid="appt-empty">No upcoming appointments. Connect your calendar or add one below.</Empty> : (
-          <ul className="border-t border-ink">{rows.map((a) => <Row key={a.id} a={a} reload={load} open={open === a.id} setOpen={setOpen} />)}</ul>
+          <ul className="border-t border-ink">{rows.map((a) => <Row key={a.id} a={a} reload={load} open={open === a.id} setOpen={setOpen} tz={s?.timezone} />)}</ul>
         )}
       </Block>
       <Block n="03" title="Add an appointment" testid="appt-add"><AddAppt onDone={load} /><div className="mt-10"><ImportCsv onDone={load} /></div></Block>

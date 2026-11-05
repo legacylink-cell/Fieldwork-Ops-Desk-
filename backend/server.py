@@ -324,11 +324,11 @@ WHAT FIELDWORK OFFERS (self-serve tools in the client portal):
 - Website Chatbot: answers website visitors from the pages and FAQs the business gives it, saves name and email as a lead.
 - Email Reply Drafter: drafts a reply in the business's voice from a pasted or forwarded email. The owner sends it.
 - Review Replies: drafts replies to pasted or forwarded review notifications. The owner posts them.
-- Lead Follow-up: sends the business's own 1 to 4 step email sequence to new leads from website forms (a private web address), forwarded lead emails, the chatbot, CSV or by hand. Stops on reply or unsubscribe.
+- Lead Follow-up: sends the business's own 1 to 4 step email sequence to new leads from website forms (a private web address), forwarded lead emails, the chatbot, CSV or by hand. A lead's reply stops the rest automatically and is forwarded to the business; unsubscribes stop it too.
 - Quote Generator: quotes priced only from the business's rate card, sent as a page the customer accepts online, with optional reminders.
 - Client Onboarding Docs: welcome pack and online intake form for new customers.
 - Invoice Chaser: reminder emails before and after the due date for invoices added by hand or imported from CSV. It does not create invoices and does not connect to accounting software.
-- Appointment Reminders: reads a private calendar link (ICS) every 15 minutes or appointments added by hand or CSV, emails reminders with Confirm and Reschedule links. It does not book appointments.
+- Appointment Reminders: reads a private calendar link (ICS) every 15 minutes or appointments added by hand or CSV, emails reminders with Confirm and Reschedule links. A customer reply pauses that appointment's reminders. It does not book appointments.
 - CRM Data Entry: turns an email, note or call summary into contact, company, deal and next-step fields, with CSV import, and optional one-way sending to HubSpot or Pipedrive only.
 - Weekly Ops Report: Monday 8am email with last week's numbers from the Fieldwork tools, plus extra numbers from a CSV or published sheet link.
 - Support Triage: sorts and summarizes support email forwarded to a private address, drafts replies, alerts for urgent mail. Nothing is sent without a click.

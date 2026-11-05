@@ -112,7 +112,8 @@ async def remove_logo(user: User = Depends(require_client)):
     return profile_of(await db.users.find_one({"_id": user.id}))
 
 
-def customer_email(prof: ProfileOut, heading: str, paras: list, button: Optional[tuple] = None, footer_link: Optional[tuple] = None) -> tuple:
+def customer_email(prof: ProfileOut, heading: str, paras: list, button: Optional[tuple] = None, footer_link: Optional[tuple] = None,
+                   unsub: Optional[str] = None) -> tuple:
     """Client-branded email to the client's own customer: their logo, color and name; a small Fieldwork credit only."""
     from html import escape as e
     logo = (f'<img src="{e(prof.logo_url, quote=True)}" alt="{e(prof.business_name, quote=True)}" style="max-height:48px;max-width:200px;height:auto;display:block">'
@@ -131,10 +132,11 @@ def customer_email(prof: ProfileOut, heading: str, paras: list, button: Optional
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-top:4px solid {prof.brand_color}">
 <tr><td style="padding:24px 28px 8px 28px">{logo}</td></tr>
 <tr><td style="padding:12px 28px 8px 28px;font-family:Georgia,serif;color:#141312"><h1 style="margin:0 0 16px 0;font-weight:400;font-size:26px;line-height:1.2">{e(heading)}</h1>{body}{btn}</td></tr>
-<tr><td style="padding:14px 28px 20px 28px;border-top:1px solid #E6E1D8;font-family:Arial,sans-serif;font-size:12px;color:#5C564E">{contact}<br><span style="color:#9A938A">Sent with Fieldwork</span></td></tr>
+<tr><td style="padding:14px 28px 20px 28px;border-top:1px solid #E6E1D8;font-family:Arial,sans-serif;font-size:12px;color:#5C564E">{contact}<br>{f'<a href="{e(unsub, quote=True)}" style="color:#5C564E">Stop these reminders</a><br>' if unsub else ""}<span style="color:#9A938A">Sent with Fieldwork</span></td></tr>
 </table></td></tr></table>"""
     text = "\n\n".join([heading, *paras] + ([f"{button[0]}: {button[1]}"] if button else [])
-                       + ([f"{footer_link[0]} {footer_link[1]}: {footer_link[2]}"] if footer_link else []) + [contact.replace(" &middot; ", " | ")])
+                       + ([f"{footer_link[0]} {footer_link[1]}: {footer_link[2]}"] if footer_link else []) + [contact.replace(" &middot; ", " | ")]
+                       + ([f"Stop these reminders: {unsub}"] if unsub else []))
     return html, text
 
 

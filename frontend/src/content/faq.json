@@ -350,8 +350,10 @@
   "lead-follow-up": {
    "q": "Lead Follow-up: what does it do and how do I connect it?",
    "a": [
-    "What it does: sends your own 1 to 4 step email sequence to new leads, and stops for anyone who replies or unsubscribes.",
+    "What it does: sends your own 1 to 4 step email sequence to new leads. A lead's reply stops the rest of their emails automatically, and so does an unsubscribe or a bounce.",
     "How you connect it: leads come in from your private lead web address (website forms or Webhooks by Zapier), your lead email address, your website chatbot, a CSV import or by hand. You can choose to enroll new leads automatically and send them to HubSpot or Pipedrive if you've connected one. People who unsubscribed or were stopped are never enrolled again.",
+    "Nothing sends by surprise: when you add a lead by hand or press Enroll in follow-ups, we show when the first email goes out and you choose Start follow-ups or Add without follow-ups. With Enroll new leads automatically switched on, new leads from your chatbot, lead web address, lead email and CSV imports start on their own. You can preview every email and send any step to yourself as a test.",
+    "When a lead replies, we forward the reply to your inbox so you can answer by replying, show it in your portal and send you a notice. Out-of-office and other automatic replies are ignored. Mark replied is still there for replies that reach you another way.",
     "What you still do: write or approve the emails, turn the sequence on, and talk to the leads who reply.",
     "Trial: {cap:lead-follow-up}. Paid: {limit:lead-follow-up}. {price:lead-follow-up}."
    ]
@@ -377,9 +379,11 @@
   "invoice-chaser": {
    "q": "Invoice Chaser: what does it do and how do I connect it?",
    "a": [
-    "What it does: emails each customer polite reminders before and after an invoice is due, and shows what's overdue at a glance.",
+    "What it does: emails each customer polite reminders before and after an invoice is due, at the hour you pick in your own time zone, and shows what's overdue at a glance.",
+    "Nothing sends until you confirm: when you add or import invoices we show when the first reminder goes out (or that it goes right away if the invoice is already overdue), and you can save without chasing. You can preview every email and send yourself a test.",
+    "It pauses by itself when a customer replies (we forward the reply to you), when an email bounces, or when a customer clicks the unsubscribe link in the email. Pause all chasing stops everything until you resume.",
     "How you connect it: add unpaid invoices by hand or import them from a CSV. It doesn't connect to QuickBooks or Xero.",
-    "What you still do: mark invoices paid so the reminders stop, and handle any dispute yourself.",
+    "What you still do: mark invoices paid so the reminders stop, answer replies, and handle any dispute yourself.",
     "Trial: {cap:invoice-chaser}. Paid: {limit:invoice-chaser}. {price:invoice-chaser}."
    ]
   },
@@ -388,6 +392,8 @@
    "a": [
     "What it does: emails each customer a reminder before their appointment with Confirm and Reschedule links, and shows you who confirmed.",
     "How you connect it: paste your calendar's private link, or add appointments yourself. Appointments without a customer email get no reminder.",
+    "Before reminders are scheduled for an appointment you add by hand or by CSV, we show when they go out, and you choose Schedule reminders or Save without reminders. Reminder times that have already passed are skipped. When you connect a calendar link, you confirm once that reminders go out automatically for new events.",
+    "If a customer replies to a reminder, the rest of that appointment's reminders pause. We forward the reply to your inbox, show it in your portal and send you a notice. Automatic replies are ignored, and a bounced email stops that appointment's reminders.",
     "What you still do: arrange a new time when someone asks to reschedule.",
     "Trial: {cap:appointment-reminders}. Paid: {limit:appointment-reminders}. {price:appointment-reminders}."
    ]

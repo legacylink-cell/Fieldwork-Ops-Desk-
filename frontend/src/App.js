@@ -56,6 +56,7 @@ const PortalQuotes = named(() => import("@/pages/Quotes"), "PortalQuotes");
 const QuotePublic = lazy(() => import("@/pages/QuotePublic"));
 const PortalChaser = named(() => import("@/pages/Chaser"), "PortalChaser");
 const InvoicePaid = lazy(() => import("@/pages/InvoicePaid"));
+const StopReminders = lazy(() => import("@/pages/StopReminders"));
 const PortalOnboarding = named(() => import("@/pages/Onboarding"), "PortalOnboarding");
 const OnboardingPublic = lazy(() => import("@/pages/OnboardingPublic"));
 const PortalAppointments = named(() => import("@/pages/Appointments"), "PortalAppointments");
@@ -84,6 +85,7 @@ function AppRoutes() {
     <Routes>
       <Route path="q/:token" element={<QuotePublic />} />
       <Route path="invoice-paid/:token" element={<InvoicePaid />} />
+      <Route path="stop-reminders/:token" element={<StopReminders />} />
       <Route path="onboard/:token" element={<OnboardingPublic />} />
       <Route path="appt/:token/:action?" element={<ApptPublic />} />
       <Route element={<Layout />}>

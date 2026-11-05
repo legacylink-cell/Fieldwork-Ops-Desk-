@@ -5,7 +5,8 @@ import logging
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone, timedelta, date
+from datetime import datetime, timezone, timedelta, date, time as dtime
+from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional, Literal
 
@@ -61,6 +62,7 @@ class InvoiceIn(BaseModel):
     issue_date: date
     due_date: date
     pay_link: str = Field(default="", max_length=1000)
+    chase: bool = True
 
 
 class InvoiceOut(BaseModel):
@@ -80,6 +82,9 @@ class InvoiceOut(BaseModel):
     claimed_at: Optional[str] = None
     steps: List[dict] = []
     created_at: str
+    pause_reason: Optional[str] = None
+    last_reply: Optional[dict] = None
+    unsubscribed: bool = False
 
 
 class Step(BaseModel):
@@ -90,6 +95,7 @@ class Step(BaseModel):
 class SettingsIn(BaseModel):
     schedule: List[int] = Field(min_length=1, max_length=8)
     steps: List[Step] = Field(min_length=1, max_length=8)
+    send_hour: Optional[int] = Field(default=None, ge=0, le=23)
 
 
 class StatusIn(BaseModel):
@@ -98,6 +104,7 @@ class StatusIn(BaseModel):
 
 class CsvIn(BaseModel):
     csv: str = Field(min_length=1, max_length=2_000_000)
+    chase: bool = True
 
 
 # ---------- helpers ----------
@@ -121,6 +128,10 @@ async def settings_of(cid: str) -> dict:
     return s or {"schedule": SCHEDULE, "steps": DEFAULT_STEPS, "written": False}
 
 
+async def is_unsub(cid: str, email: str) -> bool:
+    return bool(await db.inv_unsubs.find_one({"_id": f"{cid}:{email.lower()}"}))
+
+
 async def inv_out(inv: dict) -> InvoiceOut:
     sends = await db.inv_sends.find({"invoice_id": inv["_id"]}).sort("step_index", 1).to_list(20)
     steps = [{"step": s["step_index"] + 1, "status": s["status"], "due_at": s["due_at"].isoformat() if s.get("due_at") else None,
@@ -128,7 +139,8 @@ async def inv_out(inv: dict) -> InvoiceOut:
     return InvoiceOut(id=inv["_id"], customer_name=inv["customer_name"], customer_email=inv["customer_email"], invoice_number=inv["invoice_number"],
                       amount=inv["amount"], currency=inv["currency"], issue_date=inv["issue_date"], due_date=inv["due_date"], pay_link=inv.get("pay_link", ""),
                       status=shown_status(inv), days_overdue=days_overdue(inv), has_pdf=bool(inv.get("pdf")), paid_at=inv.get("paid_at"),
-                      claimed_at=inv.get("claimed_at"), steps=steps, created_at=inv["created_at"])
+                      claimed_at=inv.get("claimed_at"), steps=steps, created_at=inv["created_at"], pause_reason=inv.get("pause_reason"),
+                      last_reply=inv.get("last_reply"), unsubscribed=await is_unsub(inv["client_id"], inv["customer_email"]))
 
 
 async def owned(iid: str, cid: str) -> dict:
@@ -138,30 +150,73 @@ async def owned(iid: str, cid: str) -> dict:
     return inv
 
 
-def planned(inv: dict, offset: int, index: int, doc: dict) -> datetime:
+DEFAULT_HOUR = 10
+
+
+def tz_of(doc: dict) -> ZoneInfo:
+    try:
+        return ZoneInfo(profile_of(doc).timezone or "America/Chicago")
+    except Exception:
+        return ZoneInfo("America/Chicago")
+
+
+def planned(inv: dict, offset: int, index: int, doc: dict, hour: int = DEFAULT_HOUR) -> datetime:
+    """Reminder time: the step's day at the client's send hour in the client's own timezone."""
     if doc.get("test_timing"):
         return datetime.now(timezone.utc) + index * test_unit(doc)
-    due = datetime.combine(date.fromisoformat(inv["due_date"]), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=15)
-    return due + timedelta(days=offset)
+    day = date.fromisoformat(inv["due_date"]) + timedelta(days=offset)
+    return datetime.combine(day, dtime(hour), tzinfo=tz_of(doc)).astimezone(timezone.utc)
+
+
+def aware(t):
+    return t if t is None or t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+async def build_plan(inv: dict, doc: dict, st: dict, done: set, legacy: dict) -> list:
+    """[(step_index, when, skipped)]. Past steps are skipped except the latest, which goes now. Legacy queued times never move earlier."""
+    now = datetime.now(timezone.utc)
+    hour = st.get("send_hour", DEFAULT_HOUR)
+    todo = [(i, off) for i, off in enumerate(st["schedule"][:len(st["steps"])]) if i not in done]
+    times = {i: max(planned(inv, off, k, doc, hour), legacy.get(i) or planned(inv, off, k, doc, hour)) for k, (i, off) in enumerate(todo)}
+    past = [i for i, _ in todo if times[i] <= now]
+    return [(i, max(times[i], now), i in past and i != past[-1]) for i, _ in todo]
+
+
+def when_label(t: datetime, doc: dict) -> str:
+    lt = t.astimezone(tz_of(doc))
+    return lt.strftime("%A, %B %-d at %-I:%M %p ") + (lt.tzname() or "")
+
+
+async def plan_for(inv: dict, doc: dict) -> dict:
+    """What starting (or resuming) chasing would send, without scheduling anything."""
+    st = await settings_of(inv["client_id"])
+    done = {s["step_index"] for s in await db.inv_sends.find({"invoice_id": inv.get("_id"), "status": {"$in": ["Sent", "Failed", "Bounced"]}}).to_list(20)} if inv.get("_id") else set()
+    rows = [r for r in await build_plan(inv, doc, st, done, {}) if not r[2]]
+    now = datetime.now(timezone.utc) + timedelta(minutes=1)
+    if not rows:
+        return {"right_away": False, "message": "Every reminder step for this invoice has already passed or been sent, so nothing will go out.", "steps": [], "count": 0}
+    right = rows[0][1] <= now
+    first = "right away, because it's already overdue" if right else f"on {when_label(rows[0][1], doc)}"
+    msg = f"First reminder goes to {inv['customer_email']} {first}."
+    steps = [{"step": i + 1, "when": "Right away" if t <= now else when_label(t, doc)} for i, t, _ in rows]
+    return {"right_away": right, "message": msg, "steps": steps, "count": len(rows)}
 
 
 async def schedule(inv: dict, doc: dict):
     """(Re)build pending steps. Past steps are skipped except the latest one, which goes out now. Step N waits for N-1."""
+    legacy = {s["step_index"]: aware(s.get("planned_at")) for s in await db.inv_sends.find(
+        {"invoice_id": inv["_id"], "status": {"$in": list(LIVE)}, "local": {"$ne": True}}).to_list(20) if s.get("planned_at")}
     await db.inv_sends.delete_many({"invoice_id": inv["_id"], "status": {"$in": list(LIVE) + ["Stopped", "Skipped"]}})
     done = {s["step_index"] for s in await db.inv_sends.find({"invoice_id": inv["_id"]}).to_list(20)}
     st = await settings_of(inv["client_id"])
-    now = datetime.now(timezone.utc)
-    todo = [(i, off) for i, off in enumerate(st["schedule"][:len(st["steps"])]) if i not in done]
-    times = {i: planned(inv, off, k, doc) for k, (i, off) in enumerate(todo)}
-    past = [i for i, _ in todo if times[i] <= now]
     first = True
-    for i, _ in todo:
-        if i in past and i != past[-1]:
+    for i, when, skipped in await build_plan(inv, doc, st, done, legacy):
+        if skipped:
             await db.inv_sends.insert_one({"_id": uuid.uuid4().hex, "client_id": inv["client_id"], "invoice_id": inv["_id"], "step_index": i,
                                            "status": "Skipped", "error": "Already past when scheduled"})
             continue
         await db.inv_sends.insert_one({"_id": uuid.uuid4().hex, "client_id": inv["client_id"], "invoice_id": inv["_id"], "step_index": i,
-                                       "planned_at": max(times[i], now), "due_at": max(times[i], now) if first else None,
+                                       "planned_at": when, "due_at": when if first else None, "local": True,
                                        "status": "Scheduled" if first else "Waiting", "attempts": 0})
         first = False
 
@@ -177,14 +232,26 @@ def render(text: str, inv: dict, link: str) -> str:
 
 
 # ---------- invoices CRUD ----------
+async def hold_reason(doc: dict, email: str, chase: bool) -> Optional[str]:
+    if await is_unsub(doc["_id"], email):
+        return "Customer unsubscribed"
+    if (await settings_of(doc["_id"])).get("paused_all"):
+        return "All chasing is paused"
+    return None if chase else "Saved without chasing"
+
+
 async def _create(doc: dict, body: InvoiceIn) -> dict:
-    inv = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], **body.model_dump(), "issue_date": body.issue_date.isoformat(),
+    inv = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], **body.model_dump(exclude={"chase"}), "issue_date": body.issue_date.isoformat(),
            "due_date": body.due_date.isoformat(), "customer_email": body.customer_email.strip().lower(), "invoice_number": body.invoice_number.strip(),
            "amount": float(Decimal(str(body.amount)).quantize(CENT, rounding=ROUND_HALF_UP)), "status": "Open",
            "claim_token": secrets.token_urlsafe(24), "created_at": now_iso()}
+    why = await hold_reason(doc, inv["customer_email"], body.chase)
+    if why:
+        inv.update(status="Paused", pause_reason=why)
     await db.chase_invoices.insert_one(inv)
     await record_usage(doc, "invoice-chaser")
-    await schedule(inv, doc)
+    if not why:
+        await schedule(inv, doc)
     return inv
 
 
@@ -227,8 +294,8 @@ def _date(s: str) -> date:
     raise ValueError
 
 
-@router.post("/import")
-async def import_csv(body: CsvIn, doc: dict = Depends(inv_client)):
+async def _parse_csv(body: CsvIn, doc: dict):
+    """Valid rows as (row number, InvoiceIn), plus skipped rows and the column mapping. Nothing is saved."""
     rows = list(csv.reader(io.StringIO(body.csv.lstrip("\ufeff"))))
     if len(rows) < 2:
         raise HTTPException(422, "The CSV needs a header row and at least one invoice")
@@ -240,7 +307,7 @@ async def import_csv(body: CsvIn, doc: dict = Depends(inv_client)):
     prof = profile_of(doc)
     room = await _trial_room(doc)
     seen = {i["invoice_number"] for i in await db.chase_invoices.find({"client_id": doc["_id"]}, {"invoice_number": 1}).to_list(5000)}
-    imported, skipped = 0, []
+    good, skipped = [], []
     for n, r in enumerate(rows[1:501], start=2):
         if not any(c.strip() for c in r):
             continue
@@ -261,32 +328,60 @@ async def import_csv(body: CsvIn, doc: dict = Depends(inv_client)):
             body_in = InvoiceIn(customer_name=get("customer_name") or "Customer", customer_email=get("customer_email"), invoice_number=num,
                                 amount=amt, currency=cur if cur in ("USD", "CAD", "AUD", "NZD", "EUR", "GBP") else prof.currency,
                                 issue_date=issue, due_date=due, pay_link=get("pay_link") if get("pay_link").startswith("http") else "")
-            if room is not None and imported >= room:
+            if room is not None and len(good) >= room:
                 raise ValueError("Free trial allowance reached")
-            await _create(doc, body_in)
+            good.append((n, body_in))
             seen.add(num)
-            imported += 1
         except ValueError as e:
             msg = str(e) if str(e) in (MSG_DUP, MSG_BAD_EMAIL, "Invalid date", "Free trial allowance reached") else "Invalid amount or missing data"
             skipped.append({"row": n, "invoice_number": num, "reason": msg})
         except Exception:
             skipped.append({"row": n, "invoice_number": num, "reason": "Invalid amount or missing data"})
-    return {"imported": imported, "skipped": len(skipped), "summary": f"Imported {imported}, skipped {len(skipped)}", "reasons": skipped,
-            "mapping": {f: (rows[0][i] if i is not None else None) for f, i in mapping.items()}}
+    return good, skipped, {f: (rows[0][i] if i is not None else None) for f, i in mapping.items()}
+
+
+@router.post("/import/preview")
+async def import_preview(body: CsvIn, doc: dict = Depends(inv_client)):
+    good, skipped, mapping = await _parse_csv(body, doc)
+    right = later = held = 0
+    for _, b in good:
+        if await hold_reason(doc, b.customer_email.strip().lower(), True):
+            held += 1
+            continue
+        p = await plan_for({"client_id": doc["_id"], "due_date": b.due_date.isoformat(), "customer_email": b.customer_email}, doc)
+        right, later = right + (1 if p["right_away"] else 0), later + (0 if p["right_away"] or not p["count"] else 1)
+    parts = [f"{len(good)} invoice{'s' if len(good) != 1 else ''} ready to import", f"{right} would get a reminder right away", f"{later} later"]
+    if held:
+        parts.append(f"{held} stay paused (unsubscribed customer or chasing paused)")
+    return {"ready": len(good), "right_away": right, "later": later, "held": held, "skipped": len(skipped), "reasons": skipped, "mapping": mapping,
+            "summary": ", ".join(parts) + (f". {len(skipped)} row{'s' if len(skipped) != 1 else ''} will be skipped." if skipped else ".")}
+
+
+@router.post("/import")
+async def import_csv(body: CsvIn, doc: dict = Depends(inv_client)):
+    good, skipped, mapping = await _parse_csv(body, doc)
+    for _, b in good:
+        b.chase = body.chase
+        await _create(doc, b)
+    imported = len(good)
+    return {"imported": imported, "skipped": len(skipped), "summary": f"Imported {imported}, skipped {len(skipped)}", "reasons": skipped, "mapping": mapping}
 
 
 @router.get("/settings")
 async def get_settings(doc: dict = Depends(inv_client)):
     s = await settings_of(doc["_id"])
-    return {"schedule": s["schedule"], "steps": s["steps"], "written": s.get("written", False), "placeholders": PLACEHOLDERS}
+    return {"schedule": s["schedule"], "steps": s["steps"], "written": s.get("written", False), "placeholders": PLACEHOLDERS,
+            "send_hour": s.get("send_hour", DEFAULT_HOUR), "timezone": profile_of(doc).timezone, "paused_all": bool(s.get("paused_all"))}
 
 
 @router.put("/settings")
 async def put_settings(body: SettingsIn, doc: dict = Depends(inv_client)):
     if len(body.schedule) != len(body.steps) or body.schedule != sorted(body.schedule) or any(not -60 <= d <= 365 for d in body.schedule):
         raise HTTPException(422, "Give each step a day offset, in order, between 60 days before and 365 days after the due date")
-    await db.inv_settings.update_one({"_id": doc["_id"]}, {"$set": {"schedule": body.schedule, "steps": [undash_step(s.model_dump()) for s in body.steps],
-                                                                     "updated_at": now_iso()}}, upsert=True)
+    upd = {"schedule": body.schedule, "steps": [undash_step(s.model_dump()) for s in body.steps], "updated_at": now_iso()}
+    if body.send_hour is not None:
+        upd["send_hour"] = body.send_hour
+    await db.inv_settings.update_one({"_id": doc["_id"]}, {"$set": upd}, upsert=True)
     async for inv in db.chase_invoices.find({"client_id": doc["_id"], "status": "Open"}):
         await schedule(inv, doc)
     return await get_settings(doc)
@@ -355,6 +450,123 @@ async def dashboard(doc: dict = Depends(inv_client)):
             "currency": profile_of(doc).currency}
 
 
+class PlanIn(BaseModel):
+    customer_email: str = Field(max_length=254)
+    due_date: date
+
+
+@router.post("/plan")
+async def new_plan(body: PlanIn, doc: dict = Depends(inv_client)):
+    email = body.customer_email.strip().lower()
+    why = await hold_reason(doc, email, True)
+    p = await plan_for({"client_id": doc["_id"], "due_date": body.due_date.isoformat(), "customer_email": email}, doc)
+    return {**p, "held": why, "message": f"{why}: this invoice will be saved as Paused and nothing will be sent." if why else p["message"]}
+
+
+@router.post("/pause-all")
+async def pause_all(doc: dict = Depends(inv_client)):
+    await db.inv_settings.update_one({"_id": doc["_id"]}, {"$set": {"paused_all": True, "updated_at": now_iso()},
+                                                          "$setOnInsert": {"schedule": SCHEDULE, "steps": DEFAULT_STEPS}}, upsert=True)
+    n = 0
+    async for inv in db.chase_invoices.find({"client_id": doc["_id"], "status": "Open"}):
+        await db.chase_invoices.update_one({"_id": inv["_id"]}, {"$set": {"status": "Paused", "pause_reason": "All chasing is paused", "updated_at": now_iso()}})
+        await stop(inv["_id"], "All chasing is paused")
+        n += 1
+    return {"paused": n}
+
+
+async def _resumable(doc: dict) -> list:
+    return [i async for i in db.chase_invoices.find({"client_id": doc["_id"], "status": "Paused", "pause_reason": "All chasing is paused"})
+            if not await is_unsub(doc["_id"], i["customer_email"])]
+
+
+@router.get("/resume-all/plan")
+async def resume_all_plan(doc: dict = Depends(inv_client)):
+    invs = await _resumable(doc)
+    plans = [await plan_for(i, doc) for i in invs]
+    right = sum(1 for p in plans if p["right_away"])
+    later = sum(1 for p in plans if not p["right_away"] and p["count"])
+    if not invs:
+        msg = "No invoices are waiting to resume. Turning chasing back on only affects new invoices."
+    else:
+        msg = (f"{len(invs)} invoice{'s' if len(invs) != 1 else ''} will start chasing again: "
+               f"{right} {'gets' if right == 1 else 'get'} a reminder right away, {later} later.")
+    return {"count": len(invs), "right_away": right, "later": later, "message": msg}
+
+
+@router.post("/resume-all")
+async def resume_all(doc: dict = Depends(inv_client)):
+    await db.inv_settings.update_one({"_id": doc["_id"]}, {"$set": {"paused_all": False, "updated_at": now_iso()}})
+    invs = await _resumable(doc)
+    for inv in invs:
+        await db.chase_invoices.update_one({"_id": inv["_id"]}, {"$set": {"status": "Open", "pause_reason": None, "updated_at": now_iso()}})
+        await schedule({**inv, "status": "Open"}, doc)
+    return {"resumed": len(invs)}
+
+
+SAMPLE = {"customer_name": "Jordan Smith", "invoice_number": "INV-1042", "amount": 1250.0, "currency": "USD", "claim_token": "sample", "reply_tag": "sample"}
+
+
+def build_email(inv: dict, step: dict, prof, unsub_url: Optional[str]) -> tuple:
+    """(subject, html, text): exactly what the customer receives for this step."""
+    pay = inv.get("pay_link") or ""
+    body_txt = step["body"] if pay else "\n".join(ln for ln in step["body"].split("\n") if "{pay_link}" not in ln)
+    paras = [p.strip() for p in render(body_txt, inv, pay).split("\n\n") if p.strip()]
+    if inv.get("pdf"):
+        paras.append(f"Your invoice: {PUBLIC_BASE}/api/public/invoices/{inv['claim_token']}/pdf")
+    subject = render(step["subject"], inv, pay)
+    html, text = customer_email(prof, subject, paras, ("Pay now", pay) if pay else None,
+                                ("Already paid?", "Let us know", f"{PUBLIC_BASE}/invoice-paid/{inv['claim_token']}"), unsub=unsub_url)
+    return subject, html, text
+
+
+def _sample(i: int, st: dict) -> dict:
+    off = st["schedule"][i] if i < len(st["schedule"]) else 0
+    return {**SAMPLE, "due_date": (today() - timedelta(days=off)).isoformat(), "pay_link": "https://pay.example.com/inv-1042"}
+
+
+@router.get("/settings/preview")
+async def settings_preview(doc: dict = Depends(inv_client)):
+    st = await settings_of(doc["_id"])
+    prof = profile_of(doc)
+    out = []
+    for i, step in enumerate(st["steps"]):
+        subject, html, _ = build_email(_sample(i, st), step, prof, f"{PUBLIC_BASE}/stop-reminders/sample")
+        out.append({"step": i + 1, "subject": subject, "html": html, "to": "Jordan Smith (sample customer)"})
+    return out
+
+
+@router.post("/settings/test/{step}")
+async def settings_test(step: int, doc: dict = Depends(inv_client)):
+    st = await settings_of(doc["_id"])
+    if not 1 <= step <= len(st["steps"]):
+        raise HTTPException(404, "Step not found")
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    if await db.inv_tests.count_documents({"client_id": doc["_id"], "at": {"$gte": since}}) >= 20:
+        raise HTTPException(429, "That's 20 test emails today. Try again tomorrow.")
+    prof = profile_of(doc)
+    subject, html, text = build_email(_sample(step - 1, st), st["steps"][step - 1], prof, f"{PUBLIC_BASE}/stop-reminders/sample")
+    to = doc["email"]
+    try:
+        await send_email(to=to, subject=f"[Test] {subject}", html=html, text=text, reply_to=to, from_name=prof.business_name)
+    except MailError as e:
+        if getattr(e, "transient", False):
+            raise HTTPException(429, "Sending is busy right now. Try the test again in a minute.", headers={"Retry-After": "60"})
+        raise HTTPException(422, f"We couldn't deliver the test to your account email, {to}. If that address is wrong, reply to any Fieldwork email or use the Contact page and we'll update it.")
+    await db.inv_tests.insert_one({"_id": uuid.uuid4().hex, "client_id": doc["_id"], "step": step, "at": now_iso()})
+    return {"sent_to": to, "message": f"Test of step {step} sent to {to}. It doesn't count toward your reminders."}
+
+
+@router.get("/{iid}/plan")
+async def resume_plan(iid: str, doc: dict = Depends(inv_client)):
+    inv = await owned(iid, doc["_id"])
+    why = await hold_reason(doc, inv["customer_email"], True)
+    if why:
+        fix = "Resume all chasing first." if why == "All chasing is paused" else "Reminders can't be turned back on for this email address."
+        return {"right_away": False, "count": 0, "steps": [], "held": why, "message": f"{why}. {fix}"}
+    return {**await plan_for(inv, doc), "held": None}
+
+
 @router.get("/{iid}", response_model=InvoiceOut)
 async def get_invoice(iid: str, doc: dict = Depends(inv_client)):
     return await inv_out(await owned(iid, doc["_id"]))
@@ -364,7 +576,13 @@ async def get_invoice(iid: str, doc: dict = Depends(inv_client)):
 async def set_status(iid: str, body: StatusIn, doc: dict = Depends(inv_client)):
     inv = await owned(iid, doc["_id"])
     new = {"paid": "Paid", "pause": "Paused", "dispute": "Disputed", "resume": "Open", "reopen": "Open"}[body.action]
-    upd = {"status": new, "updated_at": now_iso()}
+    if new == "Open":
+        why = await hold_reason(doc, inv["customer_email"], True)
+        if why == "Customer unsubscribed":
+            raise HTTPException(409, "This customer unsubscribed from reminders, so chasing can't be turned back on for their email address.")
+        if why:
+            raise HTTPException(409, "All chasing is paused. Use Resume all chasing first.")
+    upd = {"status": new, "updated_at": now_iso(), "pause_reason": "Paused by you" if new == "Paused" else None}
     if new == "Paid":
         upd["paid_at"] = now_iso()
     await db.chase_invoices.update_one({"_id": iid}, {"$set": upd})
@@ -435,6 +653,51 @@ async def claim_paid(token: str, response: Response):
     return {"message": f"Thanks for letting us know. We've told {prof.business_name} and paused reminders while they check.", "business": prof.business_name}
 
 
+@public.post("/{token}/unsubscribe")
+async def unsubscribe(token: str, response: Response):
+    inv = await by_token(token)
+    response.headers.update(NOINDEX)
+    cid, email = inv["client_id"], inv["customer_email"]
+    doc = await db.users.find_one({"_id": cid})
+    prof = profile_of(doc)
+    if not await is_unsub(cid, email):
+        await db.inv_unsubs.insert_one({"_id": f"{cid}:{email}", "client_id": cid, "email": email, "invoice_id": inv["_id"], "at": now_iso()})
+        n = 0
+        async for i in db.chase_invoices.find({"client_id": cid, "customer_email": email, "status": {"$in": ["Open", "Paused", "Claimed", "Disputed"]}}):
+            upd = {"pause_reason": "Customer unsubscribed", "updated_at": now_iso()}
+            if i["status"] == "Open":
+                upd["status"] = "Paused"
+            await db.chase_invoices.update_one({"_id": i["_id"]}, {"$set": upd})
+            await stop(i["_id"], "Customer unsubscribed")
+            n += 1
+        _spawn(notify(doc, "invoice_unsubscribed", f"{inv['customer_name']} ({email}) unsubscribed from payment reminders. Reminders to this address have stopped on "
+                      f"{n} invoice{'s' if n != 1 else ''}. Contact them directly if anything is still owed.",
+                      f"/portal/chaser?open={inv['_id']}", f"{inv['customer_name']} unsubscribed from reminders"))
+    return {"message": f"You won't get any more payment reminders from {prof.business_name}.", "business": prof.business_name}
+
+
+async def handle_reply(tag: str, m: dict) -> dict:
+    """A customer replied to a reminder: pause that invoice, show the reply, and forward it to the client."""
+    inv = await db.chase_invoices.find_one({"reply_tag": tag})
+    if not inv:
+        return {"action": "ignored", "reason": "unknown reminder"}
+    from replies import first_time, reply_of, tell_client
+    if not await first_time("inv_replies", m["message_id"], invoice_id=inv["_id"], client_id=inv["client_id"]):
+        return {"action": "duplicate"}
+    reply = reply_of(m)
+    upd = {"last_reply": reply, "updated_at": now_iso()}
+    if inv["status"] == "Open":
+        upd.update(status="Paused", pause_reason="Customer replied")
+    await db.chase_invoices.update_one({"_id": inv["_id"]}, {"$set": upd})
+    await stop(inv["_id"], "Customer replied")
+    doc = await db.users.find_one({"_id": inv["client_id"]})
+    await tell_client(doc, reply, kind="invoice_reply", who=inv["customer_name"], path=f"/portal/chaser?open={inv['_id']}", button="Open the invoice",
+                      notice=f"{inv['customer_name']} replied about invoice {inv['invoice_number']}. Reminders are paused.",
+                      intro=f"{inv['customer_name']} ({reply['from']}) replied to a payment reminder for invoice {inv['invoice_number']}. "
+                            "We paused reminders for this invoice. Reply to this email to answer them directly, and resume chasing in your portal when you're ready.")
+    return {"action": "chaser_reply", "client_id": doc["_id"], "invoice_id": inv["_id"]}
+
+
 # ---------- sending (shares the follow-up scheduler's pacing and cooldown) ----------
 def due_q(now):
     return {"$or": [{"status": "Scheduled", "due_at": {"$lte": now}},
@@ -464,20 +727,21 @@ async def deliver_one(send: dict):
     if send["step_index"] >= len(st["steps"]):
         await db.inv_sends.update_one({"_id": send["_id"]}, {"$set": {"status": "Stopped", "error": "Step removed"}})
         return
+    if st.get("paused_all") or await is_unsub(inv["client_id"], inv["customer_email"]):
+        await db.inv_sends.update_one({"_id": send["_id"]}, {"$set": {"status": "Stopped", "error": "Paused"}})
+        return
     prof = profile_of(doc)
-    step = st["steps"][send["step_index"]]
-    pay = inv.get("pay_link") or ""
-    link = pay
-    body_txt = step["body"] if pay else "\n".join(ln for ln in step["body"].split("\n") if "{pay_link}" not in ln)
-    paras = [p.strip() for p in render(body_txt, inv, link).split("\n\n") if p.strip()]
-    if inv.get("pdf"):
-        paras.append(f"Your invoice: {PUBLIC_BASE}/api/public/invoices/{inv['claim_token']}/pdf")
-    html, text = customer_email(prof, render(step["subject"], inv, link), paras, ("Pay now", pay) if pay else None,
-                                ("Already paid?", "Let us know", f"{PUBLIC_BASE}/invoice-paid/{inv['claim_token']}"))
+    tag = inv.get("reply_tag")
+    if not tag:
+        tag = secrets.token_hex(8)
+        await db.chase_invoices.update_one({"_id": inv["_id"]}, {"$set": {"reply_tag": tag}})
+    from connect import address
+    subject, html, text = build_email(inv, st["steps"][send["step_index"]], prof, f"{PUBLIC_BASE}/stop-reminders/{inv['claim_token']}")
     attempts = send.get("attempts", 0) + 1
     try:
-        mid = await send_email(to=inv["customer_email"], subject=render(step["subject"], inv, link), html=html, text=text,
-                               reply_to=prof.email or doc["email"], from_name=prof.business_name, idempotency_key=f"inv-{send['_id']}-{attempts}")
+        # Replies come back through our inbox so chasing pauses; the client still gets every reply forwarded.
+        mid = await send_email(to=inv["customer_email"], subject=subject, html=html, text=text,
+                               reply_to=address("chaser", tag), from_name=prof.business_name, idempotency_key=f"inv-{send['_id']}-{attempts}")
     except MailError as e:
         if e.retry_at:
             await db.inv_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {"status": "Scheduled", "due_at": e.retry_at, "error": str(e)}})
@@ -525,3 +789,5 @@ async def ensure_invoice_indexes():
     await db.chase_invoices.create_index("claim_token", unique=True)
     await db.inv_sends.create_index([("invoice_id", 1), ("step_index", 1)], unique=True)
     await db.inv_sends.create_index([("status", 1), ("due_at", 1)])
+    await db.chase_invoices.create_index("reply_tag", sparse=True)
+    await db.inv_unsubs.create_index("client_id")

@@ -55,6 +55,7 @@ class SettingsIn(BaseModel):
 class FeedIn(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
     keyword: str = Field(default="", max_length=80)
+    confirm: bool = False
 
 
 class ApptIn(BaseModel):
@@ -64,6 +65,12 @@ class ApptIn(BaseModel):
     duration_min: int = Field(default=30, ge=5, le=1440)
     location: str = Field(default="", max_length=300)
     notes: str = Field(default="", max_length=2000)
+    remind: bool = True
+
+
+class PlanIn(BaseModel):
+    customer_email: str = Field(default="", max_length=254)
+    start: str = Field(min_length=10, max_length=40)
 
 
 class EmailIn(BaseModel):
@@ -72,6 +79,7 @@ class EmailIn(BaseModel):
 
 class CsvIn(BaseModel):
     csv: str = Field(min_length=1, max_length=2_000_000)
+    remind: bool = True
 
 
 class ApptOut(BaseModel):
@@ -87,6 +95,8 @@ class ApptOut(BaseModel):
     notes: str
     status: str
     reminders: List[dict] = []
+    pause_reason: Optional[str] = None
+    last_reply: Optional[dict] = None
 
 
 # ---------- helpers ----------
@@ -115,7 +125,7 @@ async def settings_of(cid: str) -> dict:
     return {"offsets": s.get("offsets") or DEFAULT_OFFSETS, "subject": s.get("subject") or DEFAULT_SUBJECT, "body": s.get("body") or DEFAULT_BODY,
             "booking_link": s.get("booking_link", ""), "keyword": s.get("keyword", ""), "feed_url": s.get("feed_url", ""),
             "feed_status": s.get("feed_status", ""), "feed_message": s.get("feed_message", ""), "last_sync": s.get("last_sync"),
-            "written": s.get("written", False)}
+            "written": s.get("written", False), "feed_ack": bool(s.get("feed_ack_at"))}
 
 
 def mask_url(u: str) -> str:
@@ -129,7 +139,7 @@ async def appt_out(a: dict, doc: dict) -> ApptOut:
             "sent_at": aware(s["sent_at"]).isoformat() if s.get("sent_at") else None, "error": s.get("error")} for s in sends]
     return ApptOut(id=a["_id"], source=a["source"], customer_name=a["customer_name"], customer_email=a.get("customer_email", ""), title=a.get("title", ""),
                    start=aware(a["start"]).isoformat(), start_local=f"{d}, {t}", duration_min=a.get("duration_min", 30), location=a.get("location", ""),
-                   notes=a.get("notes", ""), status=a["status"], reminders=rem)
+                   notes=a.get("notes", ""), status=a["status"], reminders=rem, pause_reason=a.get("pause_reason"), last_reply=a.get("last_reply"))
 
 
 async def owned(aid: str, cid: str) -> dict:
@@ -145,6 +155,8 @@ async def stop(aid: str, why: str):
 
 async def schedule(a: dict, doc: dict):
     """(Re)build pending reminders. Reminders whose time has passed are skipped; nothing is sent for past appointments."""
+    if a.get("pause_reason"):
+        return
     await db.appt_sends.delete_many({"appt_id": a["_id"], "status": {"$in": ["Scheduled", "Stopped", "Skipped"]}})
     if a["status"] not in SENDABLE or not a.get("customer_email"):
         return
@@ -190,9 +202,40 @@ def clean_email(e: str) -> str:
     return e
 
 
-async def _insert(doc: dict, source: str, **f) -> dict:
+def when_label(t: datetime, doc: dict) -> str:
+    lt = aware(t).astimezone(tz_of(doc))
+    return lt.strftime("%A, %B %-d at %-I:%M %p").replace("AM", "a.m.").replace("PM", "p.m.") + f" {lt.tzname() or ''}".rstrip()
+
+
+def ago(m: int) -> str:
+    return f"{m // 1440} day" + ("s" if m // 1440 != 1 else "") if m % 1440 == 0 else f"{m // 60} hour" + ("s" if m // 60 != 1 else "") if m % 60 == 0 else f"{m} minutes"
+
+
+async def plan_for(doc: dict, start: datetime, email: str) -> dict:
+    """Which reminders would go out for this appointment and when, in the business timezone. Writes nothing."""
+    st = await settings_of(doc["_id"])
+    now = utcnow()
+    steps, skipped = [], []
+    for off in sorted(set(st["offsets"]), reverse=True):
+        real = start - timedelta(minutes=off)
+        (skipped if real <= now else steps).append({"label": f"{ago(off)} before", "before": ago(off), "when": None if real <= now else when_label(real, doc)})
+    if not email:
+        msg = "There's no customer email, so no reminders go out until you add one."
+    elif not steps:
+        msg = "Every reminder time for this appointment has already passed, so no reminder will go out."
+    else:
+        first = steps[0]
+        msg = f"First reminder goes to {email} on {first['when']} ({first['before']} before)."
+    if email and skipped:
+        msg += " " + ", ".join(s["before"] for s in skipped) + " reminder" + ("s are" if len(skipped) > 1 else " is") + " already past and will be skipped."
+    return {"message": msg, "steps": steps if email else [], "count": len(steps) if email else 0}
+
+
+async def _insert(doc: dict, source: str, remind: bool = True, **f) -> dict:
     a = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], "source": source, "status": "Scheduled", "token": secrets.token_urlsafe(24),
          "created_at": now_iso(), "title": "", "location": "", "notes": "", "duration_min": 30, **f}
+    if not remind:
+        a["pause_reason"] = "Saved without reminders"
     await db.appointments.insert_one(a)
     await schedule(a, doc)
     return a
@@ -367,7 +410,8 @@ async def connect_feed(body: FeedIn, doc: dict = Depends(appt_client)):
         await fetch_ics(url)
     except Exception:
         raise HTTPException(422, MSG_NOT_FEED)
-    await db.appt_settings.update_one({"_id": doc["_id"]}, {"$set": {"feed_url": url, "keyword": body.keyword.strip()}}, upsert=True)
+    await db.appt_settings.update_one({"_id": doc["_id"]}, {"$set": {"feed_url": url, "keyword": body.keyword.strip(),
+                                                                      **({"feed_ack_at": now_iso()} if body.confirm else {})}}, upsert=True)
     return await sync_feed(doc)
 
 
@@ -411,12 +455,20 @@ async def list_appts(doc: dict = Depends(appt_client)):
     return [await appt_out(a, doc) for a in rows]
 
 
+@router.post("/plan")
+async def new_plan(body: PlanIn, doc: dict = Depends(appt_client)):
+    start = parse_local(body.start, doc)
+    if start <= utcnow():
+        raise HTTPException(422, "That time has already passed.")
+    return await plan_for(doc, start, clean_email(body.customer_email))
+
+
 @router.post("", response_model=ApptOut, status_code=201)
 async def add_appt(body: ApptIn, doc: dict = Depends(appt_client)):
     start = parse_local(body.start, doc)
     if start <= utcnow():
         raise HTTPException(422, "That time has already passed.")
-    a = await _insert(doc, "manual", customer_name=body.customer_name.strip(), customer_email=clean_email(body.customer_email), start=start,
+    a = await _insert(doc, "manual", remind=body.remind, customer_name=body.customer_name.strip(), customer_email=clean_email(body.customer_email), start=start,
                       duration_min=body.duration_min, location=body.location.strip(), notes=body.notes.strip())
     return await appt_out(a, doc)
 
@@ -426,8 +478,7 @@ ALIASES = {"customer_name": ["customer_name", "name", "customer", "client", "pat
            "duration_min": ["duration", "duration_min", "minutes", "length"], "location": ["location", "where", "address"], "notes": ["notes", "note", "details"]}
 
 
-@router.post("/import")
-async def import_csv(body: CsvIn, doc: dict = Depends(appt_client)):
+def _parse_csv(body: CsvIn, doc: dict) -> tuple:
     rows = list(csv.reader(io.StringIO(body.csv.strip().lstrip("\ufeff"))))
     if len(rows) < 2:
         raise HTTPException(422, "The CSV needs a header row and at least one appointment.")
@@ -435,7 +486,7 @@ async def import_csv(body: CsvIn, doc: dict = Depends(appt_client)):
     col = {k: next((head.index(a) for a in al if a in head), None) for k, al in ALIASES.items()}
     if col["customer_name"] is None or (col["start"] is None and col["date"] is None):
         raise HTTPException(422, "We need at least a name column and a start (or date and time) column.")
-    ok, reasons = 0, []
+    good, reasons = [], []
     for n, r in enumerate(rows[1:], start=2):
         g = lambda k: (r[col[k]].strip() if col[k] is not None and col[k] < len(r) else "")  # noqa: E731
         if not any(x.strip() for x in r):
@@ -452,10 +503,53 @@ async def import_csv(body: CsvIn, doc: dict = Depends(appt_client)):
         except (HTTPException, ValueError) as e:
             reasons.append({"row": n, "reason": e.detail if isinstance(e, HTTPException) else "Couldn't read the duration"})
             continue
-        await _insert(doc, "csv", customer_name=g("customer_name")[:160], customer_email=email, start=start, duration_min=max(5, min(dur, 1440)),
-                      location=g("location")[:300], notes=g("notes")[:2000])
-        ok += 1
+        good.append(dict(customer_name=g("customer_name")[:160], customer_email=email, start=start, duration_min=max(5, min(dur, 1440)),
+                         location=g("location")[:300], notes=g("notes")[:2000]))
+    return good, reasons
+
+
+def _s(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+@router.post("/import/preview")
+async def import_preview(body: CsvIn, doc: dict = Depends(appt_client)):
+    good, reasons = _parse_csv(body, doc)
+    plans = [await plan_for(doc, f["start"], f["customer_email"]) for f in good]
+    with_rem = sum(1 for p in plans if p["count"])
+    no_email = sum(1 for f in good if not f["customer_email"])
+    sends = [aware(f["start"]) for f, p in zip(good, plans) if p["count"]]
+    parts = [f"{_s(len(good), 'appointment')} ready to import", f"{with_rem} will get reminders"]
+    if no_email:
+        parts.append(f"{no_email} {'has' if no_email == 1 else 'have'} no email, so no reminders until you add one")
+    summary = ", ".join(parts) + "." + (f" {_s(len(reasons), 'row')} will be skipped." if reasons else "")
+    return {"ready": len(good), "with_reminders": with_rem, "no_email": no_email, "skipped": len(reasons), "reasons": reasons,
+            "first": when_label(min(sends), doc) if sends else None, "summary": summary}
+
+
+@router.post("/import")
+async def import_csv(body: CsvIn, doc: dict = Depends(appt_client)):
+    good, reasons = _parse_csv(body, doc)
+    for f in good:
+        await _insert(doc, "csv", remind=body.remind, **f)
+    ok = len(good)
     return {"imported": ok, "skipped": len(reasons), "reasons": reasons, "summary": f"Imported {ok}, skipped {len(reasons)}"}
+
+
+@router.get("/{aid}/plan")
+async def resume_plan(aid: str, doc: dict = Depends(appt_client)):
+    a = await owned(aid, doc["_id"])
+    return await plan_for(doc, aware(a["start"]), a.get("customer_email", ""))
+
+
+@router.post("/{aid}/resume", response_model=ApptOut)
+async def resume_reminders(aid: str, doc: dict = Depends(appt_client)):
+    a = await owned(aid, doc["_id"])
+    if a["status"] == "Cancelled":
+        raise HTTPException(409, "This appointment is canceled.")
+    await db.appointments.update_one({"_id": aid}, {"$set": {"pause_reason": None}})
+    await schedule({**a, "pause_reason": None}, doc)
+    return await appt_out(await owned(aid, doc["_id"]), doc)
 
 
 @router.patch("/{aid}/email", response_model=ApptOut)
@@ -579,6 +673,8 @@ async def deliver_one(send: dict):
         await db.appt_sends.update_one({"_id": send["_id"]}, {"$set": {"status": "Stopped", "error": why}})
     if not a or a["status"] not in SENDABLE or not doc or not tool_active(doc, "appointment-reminders") or doc.get("suspended"):
         return await halt((a or {}).get("status", "Removed"))
+    if a.get("pause_reason"):
+        return await halt(a["pause_reason"])
     if aware(a["start"]) <= utcnow():
         return await halt("Appointment already started")
     if not a.get("customer_email"):
@@ -597,8 +693,14 @@ async def deliver_one(send: dict):
     html, text = customer_email(prof, subject, paras, ("Confirm", f"{link}/confirm") if a["status"] != "Confirmed" else None,
                                 ("Can't make it?", "Need to reschedule?", f"{link}/reschedule"))
     attempts = send.get("attempts", 0) + 1
+    tag = a.get("reply_tag")
+    if not tag:
+        tag = secrets.token_hex(8)
+        await db.appointments.update_one({"_id": a["_id"]}, {"$set": {"reply_tag": tag}})
+    from connect import address
     try:
-        mid = await send_email(to=a["customer_email"], subject=subject, html=html, text=text, reply_to=prof.email or doc["email"],
+        # Replies come back through our inbox so later reminders pause; the client gets every reply forwarded.
+        mid = await send_email(to=a["customer_email"], subject=subject, html=html, text=text, reply_to=address("remind", tag),
                                from_name=prof.business_name, idempotency_key=f"appt-{send['_id']}-{attempts}")
     except MailError as e:
         if e.retry_at and aware(a["start"]) > e.retry_at:
@@ -613,6 +715,27 @@ async def deliver_one(send: dict):
     await db.appt_sends.update_one({"_id": send["_id"], "claim": send["claim"]}, {"$set": {
         "status": "Sent", "sent_at": utcnow(), "message_id": mid, "attempts": attempts, "error": None, "month": current_month()}})
     await db.appointments.update_one({"_id": a["_id"], "status": "Scheduled"}, {"$set": {"status": "Reminded"}})
+
+
+async def handle_reply(tag: str, m: dict) -> dict:
+    """A customer replied to a reminder: pause the rest for that appointment, keep the reply, and forward it to the client."""
+    from replies import first_time, reply_of, tell_client
+    a = await db.appointments.find_one({"reply_tag": tag})
+    if not a:
+        return {"action": "ignored", "reason": "unknown reminder"}
+    if not await first_time("appt_replies", m["message_id"], appt_id=a["_id"], client_id=a["client_id"]):
+        return {"action": "duplicate"}
+    reply = reply_of(m)
+    await db.appointments.update_one({"_id": a["_id"]}, {"$set": {"last_reply": reply, "pause_reason": "Customer replied"}})
+    await stop(a["_id"], "Customer replied")
+    doc = await db.users.find_one({"_id": a["client_id"]})
+    d, t = local_parts(a["start"], doc)
+    who = a["customer_name"]
+    await tell_client(doc, reply, kind="appt_reply", who=who, path=f"/portal/appointments?open={a['_id']}", button="Open the appointment",
+                      notice=f"{who} replied about their appointment on {d}. Remaining reminders are paused.",
+                      intro=f"{who} ({reply['from']}) replied to a reminder for their appointment on {d} at {t}. "
+                            "We paused the remaining reminders for this appointment. Reply to this email to answer them directly.")
+    return {"action": "appt_reply", "client_id": doc["_id"], "appt_id": a["_id"]}
 
 
 async def appt_tick(sched):
@@ -725,5 +848,6 @@ async def ensure_appt_indexes():
     await db.appointments.create_index([("client_id", 1), ("start", 1)])
     await db.appointments.create_index("token", unique=True)
     await db.appointments.create_index([("client_id", 1), ("source", 1), ("key", 1)])
+    await db.appointments.create_index("reply_tag", sparse=True)
     await db.appt_sends.create_index([("status", 1), ("due_at", 1)])
     await db.appt_sends.create_index("appt_id")

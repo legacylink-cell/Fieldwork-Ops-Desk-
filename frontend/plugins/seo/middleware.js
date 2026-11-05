@@ -46,7 +46,7 @@ async function renderBody(p) {
 const SKIP = /^\/(api|static|sockjs-node|ws|fonts|images|og|__)(\/|$)/;
 const DEV_HIDE = `<style id="fw-dev-hide">#root{visibility:hidden;animation:fw-reveal 0s 4s forwards}@keyframes fw-reveal{to{visibility:visible}}</style>`;
 // Client-rendered app routes (private or tokenized). Anything else that is not a public route is a real 404.
-const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|automations\/[^/]+\/request)(\/.*)?$/;
+const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|stop-reminders\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|automations\/[^/]+\/request)(\/.*)?$/;
 const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
 
 function seoMiddleware(devServer) {

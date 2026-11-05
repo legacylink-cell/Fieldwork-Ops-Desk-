@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Copy, RefreshCw, Upload } from "lucide-react";
 import { http, errText, fmtDate } from "@/lib/api";
 import { Block, Empty } from "@/components/app/Ui";
+import { ConfirmPlan } from "@/components/app/ChaserSafety";
 import { copyText } from "@/components/site/RoiShare";
 
 export const CopyBtn = ({ text, label = "Copy", testid }) => {
@@ -59,9 +60,11 @@ export const ChatbotLeadsLine = ({ c, testid = "chatbot-leads-route" }) => {
 const LeadItem = ({ l, onEnrolled }) => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const ask = async () => { try { setPlan((await http.post("/portal/sequences/plan", { email: l.email })).data); } catch (e) { toast(errText(e)); } };
   const enroll = async () => {
     setBusy(true);
-    try { await http.post(`/portal/connect/leads/${l.id}/enroll`); toast("Lead enrolled."); onEnrolled(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+    try { await http.post(`/portal/connect/leads/${l.id}/enroll`); setPlan(null); toast("Lead enrolled. Follow-ups started."); onEnrolled(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   return (
     <li className="border-b border-rule py-3" data-testid={`connect-lead-${l.id}`}>
@@ -81,8 +84,9 @@ const LeadItem = ({ l, onEnrolled }) => {
           {l.crm_error && <p className="text-vermilion">CRM: {l.crm_error}</p>}
           {l.conversation_id && <p className="text-ink-2">From a chatbot conversation (see Website chatbot, Conversations).</p>}
           {l.email && !l.sequence_name && ["New", "Not enrolled"].includes(l.status) && (
-            <button type="button" onClick={enroll} disabled={busy} className="btn-line !py-1.5 !px-3 !text-xs mt-2" data-testid={`connect-lead-enroll-${l.id}`}>{busy ? "Enrolling…" : "Enroll in follow-ups"}</button>
+            <button type="button" onClick={ask} disabled={busy} className="btn-line !py-1.5 !px-3 !text-xs mt-2" data-testid={`connect-lead-enroll-${l.id}`}>{busy ? "Enrolling…" : "Enroll in follow-ups"}</button>
           )}
+          {plan && <ConfirmPlan plan={plan} testid={`connect-lead-enroll-confirm-${l.id}`} startLabel="Start follow-ups" onStart={enroll} onCancel={() => setPlan(null)} />}
           <ol className="mt-2 space-y-2">{l.history.map((h, i) => (
             <li key={i} className="border-l-2 border-rule pl-3"><span className="font-mono text-xs text-ink-2">{fmtDate(h.at)} · {h.source}</span>
               {h.message && <p className="whitespace-pre-wrap">{h.message}</p>}</li>))}</ol>
@@ -172,7 +176,7 @@ export const LeadConnector = () => {
         </div>
         <div id="auto-follow-ups" className="mt-6 border-t border-ink pt-4 scroll-mt-24">
           <Toggle on={c.auto_enroll} onChange={(v) => save({ auto_enroll: v })} testid="connect-auto-enroll"
-            label={`Enroll new leads in my follow-up sequence${c.sequence_on ? "" : " (your sequence is Off right now)"}. This includes chatbot leads. People who unsubscribed or were stopped are never enrolled again.`} />
+            label={`Enroll new leads automatically${c.sequence_on ? "" : " (your sequence is Off right now)"}. Their follow-up emails go out on their own, without asking you first. This includes chatbot leads, your lead web address and lead email, and CSV imports. People who unsubscribed or were stopped are never enrolled again.`} />
           <ChatbotLeadsLine c={c} testid="connect-chatbot-leads-route" />
           <Toggle on={c.crm_push} onChange={(v) => save({ crm_push: v })} testid="connect-crm-push" disabled={!c.crm_connected && !c.crm_push}
             label={c.crm_connected ? "Also send new leads to my connected CRM" : "Send new leads to my CRM (connect HubSpot or Pipedrive in CRM Data Entry first)"} />

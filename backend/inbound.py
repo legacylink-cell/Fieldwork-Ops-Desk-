@@ -17,7 +17,9 @@ logger = logging.getLogger("fieldwork.inbound")
 MAX_TEXT = 2 * 1024 * 1024
 UNMATCHED = "Fieldwork Triage/Unmatched"
 TAG_RE = re.compile(r"support\+([a-z0-9-]{3,40})@", re.I)
-ROUTE_RE = re.compile(r"(leads|drafts|reviews)\+([a-z0-9-]{3,40})@", re.I)
+ROUTE_RE = re.compile(r"(leads|drafts|reviews|chaser|followup|remind)\+([a-z0-9-]{3,40})@", re.I)
+# Customer replies to our own outbound mail: each tool pauses or stops itself and forwards the reply to the client.
+REPLY_ROUTES = {"chaser": ("invoices", "Chaser"), "followup": ("sequences", "Follow-up"), "remind": ("appointments", "Reminder")}
 CONNECT_LABEL = "Fieldwork Connect/{}"
 
 
@@ -142,6 +144,9 @@ async def handle_bounce(b: dict) -> dict:
             if s:
                 await db[coll].update_one({"_id": s["_id"]}, {"$set": {"status": "Bounced", "error": reason}})
                 await db[coll].update_many({parent: s[parent], "status": {"$in": ["Scheduled", "Waiting"]}}, {"$set": {"status": "Stopped", "error": reason}})
+                if coll == "inv_sends":
+                    await db.chase_invoices.update_one({"_id": s["invoice_id"], "status": "Open"}, {"$set": {
+                        "status": "Paused", "pause_reason": "Email bounced, check the address", "bounce": reason, "updated_at": now_iso()}})
                 hit.append(coll)
         for coll in ("quotes", "onboarding_sends", "ops_reports"):
             res = await db[coll].update_many(q, {"$set": {"bounced": reason}})
@@ -187,6 +192,14 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
         text, _ = _text_of(msg)
         if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
             return {"action": "ignored", "reason": "too large"}
+        if kind in REPLY_ROUTES:
+            if is_auto(msg):
+                return {"action": "ignored", "reason": "auto-reply"}
+            import importlib
+            mod, label = REPLY_ROUTES[kind]
+            handle_reply = importlib.import_module(mod).handle_reply
+            res = await handle_reply(ctag, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "body": clean_body(text)})
+            return {**res, "route": kind, "label": CONNECT_LABEL.format(label)}
         res = await ingest_email(kind, ctag, {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject,
                                               "body": clean_body(text) if kind != "reviews" else text[:20000], "to_self": own})
         if res["action"] == "unmatched":

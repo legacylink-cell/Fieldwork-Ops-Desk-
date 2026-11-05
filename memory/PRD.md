@@ -230,3 +230,20 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Cause 2 (preview only): dev CSS is injected by JS, so pre-rendered markup painted unstyled. Dev middleware now hides #root until index.js runs (4s CSS fallback); production unaffected.
 - Also: header auth link space reserved while session loads; metric-matched font fallbacks (Gambarino 104%, Schibsted 103.8%).
 - Filmstrips: /app/test_reports/filmstrip (before_*, after_*).
+
+## Phase 24 Invoice Chaser safety and control (2026-11-05)
+- Confirmation before chasing (Start chasing / Save without chasing), CSV batch summary before import, resume shows its plan first
+- Reminder times at the client's send hour in the business timezone; legacy queued reminders never move earlier
+- Rendered step previews and Send me a test (not counted)
+- Customer reply via chaser+<tag>@ pauses the invoice, notifies the client and forwards the reply; auto-replies ignored
+- Per-address unsubscribe (/stop-reminders/<token>), bounce pause, Pause all / Resume all, FAQ updated
+- Tests: backend/tests/test_phase24_chaser_safety.py, test_phase24_ta_public.py (21 passed), report iteration_35.json
+- Open: Appointment Reminders and Lead Follow-up gaps reported to the user, not changed
+
+## Phase 25 Reply stop and confirmations for Lead Follow-up and Appointment Reminders (2026-11-05)
+- Lead Follow-up: replies via followup+<tag>@ stop the sequence (Replied, reply shown, forwarded, notice); auto-replies ignored; Mark replied kept
+- Lead Follow-up: confirm before manual add or Enroll in follow-ups (Start follow-ups / Add without follow-ups, "Not started" leads can start later); auto-enroll label says emails go out on their own; per-step preview and test; times in client timezone
+- Appointment Reminders: replies via remind+<tag>@ pause that appointment (Customer replied); confirm before manual add and CSV import (Schedule reminders / Save without reminders); one-time calendar connect confirmation; bounce stop kept
+- Shared backend/replies.py used by Invoice Chaser, Lead Follow-up and Appointment Reminders
+- FAQ, catalog points and chatbot knowledge updated
+- Tests: backend/tests/test_phase25_reply_stop.py and test_phase25_ta_confirm.py (27 passed), report iteration_36.json

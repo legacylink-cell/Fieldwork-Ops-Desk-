@@ -1,4 +1,5 @@
 const TONE = {
+  Past: "border-rule text-ink-3",
   Live: "bg-ink text-paper border-ink",
   Paid: "border-ink text-ink",
   Building: "border-vermilion text-vermilion",

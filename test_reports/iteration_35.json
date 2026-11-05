@@ -1,0 +1,40 @@
+{
+  "summary": "Phase 24 Invoice Chaser safety tested in the backend and the UI as maya@northsidedental.co. Backend: the main agent's test_phase24_chaser_safety.py passes (14/14). My new public-URL suite test_phase24_ta_public.py passes (7/7) and covers plan (future and overdue), chase=false then the resume plan, chase=true scheduling, import preview writing nothing (1 right away, 2 later, 1 skipped), import with chase=false giving Paused, settings preview with a stop-reminders link, test send (422 for the undeliverable demo address), a 404 for an unknown step, pause-all then a 409 on single resume, new invoices held while paused, resume-all plan and resume, and unsubscribe on 2 invoices to the same email (both show Customer unsubscribed, resume returns 409, new invoices are held). UI (desktop and 390px): every requested flow works. This covers the add confirmation (future date in CST, overdue right away), Cancel saving nothing, Start chasing, Save without chasing (Paused with the reason shown), the resume plan confirmation with Cancel and Start, the CSV batch summary with nothing written before a click, Import without chasing, the send-hour select and timezone note, a send-hour change reflected in the plan (2:00 PM CST, then set back to 10), 5 preview iframes with the Stop these reminders footer and no leftover placeholders, the Send me a test error toast, Pause all (banner, toast, reason) and Resume all (summary before resuming). After clicking the button, the /stop-reminders/<token> page shows the confirmation. The portal then shows Customer unsubscribed with Resume hidden. A reply text (injected into the DB) renders in the row detail. The FAQ answer covers all keywords with no dashes. None of these pages scroll sideways at 390px. A few minor UX and copy issues are listed below.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/portal/chaser/{id}/plan", "issue": "Doesn't report the hold. When paused_all is on, it returns a normal plan ('First reminder goes to ... right away'), so the UI shows a Start chasing confirmation that then fails with 409. It should return held='All chasing is paused' (or Customer unsubscribed) like POST /plan does."},
+      {"endpoint": "GET /api/portal/chaser/resume-all/plan", "issue": "Grammar: '1 get a reminder right away' should be '1 gets'. Also shows '0 invoices will start chasing again...' when nothing can resume."},
+      {"endpoint": "POST /api/portal/chaser/settings/test/{n}", "issue": "On a send failure to the client's own address, it returns the generic 'We couldn't send to that email address. Check it and try again.', but the user can't edit that address here. It should name the account email and say where to change it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Chaser Row (status Paused with reason 'All chasing is paused')", "issue": "The Resume button stays visible and opens a Start chasing confirmation while all chasing is paused. Clicking Start then gives a 409 toast. Hide Resume, or show the held message, when the account is paused.", "selector": "[data-testid^=chaser-resume-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Chaser invoice row steps", "issues": ["Step times in the row (e.g. 'Stopped Dec 2, 4:00 PM') use the browser's timezone, but the confirmation uses the business timezone (10:00 AM CST). This is inconsistent; format the row steps with the client timezone."]},
+      {"screen": "/stop-reminders/<bad token>", "issues": ["The error just says 'Not found'. Friendlier copy would be 'This link is no longer valid'. The page also doesn't name the business before the click."]},
+      {"screen": "Add invoice confirmation", "issues": ["The panel renders below the submit button without scrolling into view. This is fine on desktop, but on a short viewport consider scrollIntoView."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase24_ta_public.py", "/app/backend/tests/test_phase24_chaser_safety.py", "/app/test_reports/pytest/phase24_ta.xml"],
+  "action_items": [
+    "Make GET /portal/chaser/{id}/plan return held (paused_all / unsubscribed) and hide Start chasing, or hide Resume, when paused_all is on",
+    "Fix 'get' to 'gets' for a count of 1 in the resume-all summary",
+    "Format row step times in the client timezone (optional)",
+    "Clearer error copy for a failed test send and for a bad stop-reminders token (optional)"
+  ],
+  "critical_code_review_comments": [
+    "invoices.py is 795 lines (over 700). Consider splitting the public/unsubscribe/reply handlers into their own module.",
+    "plan_for/build_plan are fine. Legacy queued times are never moved earlier (max with legacy), which matches REQ-1410.",
+    "The preview and test emails use /stop-reminders/sample. Clicking it in a test email returns 404 'Not found'. Consider a friendly sample page."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase24_ta_public.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "~95% (all requested flows pass; 1 low-priority UX bug)"},
+  "seed_data_creation": "None. All TEST_ invoices (TEST_P24*, TEST_UI_A/B, TEST_CSV_1-3) were deleted by id, and my 2 inv_unsubs rows were removed by id. Maya is left with paused_all=false and send_hour=10, and her 5 seeded invoices are untouched (already Paused with no reason before testing). The unsubscribe and invoice notifications my tests created remain on maya's notification list.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Server date is around Nov 5 2026. Maya's tz is America/Chicago. claim_token isn't in InvoiceOut, so read it from Mongo (chase_invoices.claim_token) to test /stop-reminders. Test sends to maya return 422 (undeliverable demo). Run pytest with -n0 -p no:cacheprovider. My suite cleans up after itself, except the inv_unsubs rows its unsubscribe test leaves behind for test_unsub_* addresses (I removed this run's by id)."
+}
