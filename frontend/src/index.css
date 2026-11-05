@@ -31,19 +31,19 @@
         margin: 0;
         background: #F3EEE4;
         color: #141312;
-        font-family: "Schibsted Grotesk", Helvetica, sans-serif;
+        font-family: "Schibsted Grotesk", "Schibsted Fallback", Helvetica, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }
     ::selection { background: #E5482B; color: #FBF8F3; }
-    h1, h2, h3 { font-family: var(--font-headline, Gambarino, Georgia, serif); }
+    h1, h2, h3 { font-family: var(--font-headline, Gambarino, "Gambarino Fallback", Georgia, serif); }
 }
 
 @layer components {
     .wrap { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12; }
     .kicker { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-ink-2; }
     .kicker-accent { @apply font-mono text-[11px] sm:text-xs uppercase tracking-[0.18em] text-vermilion; }
-    .display { font-family: var(--font-headline, Gambarino, Georgia, serif); letter-spacing: -0.025em; line-height: 1.12; }
+    .display { font-family: var(--font-headline, Gambarino, "Gambarino Fallback", Georgia, serif); letter-spacing: -0.025em; line-height: 1.12; }
     .hairline { @apply border-t border-rule; }
     .rule-ink { @apply border-t border-ink; }
     .figure { @apply font-mono tabular-nums tracking-tight; }

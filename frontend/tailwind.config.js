@@ -10,8 +10,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-headline, Gambarino)', 'Georgia', 'serif'],
-        sans: ['"Schibsted Grotesk"', 'Helvetica', 'sans-serif'],
+        display: ['var(--font-headline, Gambarino)', '"Gambarino Fallback"', 'Georgia', 'serif'],
+        sans: ['"Schibsted Grotesk"', '"Schibsted Fallback"', 'Helvetica', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
       },
       borderRadius: {

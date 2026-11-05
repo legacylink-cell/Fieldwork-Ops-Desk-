@@ -44,6 +44,7 @@ async function renderBody(p) {
 }
 
 const SKIP = /^\/(api|static|sockjs-node|ws|fonts|images|og|__)(\/|$)/;
+const DEV_HIDE = `<style id="fw-dev-hide">#root{visibility:hidden;animation:fw-reveal 0s 4s forwards}@keyframes fw-reveal{to{visibility:visible}}</style>`;
 // Client-rendered app routes (private or tokenized). Anything else that is not a public route is a real 404.
 const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|automations\/[^/]+\/request)(\/.*)?$/;
 const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
@@ -78,7 +79,8 @@ function seoMiddleware(devServer) {
       if (PUBLIC.has(route)) {
         try {
           const r = await renderBody(route);
-          page = ssr.fill(page, route, r.body, r.data);
+          // Dev only: CSS arrives inside the JS bundle here, so keep the pre-rendered markup hidden until index.js has run.
+          page = ssr.fill(page, route, r.body, r.data).replace("</head>", `${DEV_HIDE}</head>`);
         } catch (e) {
           console.warn("[seo] server render failed, serving the plain shell:", e && e.message);
         }

@@ -74,16 +74,16 @@ export const Header = () => {
           {!user && (
             <Link to="/signup" title="Try every tool free for 14 days. No card needed." className="text-[13.5px] font-semibold text-vermilion link-u pl-5 border-l border-rule" data-testid="nav-trial-cta">Start free trial</Link>
           )}
-          {user !== null && (
-            <NavLink to={authTo} data-testid="nav-auth" className="text-[14px] font-semibold pl-5 border-l border-rule link-u">{authLabel}</NavLink>
-          )}
+          <NavLink to={authTo} data-testid="nav-auth" aria-hidden={user === null || undefined} tabIndex={user === null ? -1 : undefined}
+            className={`text-[14px] font-semibold pl-5 border-l border-rule link-u ${user === null ? "invisible" : ""}`}>{authLabel}</NavLink>
           <Link to="/audit" className="btn-ink !py-2.5 !px-4" data-testid="nav-audit-cta">
             Free audit <ArrowUpRight size={15} />
           </Link>
         </nav>
         <div className="xl:hidden flex items-center gap-4">
           <PhoneLink testid="nav-phone-mobile" iconOnly className="p-2 text-ink hover:text-vermilion" />
-          {user !== null && <Link to={authTo} className="text-sm font-semibold" data-testid="nav-auth-mobile">{authLabel}</Link>}
+          <Link to={authTo} aria-hidden={user === null || undefined} tabIndex={user === null ? -1 : undefined}
+            className={`text-sm font-semibold ${user === null ? "invisible" : ""}`} data-testid="nav-auth-mobile">{authLabel}</Link>
           <button className="p-2 -mr-2" onClick={() => setOpen((o) => !o)} aria-label="Menu" data-testid="mobile-menu-toggle">
             {open ? <X size={24} /> : <Menu size={24} />}
           </button>

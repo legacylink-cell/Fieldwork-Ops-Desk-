@@ -224,3 +224,9 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Phone (908) 300-7491 in header, hero, footer, Contact, homepage contact form (form "home", company optional), Organization JSON-LD, FAQ.
 - Images: unique per page (ledgers.webp About, filing.webp Home closing); team.webp removed.
 - Tests: tests/test_phase23_prerender.py; scripts/check-hydration.js (jsdom, production build).
+
+## First-paint fix (2026-11-05)
+- Cause 1 (prod + preview): react-dom prerender outlined large Suspense content (progressiveChunkSize ~12KB), so the page body was streamed after the footer and swapped in by script, giving a footer shift (CLS ~0.2). Fixed with progressiveChunkSize max + build fails if out-of-order markup appears.
+- Cause 2 (preview only): dev CSS is injected by JS, so pre-rendered markup painted unstyled. Dev middleware now hides #root until index.js runs (4s CSS fallback); production unaffected.
+- Also: header auth link space reserved while session loads; metric-matched font fallbacks (Gambarino 104%, Schibsted 103.8%).
+- Filmstrips: /app/test_reports/filmstrip (before_*, after_*).
