@@ -7,17 +7,10 @@ import { Block, Pill, Empty, statusLabel } from "@/components/app/Ui";
 import { ToolGate } from "@/components/app/ToolGate";
 import { TrialMeters } from "@/components/app/Trial";
 import { ConfirmPlan } from "@/components/app/ChaserSafety";
+import { StatusBar, GuestTip, LinkHelp, BookingTools, GoogleConnect, planText, needsEmail } from "@/components/app/AppointmentsAuto";
 
 const NOT_FEED = "That link isn't a calendar feed. Use your calendar's private iCal address.";
-
-const Help = () => (
-  <div className="mt-4 border border-ink p-4 text-sm space-y-2 max-w-2xl" data-testid="appt-feed-help">
-    <p className="kicker">Where to find your private calendar link</p>
-    <p><b>Google Calendar:</b> Settings, pick your calendar under "Settings for my calendars", then "Integrate calendar" and copy "Secret address in iCal format".</p>
-    <p><b>Outlook:</b> Settings, Calendar, Shared calendars, "Publish a calendar", choose the calendar and "Can view all details", then copy the ICS link.</p>
-    <p><b>Apple iCloud:</b> In Calendar, share the calendar as a Public Calendar and copy the webcal:// link.</p>
-  </div>
-);
+const EMBED = "That's the embed or public web link, which shows a web page, not your appointments. In Google Calendar use \"Secret address in iCal format\" (it ends in basic.ics). If you don't see it, your Google Workspace admin has turned it off.";
 
 const Feed = ({ s, reload }) => {
   const [url, setUrl] = useState("");
@@ -28,10 +21,11 @@ const Feed = ({ s, reload }) => {
   const [ack, setAck] = useState(false);
   const connect = async (e) => {
     e.preventDefault(); setErr("");
+    if (/calendar\.google\.com/i.test(url) && /\/embed|[?&]cid=/i.test(url)) { setErr(EMBED); setHelp(true); return; }
     if (!s.feed_ack && !ack) { setAck(true); return; }
     setBusy(true);
     try { const { data } = await http.post("/portal/appointments/feed", { url, keyword: kw, confirm: true }); toast(data.message); setUrl(""); setAck(false); reload(); }
-    catch (e2) { const m = errText(e2); setErr(m); setAck(false); if (m === NOT_FEED) setHelp(true); } finally { setBusy(false); }
+    catch (e2) { const m = errText(e2); setErr(m); setAck(false); if (m === NOT_FEED || m === EMBED) setHelp(true); } finally { setBusy(false); }
   };
   const sync = async () => {
     setBusy(true);
@@ -59,7 +53,7 @@ const Feed = ({ s, reload }) => {
       {ack && <ConfirmPlan plan={{ message: "Reminders will go out automatically for new events in this calendar, at the times set under Reminder email. You won't be asked for each event. A customer reply pauses that appointment's reminders.", steps: [] }}
         testid="appt-feed-confirm" startLabel="Connect and send reminders" onStart={() => connect({ preventDefault() {} })} onCancel={() => setAck(false)} />}
       <button onClick={() => setHelp(!help)} className="mt-3 text-sm underline underline-offset-4" data-testid="appt-feed-help-toggle">Where do I find this link?</button>
-      {help && <Help />}
+      {help && <LinkHelp />}
       <p className="mt-3 font-mono text-xs text-ink-2">We read it every 15 minutes. All-day and declined events are skipped. Times use your business timezone ({s.timezone}).</p>
     </div>
   );
@@ -95,14 +89,16 @@ const Row = ({ a, reload, open, setOpen, tz }) => {
     <li className="border-b border-rule" data-testid={`appt-row-${a.id}`}>
       <button onClick={() => setOpen(open ? null : a.id)} className="w-full py-3 grid grid-cols-12 gap-3 items-center text-left hover:bg-sheet">
         <span className="col-span-12 sm:col-span-4 font-mono text-xs" data-testid={`appt-row-time-${a.id}`}>{a.start_local}</span>
-        <span className="col-span-7 sm:col-span-4" data-testid={`appt-row-name-${a.id}`}>{a.customer_name}{a.title && a.title !== a.customer_name ? <span className="text-ink-2 text-sm"> · {a.title}</span> : ""}</span>
+        <span className="col-span-7 sm:col-span-4" data-testid={`appt-row-name-${a.id}`}>{a.customer_name}{a.title && a.title !== a.customer_name ? <span className="text-ink-2 text-sm"> · {a.title}</span> : ""}
+          {needsEmail(a) && <span className="ml-2 inline-block border border-vermilion text-vermilion font-mono text-[10px] uppercase tracking-[0.12em] px-1.5 py-0.5" data-testid={`appt-row-needs-email-${a.id}`}>Needs customer email</span>}</span>
         <span className="col-span-5 sm:col-span-4 text-right"><Pill status={new Date(a.start) <= new Date() && ["Scheduled", "Reminded"].includes(a.status) ? "Past" : a.status} testid={`appt-row-status-${a.id}`} /></span>
+        {planText(a, tz) && <span className="col-span-12 -mt-1 font-mono text-xs text-ink-2" data-testid={`appt-row-plan-${a.id}`}>{planText(a, tz)}</span>}
       </button>
       <div className="pb-3 -mt-1">{a.customer_email ? <span className="text-sm text-ink-2" data-testid={`appt-row-email-${a.id}`}>{a.customer_email}</span> : a.status !== "Cancelled" && <AddEmail a={a} reload={reload} />}
         {a.pause_reason && a.status !== "Cancelled" && <span className="ml-3 font-mono text-xs text-vermilion" data-testid={`appt-row-paused-${a.id}`}>{a.pause_reason}</span>}</div>
       {open && (
         <div className="pb-5" data-testid={`appt-detail-${a.id}`}>
-          <p className="text-sm text-ink-2">{a.duration_min} min{a.location ? ` · ${a.location}` : ""}{a.notes ? ` · ${a.notes}` : ""} · from {a.source === "feed" ? "your calendar" : a.source === "csv" ? "CSV import" : "added by hand"}</p>
+          <p className="text-sm text-ink-2">{a.duration_min} min{a.location ? ` · ${a.location}` : ""}{a.notes ? ` · ${a.notes}` : ""} · from {{ feed: "your calendar link", google: "Google Calendar", calcom: "Cal.com", calendly: "Calendly", csv: "CSV import" }[a.source] || "added by hand"}</p>
           {a.last_reply && (
             <div className="mt-3 border-l-2 border-vermilion pl-3" data-testid={`appt-reply-${a.id}`}>
               <p className="kicker">Reply from {a.last_reply.from} · {at(a.last_reply.at)}</p>
@@ -233,15 +229,26 @@ function ApptInner() {
   const [s, setS] = useState(null);
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(params.get("open"));
+  const [filter, setFilter] = useState("");
+  const [google, setGoogle] = useState(false);
+  const [booking, setBooking] = useState(false);
   const load = () => { http.get("/portal/appointments/settings").then(({ data }) => setS(data)); http.get("/portal/appointments").then(({ data }) => setRows(data)); };
   useEffect(load, []);
+  const shown = rows && (filter ? rows.filter(needsEmail) : rows);
   return (
     <div data-testid="appt-page">
       <TrialMeters only={["appointment-reminders"]} testid="appt-trial-meters" />
-      <Block n="01" title="Your calendar" testid="appt-calendar">{s ? <Feed s={s} reload={load} /> : <p className="kicker">Loading…</p>}</Block>
-      <Block n="02" title="Upcoming appointments" testid="appt-list">
-        {!rows ? <p className="kicker">Loading…</p> : !rows.length ? <Empty testid="appt-empty">No upcoming appointments. Connect your calendar or add one below.</Empty> : (
-          <ul className="border-t border-ink">{rows.map((a) => <Row key={a.id} a={a} reload={load} open={open === a.id} setOpen={setOpen} tz={s?.timezone} />)}</ul>
+      {s && rows && <StatusBar rows={rows} s={s} sources={s.connected || google || booking} filter={filter} setFilter={setFilter} />}
+      <Block n="01" title="Your calendar" testid="appt-calendar">
+        <div id="appt-calendar" />
+        <GuestTip />
+        <GoogleConnect onChange={(v) => { setGoogle(v); if (v) load(); }} />
+        {s ? <Feed s={s} reload={load} /> : <p className="kicker">Loading…</p>}
+        <BookingTools onChange={setBooking} />
+      </Block>
+      <Block n="02" title={filter ? "Appointments that need a customer email" : "Upcoming and recent appointments"} testid="appt-list">
+        {!rows ? <p className="kicker">Loading…</p> : !shown.length ? <Empty testid="appt-empty">{filter ? "Every upcoming appointment has a customer email." : "No upcoming appointments. Connect your calendar or add one below."}</Empty> : (
+          <ul className="border-t border-ink">{shown.map((a) => <Row key={a.id} a={a} reload={load} open={open === a.id} setOpen={setOpen} tz={s?.timezone} />)}</ul>
         )}
       </Block>
       <Block n="03" title="Add an appointment" testid="appt-add"><AddAppt onDone={load} /><div className="mt-10"><ImportCsv onDone={load} /></div></Block>

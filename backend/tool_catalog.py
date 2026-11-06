@@ -35,7 +35,7 @@ TOOLS = [
                 "Dashboard of outstanding, overdue and aging", "1,000 reminders a month"]},
     {"slug": "appointment-reminders", "name": "Appointment Reminders", "setup": 900, "monthly": 49, "built": True, "limits": {"reminders": 1000},
      "summary": "Connect your calendar feed or add appointments yourself, and it emails each customer a reminder with Confirm and Reschedule links.",
-     "points": ["Syncs a private Google, Outlook or Apple calendar link every 15 minutes, or add by hand or CSV",
+     "points": ["Syncs a private Google, Outlook or Apple calendar link every 15 minutes, takes Cal.com and Calendly bookings directly, or add by hand or CSV",
                 "Reminders 24 hours and 2 hours before by default, up to 3 at times you choose",
                 "Times shown in your business timezone; moved events are rescheduled, removed ones canceled",
                 "Customers confirm or ask to reschedule in one click; a reply pauses their reminders", "1,000 reminder emails a month"]},

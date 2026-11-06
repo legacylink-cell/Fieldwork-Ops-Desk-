@@ -40,6 +40,8 @@ from quotes import router as quotes_router, notes as notes_router, public as quo
 from invoices import router as invoices_router, public as invoices_public, invoice_tick, ensure_invoice_indexes
 from onboarding import router as onboarding_router, public as onboarding_public, onb_loop, ensure_onboarding_indexes
 from appointments import router as appt_router, public as appt_public, test_feeds as appt_test_feeds, appt_tick, appt_sync_loop, ensure_appt_indexes
+from bookings import router as bookings_router, hooks as bookings_hooks, ensure_booking_indexes
+from google_calendar import router as gcal_router, public as gcal_public, ensure_google_indexes
 from crm import router as crm_router, ensure_crm_indexes
 from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
 from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
@@ -602,6 +604,10 @@ app.include_router(invoices_router)
 app.include_router(invoices_public)
 app.include_router(onboarding_router)
 app.include_router(onboarding_public)
+app.include_router(bookings_router)
+app.include_router(bookings_hooks)
+app.include_router(gcal_router)
+app.include_router(gcal_public)
 app.include_router(appt_router)
 app.include_router(appt_public)
 app.include_router(appt_test_feeds)
@@ -831,6 +837,8 @@ async def on_startup():
     await ensure_invoice_indexes()
     await ensure_onboarding_indexes()
     await ensure_appt_indexes()
+    await ensure_booking_indexes()
+    await ensure_google_indexes()
     await ensure_crm_indexes()
     await ensure_connect_indexes()
     await db.payments.create_index([("livemode", 1), ("kind", 1), ("created", 1)])

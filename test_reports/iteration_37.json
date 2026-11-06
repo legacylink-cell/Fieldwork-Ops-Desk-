@@ -1,0 +1,23 @@
+{
+  "summary": "Phase 26 Appointment Reminders tested as maya (UI + live webhook). All requested features work: status bar ('No calendar connected' -> 'Reminders on: 3 upcoming, next one Sun 10:00 AM'), needs-email badge/count/filter toggle, per-row plan lines, guest tip text exact, Google block hidden (available:false), feed one-time confirm + Google embed URL rejected with MSG_EMBED and help panel auto-opened with Workspace admin path, Cal.com confirm-first then URL/secret with copy buttons + steps + Disconnect, Calendly paid-plan note, signed Cal.com BOOKING_CREATED creates appointment visible in list with reminders, bad signature 401 creates nothing, unknown token 404, replay idempotent. FAQ has Cal.com/Calendly/paid-plan/Google button/Workspace path, no en/em dashes in faq.json or visible text. 390px: scrollWidth 390, no overflow. Existing 10 phase26 tests pass; added 4 live webhook tests (pass). Two minor bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Appointments.jsx Row detail", "issue": "Source label falls through to 'added by hand' for booking-tool appointments (source 'calcom'/'calendly', and likely Google source). Detail shows 'from added by hand' for a Cal.com booking.", "selector": "[data-testid^='appt-detail-']", "priority": "LOW"},
+      {"component": "StatusBar needs-email filter", "issue": "If the user is in the 'needs email' filter and adds the last missing email, needs becomes 0 so the toggle button disappears while filter stays 'needs-email'; list shows 'Every upcoming appointment has a customer email.' with no way back except reload. Reset filter when needs===0.", "selector": "[data-testid='appt-status-needs-email']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/portal/appointments", "issues": ["Block titled 'Upcoming appointments' still lists past rows (e.g. Sam Patel, PAST)", "Time format inconsistency: rows/confirm use '10:00 a.m. CST' while status bar/plan lines use '10:00 AM'", "Feed one-time confirm appears before URL validation, so a user confirms and then gets the embed-link error (minor UX)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase26_calcom_webhook_live.py", "/app/backend/tests/test_phase26_appointments_auto.py", "/app/tests/phase26_post_calcom.py", "/app/tests/phase26_cleanup.py"],
+  "action_items": ["Map source 'calcom'->'Cal.com', 'calendly'->'Calendly', google source -> 'Google Calendar' in Row detail 'from ...' text", "Clear the needs-email filter automatically when the count reaches 0", "Optional: rename list block or hide past rows; unify time format"],
+  "critical_code_review_comments": ["bookings.receive: lookup by token happens before len(token)<20 check; harmless but check order could short-circuit first", "Appointments.jsx 260 lines, AppointmentsAuto.jsx 171: fine. appointments.py 886 lines exceeds 700-line guideline"],
+  "updated_files": ["/app/backend/tests/test_phase26_calcom_webhook_live.py", "/app/tests/phase26_post_calcom.py", "/app/tests/phase26_cleanup.py"],
+  "success_rate": {"backend": "100%", "frontend": "95%"},
+  "seed_data_creation": "Created TEST_Alice, TEST_Bob, TEST_NoEmail (manual) and TEST_WebhookUser + TEST_CalUser (Cal.com webhook) for maya; all deleted by id. Cal.com connected then disconnected; maya feed untouched (embed URL rejected, feed_ack not set).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run live webhook test with REACT_APP_BACKEND_URL exported and -n0. It connects Cal.com for maya; disconnect afterwards (DELETE /api/portal/appointments/bookings/calcom). maya timezone America/Chicago, offsets 24h and 2h."
+}

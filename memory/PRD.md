@@ -247,3 +247,12 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Shared backend/replies.py used by Invoice Chaser, Lead Follow-up and Appointment Reminders
 - FAQ, catalog points and chatbot knowledge updated
 - Tests: backend/tests/test_phase25_reply_stop.py and test_phase25_ta_confirm.py (27 passed), report iteration_36.json
+
+## Phase 26 Appointment Reminders automation (2026-11-06)
+- Status bar (Reminders on / off / No calendar connected), Needs customer email badge, count and filter, guest tip, per-row reminder plan
+- Cal.com and Calendly booking webhooks per client (private URL + signing secret, created/rescheduled/canceled, signature checked, deduped against calendar sync), one-time confirmation, Calendly paid-plan note
+- Connect Google Calendar (read-only OAuth, owner's Google Cloud app), hidden until GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET are set; tokens encrypted, revoked and deleted on disconnect; guide at /app/memory/google_calendar_setup.md
+- Embed/public Google URLs rejected with guidance; Workspace admin steps in help; FAQ and catalog updated
+- Tests: backend/tests/test_phase26_appointments_auto.py (+ testing agent's live webhook tests), report iteration_37.json
+
+- 2026-11-06: Privacy "Google Calendar data" section added (approved wording, date unchanged); Google credentials set, button live in preview; scopes openid, userinfo.email, calendar.readonly

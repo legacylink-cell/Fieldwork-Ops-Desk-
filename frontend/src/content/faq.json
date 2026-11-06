@@ -111,7 +111,10 @@
      "slug": "calendar-link",
      "q": "How do Appointment Reminders see my calendar?",
      "a": [
-      "You paste your calendar's private link (the secret address, often called an iCal or ICS link) from Google Calendar, Outlook or another calendar app. We only read it. You can also add appointments by hand."
+      "You paste your calendar's private link (the secret address, often called an iCal or ICS link) from Google Calendar, Outlook or another calendar app, and we read it every 15 minutes. We only read it. The public address and embed link don't work, because they don't include your appointments.",
+      "On a Google Workspace account, the secret address only appears if your admin allows it: admin.google.com, Apps, Google Workspace, Calendar, Sharing settings, External sharing options for primary calendars, \"Share all information, but outsiders cannot change calendars\".",
+      "Cal.com and Calendly bookings can also come in directly through a private webhook, so they appear the moment they're booked. Calendly offers webhooks only on its paid plans; on the free plan, its bookings reach us through the calendar it books into. A booking that shows up both ways is counted once.",
+      "If your portal shows a Connect Google Calendar button, you can sign in with Google instead, with read-only access. You can also add appointments by hand."
      ]
     },
     {
@@ -189,7 +192,7 @@
      "slug": "calendar-scope",
      "q": "Do you connect to my calendar account?",
      "a": [
-      "No. Appointment Reminders reads your calendar through its private link only. We never sign in to your calendar and can't change your appointments."
+      "Only with read-only access, and only if you choose to. Today you paste a private calendar link or connect a booking tool. Where your portal shows a Connect Google Calendar button, you can sign in with Google to let us read your events; you can disconnect at any time, and we delete the saved access when you do. Either way we can't change your appointments."
      ]
     },
     {
@@ -285,7 +288,7 @@
      "slug": "tech-skills",
      "q": "Do I need tech skills?",
      "a": [
-      "No. Setup is copy and paste: a line of code, a forwarding rule, a calendar link or a CSV. Each tool's page in the portal walks you through it, and if you get stuck, email us."
+      "No. Setup is copy and paste: a line of code, a forwarding rule, a calendar link, a booking webhook or a CSV. Each tool's page in the portal walks you through it, and if you get stuck, email us."
      ]
     },
     {
@@ -391,8 +394,8 @@
    "q": "Appointment Reminders: what does it do and how do I connect it?",
    "a": [
     "What it does: emails each customer a reminder before their appointment with Confirm and Reschedule links, and shows you who confirmed.",
-    "How you connect it: paste your calendar's private link, or add appointments yourself. Appointments without a customer email get no reminder.",
-    "Before reminders are scheduled for an appointment you add by hand or by CSV, we show when they go out, and you choose Schedule reminders or Save without reminders. Reminder times that have already passed are skipped. When you connect a calendar link, you confirm once that reminders go out automatically for new events.",
+    "How you connect it: paste your calendar's private link, connect Cal.com or Calendly so bookings come in directly, or add appointments yourself. Add your customer as a guest on the event, or put their email in the description, and reminders go out on their own. Appointments without a customer email get no reminder, and the page marks them \"Needs customer email\".",
+    "Before reminders are scheduled for an appointment you add by hand or by CSV, we show when they go out, and you choose Schedule reminders or Save without reminders. Reminder times that have already passed are skipped. When you connect a calendar link or a booking tool, you confirm once that reminders go out automatically for new events and bookings.",
     "If a customer replies to a reminder, the rest of that appointment's reminders pause. We forward the reply to your inbox, show it in your portal and send you a notice. Automatic replies are ignored, and a bounced email stops that appointment's reminders.",
     "What you still do: arrange a new time when someone asks to reschedule.",
     "Trial: {cap:appointment-reminders}. Paid: {limit:appointment-reminders}. {price:appointment-reminders}."

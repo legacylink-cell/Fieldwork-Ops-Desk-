@@ -247,6 +247,15 @@ def _norm_url(u: str) -> str:
     return "https://" + u[len("webcal://"):] if u.lower().startswith("webcal://") else u
 
 
+MSG_EMBED = ("That's the embed or public web link, which shows a web page, not your appointments. In Google Calendar use "
+             "\"Secret address in iCal format\" (it ends in basic.ics). If you don't see it, your Google Workspace admin has turned it off.")
+
+
+def wrong_link(u: str) -> bool:
+    low = u.lower()
+    return "calendar.google.com" in low and ("/embed" in low or "cid=" in low or ("/ical/" not in low and not low.endswith(".ics")))
+
+
 async def fetch_ics(url: str) -> icalendar.Calendar:
     url = _norm_url(url)
     if not re.match(r"^https?://", url, re.I):
@@ -349,12 +358,34 @@ async def sync_feed(doc: dict) -> dict:
     prof = profile_of(doc)
     own = {x.lower() for x in (doc.get("email"), prof.email) if x}
     events = feed_events(cal, own, st["keyword"])
+    gone = await apply_events(doc, events, "feed")
+    msg = f"Connected, {len(events)} upcoming appointment{'' if len(events) == 1 else 's'} found"
+    await db.appt_settings.update_one({"_id": doc["_id"]}, {"$set": {"feed_status": "ok", "feed_message": msg, "last_sync": now_iso(), "found": len(events)}}, upsert=True)
+    return {"message": msg, "found": len(events), "cancelled": gone}
+
+
+BOOKING_SOURCES = ("calcom", "calendly")
+
+
+async def booking_twin(cid: str, email: str, start: datetime) -> Optional[dict]:
+    """The same appointment already created by a booking tool (or by a calendar), matched by customer email and start time."""
+    if not email:
+        return None
+    return await db.appointments.find_one({"client_id": cid, "customer_email": email, "status": {"$ne": "Cancelled"},
+                                           "start": {"$gte": start - timedelta(seconds=60), "$lte": start + timedelta(seconds=60)}})
+
+
+async def apply_events(doc: dict, events: List[dict], source: str) -> int:
+    """Upsert calendar events for one source (link feed or Google). Returns how many disappeared and were canceled."""
     seen = set()
     for ev in events:
         seen.add(ev["key"])
-        cur = await db.appointments.find_one({"client_id": doc["_id"], "source": "feed", "key": ev["key"]})
+        cur = await db.appointments.find_one({"client_id": doc["_id"], "source": source, "key": ev["key"]})
         if not cur:
-            await _insert(doc, "feed", **ev)
+            twin = await booking_twin(doc["_id"], ev["customer_email"], ev["start"])
+            if twin and twin["source"] != source:
+                continue  # already here from a booking tool or another calendar; one appointment, one set of reminders
+            await _insert(doc, source, **ev)
             continue
         upd = {k: ev[k] for k in ("title", "location", "duration_min")}
         if not cur.get("email_manual"):
@@ -363,7 +394,7 @@ async def sync_feed(doc: dict) -> dict:
         moved = abs((aware(cur["start"]) - ev["start"]).total_seconds()) >= 60
         if moved:
             upd["start"] = ev["start"]
-        if cur["status"] == "Cancelled" and cur.get("cancelled_by") == "feed":
+        if cur["status"] == "Cancelled" and cur.get("cancelled_by") == source:
             upd["status"] = "Scheduled"
         await db.appointments.update_one({"_id": cur["_id"]}, {"$set": upd})
         if moved or "status" in upd or upd.get("customer_email") != cur.get("customer_email"):
@@ -371,14 +402,12 @@ async def sync_feed(doc: dict) -> dict:
                 await db.appt_sends.delete_many({"appt_id": cur["_id"], "status": {"$nin": ["Sending"]}})
             await schedule(await db.appointments.find_one({"_id": cur["_id"]}), doc)
     now = utcnow()
-    gone = await db.appointments.find({"client_id": doc["_id"], "source": "feed", "status": {"$ne": "Cancelled"}, "start": {"$gt": now},
-                                       "key": {"$nin": list(seen)}}).to_list(5000)
+    gone = await db.appointments.find({"client_id": doc["_id"], "source": source, "status": {"$ne": "Cancelled"}, "start": {"$gt": now},
+                                       "key": {"$nin": list(seen)}, "booking_uid": {"$exists": False}}).to_list(5000)
     for a in gone:
-        await db.appointments.update_one({"_id": a["_id"]}, {"$set": {"status": "Cancelled", "cancelled_at": now_iso(), "cancelled_by": "feed"}})
+        await db.appointments.update_one({"_id": a["_id"]}, {"$set": {"status": "Cancelled", "cancelled_at": now_iso(), "cancelled_by": source}})
         await stop(a["_id"], "Cancelled")
-    msg = f"Connected, {len(events)} upcoming appointment{'' if len(events) == 1 else 's'} found"
-    await db.appt_settings.update_one({"_id": doc["_id"]}, {"$set": {"feed_status": "ok", "feed_message": msg, "last_sync": now_iso(), "found": len(events)}}, upsert=True)
-    return {"message": msg, "found": len(events), "cancelled": len(gone)}
+    return len(gone)
 
 
 # ---------- portal ----------
@@ -406,6 +435,8 @@ async def put_settings(body: SettingsIn, doc: dict = Depends(appt_client)):
 @router.post("/feed")
 async def connect_feed(body: FeedIn, doc: dict = Depends(appt_client)):
     url = _norm_url(body.url)
+    if wrong_link(url):
+        raise HTTPException(422, MSG_EMBED)
     try:
         await fetch_ics(url)
     except Exception:
@@ -782,6 +813,8 @@ async def appt_sync_loop():
                     await sync_feed(doc)
                 except HTTPException:
                     pass
+            from google_calendar import sync_due
+            await sync_due()
         except Exception:
             logger.exception("Calendar sync loop failed")
         await asyncio.sleep(30)

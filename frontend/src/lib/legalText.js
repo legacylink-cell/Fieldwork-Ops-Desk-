@@ -44,6 +44,12 @@ export const PRIVACY = {
       "When a client uses Fieldwork to run a chat assistant on their own website or to send follow-up emails, the client decides what data is collected and why. For that data the client is the controller and Fieldwork acts as a processor on the client's instructions.",
       "If you chatted with a client's assistant or received a follow-up email from a client, please contact that business first about your data. We will help them answer your request. Every follow-up email includes an unsubscribe link, and we honor it right away.",
     ]],
+    ["Google Calendar data", [
+      "If a client chooses to connect Google Calendar to Appointment Reminders, Fieldwork reads their Google Calendar events and calendar list, read-only, to schedule reminder emails, and nothing else. We never change their calendar.",
+      "Fieldwork's use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.",
+      "We don't sell Google data, use it for advertising, or use it to train AI models. People don't read it except for security, for support when the client asks, or for legal reasons.",
+      "A client can remove access at any time with Disconnect in the portal or at https://myaccount.google.com/permissions. When they disconnect, we delete the stored access tokens.",
+    ]],
     ["Cookies", [
       "We use essential cookies only: the ones that keep you signed in and keep the service secure. We do not use advertising or tracking cookies. If you book a 20-minute discovery call, the scheduling provider may set its own essential cookies inside its booking window. We also store a random ID in your browser so that, if you later give us your email, we can connect it to audits or demos you started earlier. It isn't shared with anyone or used for advertising. Clearing your browser storage removes it.",
     ]],
