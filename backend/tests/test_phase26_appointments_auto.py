@@ -279,8 +279,8 @@ def test_jrn336_google_oauth_mocked(s, monkeypatch):
 # Shared: FAQ claims
 def test_faq_calendar_claims():
     text = re.sub(r"<script.*?</script>", "", requests.get(f"{SITE}/faq").text, flags=re.S)
-    assert "Cal.com and Calendly bookings can also come in directly" in text
-    assert "Calendly offers webhooks only on its paid plans" in text
+    assert "Cal.com and Calendly bookings can also come in directly, on any Calendly plan." in text
+    assert "only on its paid plans" not in text
     assert "If your portal shows a Connect Google Calendar button" in text
     assert "We never sign in to your calendar" not in text
     assert "admin.google.com" in text and "\u2014" not in text and "\u2013" not in text

@@ -256,3 +256,8 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Tests: backend/tests/test_phase26_appointments_auto.py (+ testing agent's live webhook tests), report iteration_37.json
 
 - 2026-11-06: Privacy "Google Calendar data" section added (approved wording, date unchanged); Google credentials set, button live in preview; scopes openid, userinfo.email, calendar.readonly
+
+## Phase 26b (2026-11-06)
+- Calendly easy setup: paste a personal access token; we create the user-scope webhook (invitee.created/canceled), store the token encrypted, and delete the webhook on disconnect. Paid-plan claims removed (webhooks are on all Calendly plans since 2026-11-03)
+- Google reconnect: status bar "Needs reconnecting", one email plus at most one reminder after 3 days, single-use same-account reconnect link, KPI health metric google_reconnect
+- Tests: backend/tests/test_phase26b_calendly_reconnect.py (mocked Calendly and Google), report iteration_38.json

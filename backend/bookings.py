@@ -8,8 +8,9 @@ import time
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from appointments import appt_client, _insert, booking_twin, schedule, stop, aware, clean_email, name_from_title
 from business import PUBLIC_BASE
@@ -40,13 +41,81 @@ def _out(cfg: dict) -> dict:
     for p in LABEL:
         c = cfg.get(p) or {}
         out[p] = {"connected": bool(c.get("token")), "url": hook_url(c["token"], p) if c.get("token") else None, "secret": c.get("secret"),
-                  "last_event_at": c.get("last_event_at"), "events": c.get("events", 0)}
+                  "last_event_at": c.get("last_event_at"), "events": c.get("events", 0),
+                  "managed": bool(c.get("api_token")), "account_email": c.get("account_email")}
+        if c.get("api_token"):
+            out[p]["secret"] = None  # Calendly holds the signing key; nothing for the client to copy
     return out
 
 
 @router.get("")
 async def get_bookings(doc: dict = Depends(appt_client)):
     return _out(await _cfg(doc["_id"]))
+
+
+# ---------- Calendly easy setup: the client pastes a personal access token, we create the webhook ----------
+CALENDLY_API = "https://api.calendly.com"
+TRANSPORT = None  # tests swap in a mock Calendly
+MSG_PLAN = "Calendly says this account's plan can't send bookings to other apps. Your bookings still reach us through your connected calendar."
+MSG_SCOPE = "That token can't create webhooks. Generate a new personal access token in Calendly and paste it here."
+MSG_BAD = "Calendly didn't accept that token. Check you copied all of it, or generate a new one."
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=4000)
+    confirm: bool = False
+
+
+def _calendly(tok: str) -> httpx.AsyncClient:
+    return httpx.AsyncClient(base_url=CALENDLY_API, timeout=20, transport=TRANSPORT, headers={"Authorization": f"Bearer {tok}"})
+
+
+@router.post("/calendly/token")
+async def calendly_token(body: TokenIn, doc: dict = Depends(appt_client)):
+    if not body.confirm:
+        raise HTTPException(422, "Confirm that reminders go out automatically for new bookings.")
+    from google_calendar import seal
+    tok = body.token.strip()
+    old = (await _cfg(doc["_id"])).get("calendly") or {}
+    hook_token, signing = secrets.token_urlsafe(24), secrets.token_hex(24)
+    try:
+        async with _calendly(tok) as hc:
+            me = await hc.get("/users/me")
+            if me.status_code in (401, 403):
+                raise HTTPException(422, MSG_BAD)
+            me.raise_for_status()
+            user = me.json()["resource"]
+            r = await hc.post("/webhook_subscriptions", json={"url": hook_url(hook_token, "calendly"), "events": ["invitee.created", "invitee.canceled"],
+                                                               "organization": user["current_organization"], "user": user["uri"], "scope": "user", "signing_key": signing})
+    except httpx.HTTPError as e:
+        logger.warning("Calendly connect failed: %s", e)
+        raise HTTPException(502, "We couldn't reach Calendly. Try again in a minute.")
+    if r.status_code == 403:
+        text = r.text.lower()
+        raise HTTPException(422, MSG_PLAN if "upgrade" in text or "paid" in text else MSG_SCOPE)
+    if r.status_code == 401:
+        raise HTTPException(422, MSG_SCOPE)
+    if r.status_code not in (200, 201):
+        logger.warning("Calendly webhook create returned %s", r.status_code)
+        raise HTTPException(502, "Calendly didn't create the connection. Try again in a minute.")
+    if old.get("api_token") and old.get("webhook_uri"):
+        await _drop_calendly_hook(old)
+    await db.appt_settings.update_one({"_id": doc["_id"]}, {"$set": {"bookings.calendly": {
+        "token": hook_token, "secret": signing, "ack_at": now_iso(), "events": old.get("events", 0), "api_token": seal({"t": tok}),
+        "webhook_uri": r.json()["resource"]["uri"], "account_email": user.get("email", ""), "connected_at": now_iso()}}}, upsert=True)
+    return _out(await _cfg(doc["_id"]))
+
+
+async def _drop_calendly_hook(c: dict) -> bool:
+    from google_calendar import unseal
+    try:
+        tok = unseal(c["api_token"])["t"]
+        async with _calendly(tok) as hc:
+            r = await hc.delete(c["webhook_uri"].replace(CALENDLY_API, ""))
+        return r.status_code in (200, 204, 404)
+    except Exception as e:
+        logger.info("Calendly webhook delete skipped: %s", e)
+        return False
 
 
 @router.post("/{provider}")
@@ -63,8 +132,10 @@ async def connect(provider: Provider, body: ConnectIn, doc: dict = Depends(appt_
 
 @router.delete("/{provider}")
 async def disconnect(provider: Provider, doc: dict = Depends(appt_client)):
+    c = (await _cfg(doc["_id"])).get(provider) or {}
+    removed = await _drop_calendly_hook(c) if c.get("api_token") and c.get("webhook_uri") else None
     await db.appt_settings.update_one({"_id": doc["_id"]}, {"$unset": {f"bookings.{provider}": ""}})
-    return _out(await _cfg(doc["_id"]))
+    return {**_out(await _cfg(doc["_id"])), "removed_at_provider": removed}
 
 
 # ---------- signatures ----------

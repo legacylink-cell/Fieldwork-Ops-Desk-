@@ -231,6 +231,7 @@ function ApptInner() {
   const [open, setOpen] = useState(params.get("open"));
   const [filter, setFilter] = useState("");
   const [google, setGoogle] = useState(false);
+  const [gStatus, setGStatus] = useState("");
   const [booking, setBooking] = useState(false);
   const load = () => { http.get("/portal/appointments/settings").then(({ data }) => setS(data)); http.get("/portal/appointments").then(({ data }) => setRows(data)); };
   useEffect(load, []);
@@ -238,11 +239,11 @@ function ApptInner() {
   return (
     <div data-testid="appt-page">
       <TrialMeters only={["appointment-reminders"]} testid="appt-trial-meters" />
-      {s && rows && <StatusBar rows={rows} s={s} sources={s.connected || google || booking} filter={filter} setFilter={setFilter} />}
+      {s && rows && <StatusBar rows={rows} s={s} sources={s.connected || google || booking} filter={filter} setFilter={setFilter} reconnect={gStatus === "reconnect"} />}
       <Block n="01" title="Your calendar" testid="appt-calendar">
         <div id="appt-calendar" />
         <GuestTip />
-        <GoogleConnect onChange={(v) => { setGoogle(v); if (v) load(); }} />
+        <GoogleConnect onChange={(v, st) => { setGoogle(v); setGStatus(st || ""); if (v) load(); }} />
         {s ? <Feed s={s} reload={load} /> : <p className="kicker">Loading…</p>}
         <BookingTools onChange={setBooking} />
       </Block>

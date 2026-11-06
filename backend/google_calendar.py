@@ -61,6 +61,10 @@ class GoogleError(Exception):
     pass
 
 
+class GoogleAuthError(GoogleError):
+    """Google refused to refresh access: expired, revoked or password change. Only a new sign-in fixes it."""
+
+
 def _need():
     if not creds():
         raise HTTPException(404, "Google Calendar sign-in isn't available yet.")
@@ -76,8 +80,10 @@ async def _token(cid: str) -> str:
     cid_, sec = creds()
     async with _client() as hc:
         r = await hc.post(TOKEN_URL, data={"client_id": cid_, "client_secret": sec, "refresh_token": t.get("refresh_token", ""), "grant_type": "refresh_token"})
+    if r.status_code in (400, 401, 403):
+        raise GoogleAuthError("Google access was removed or expired. Connect Google Calendar again.")
     if r.status_code != 200:
-        raise GoogleError("Google access was removed or expired. Connect Google Calendar again.")
+        raise GoogleError(f"Google sign-in service said {r.status_code}")
     d = r.json()
     t.update(access_token=d["access_token"], expires_at=datetime.now(timezone.utc).timestamp() + int(d.get("expires_in", 3600)))
     await db.google_calendar.update_one({"_id": cid}, {"$set": {"tokens": seal(t)}})
@@ -117,11 +123,31 @@ async def start(body: StartIn, doc: dict = Depends(appt_client)):
     _need()
     if not body.confirm:
         raise HTTPException(422, "Confirm that reminders go out automatically for new events.")
+    return {"url": await auth_url(doc["_id"], doc.get("email", ""))}
+
+
+async def auth_url(cid: str, hint: str, same_account: Optional[str] = None) -> str:
     state = secrets.token_urlsafe(24)
-    await db.google_oauth_states.insert_one({"_id": state, "client_id": doc["_id"], "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10)})
+    await db.google_oauth_states.insert_one({"_id": state, "client_id": cid, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10),
+                                             **({"same_account": same_account.lower()} if same_account else {})})
     q = {"client_id": creds()[0], "redirect_uri": redirect_uri(), "response_type": "code", "scope": SCOPES, "access_type": "offline",
-         "prompt": "consent", "include_granted_scopes": "true", "state": state, "login_hint": doc.get("email", "")}
-    return {"url": f"{AUTH_URL}?{urlencode(q)}"}
+         "prompt": "consent", "include_granted_scopes": "true", "state": state, "login_hint": hint}
+    return f"{AUTH_URL}?{urlencode(q)}"
+
+
+@public.get("/reconnect/{token}")
+async def reconnect(token: str):
+    """One click from the reconnect email straight into Google's sign-in for that client. No Fieldwork session is created."""
+    _need()
+    r = await db.google_reconnect.find_one_and_delete({"_id": token})
+    if not r or _aware(r["expires_at"]) < datetime.now(timezone.utc):
+        return _back("link-expired")
+    g = await db.google_calendar.find_one({"_id": r["client_id"]}) or {}
+    return RedirectResponse(await auth_url(r["client_id"], g.get("email", ""), same_account=g.get("email")), status_code=302)
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def _back(result: str) -> RedirectResponse:
@@ -132,7 +158,7 @@ def _back(result: str) -> RedirectResponse:
 async def callback(state: str = "", code: str = "", error: str = ""):
     _need()
     st = await db.google_oauth_states.find_one_and_delete({"_id": state}) if state else None
-    if not st or (st["expires_at"].replace(tzinfo=timezone.utc) if not st["expires_at"].tzinfo else st["expires_at"]) < datetime.now(timezone.utc):
+    if not st or _aware(st["expires_at"]) < datetime.now(timezone.utc):
         return _back("expired")
     if error or not code:
         return _back("cancelled")
@@ -147,15 +173,22 @@ async def callback(state: str = "", code: str = "", error: str = ""):
             return _back("noscope")
         u = await hc.get(USERINFO_URL, headers={"Authorization": f"Bearer {d['access_token']}"})
     email = (u.json().get("email") if u.status_code == 200 else "") or ""
+    if st.get("same_account") and email.lower() != st["same_account"]:
+        # A reconnect link only reconnects the same Google account; a different one has to use the portal button while signed in.
+        return _back("wrong-account")
     tokens = {"access_token": d["access_token"], "refresh_token": d.get("refresh_token", ""),
               "expires_at": datetime.now(timezone.utc).timestamp() + int(d.get("expires_in", 3600))}
+    prev = (await db.google_calendar.find_one({"_id": st["client_id"]}, {"selected": 1}) or {}).get("selected") or []
     await db.google_calendar.update_one({"_id": st["client_id"]}, {"$set": {"tokens": seal(tokens), "email": email.lower(), "connected_at": now_iso(),
-                                                                            "status": "ok", "message": "", "ack_at": now_iso()}}, upsert=True)
+                                                                            "status": "ok", "message": "", "ack_at": now_iso()},
+                                                                   "$unset": {"reconnect_since": "", "reconnect_emails": "", "reconnect_emailed_at": ""}}, upsert=True)
+    await db.google_reconnect.delete_many({"client_id": st["client_id"]})
     try:
         cals = (await _get(st["client_id"], "/users/me/calendarList", {"minAccessRole": "reader"})).get("items", [])
         listed = [{"id": c["id"], "summary": c.get("summaryOverride") or c.get("summary") or c["id"], "primary": bool(c.get("primary"))} for c in cals]
+        keep = [i for i in prev if i in {c["id"] for c in listed}]
         await db.google_calendar.update_one({"_id": st["client_id"]}, {"$set": {"calendars": listed,
-                                                                                "selected": [c["id"] for c in listed if c["primary"]][:1]}})
+                                                                                "selected": keep or [c["id"] for c in listed if c["primary"]][:1]}})
     except GoogleError as e:
         logger.warning("Google calendar list failed: %s", e)
     return _back("connected")
@@ -239,6 +272,9 @@ async def sync_google(doc: dict) -> dict:
                 page = d.get("nextPageToken")
                 if not page:
                     break
+    except GoogleAuthError:
+        await needs_reconnect(doc, g)
+        return {"found": 0, "error": RECONNECT_MSG}
     except GoogleError as e:
         await db.google_calendar.update_one({"_id": doc["_id"]}, {"$set": {"status": "error", "message": str(e), "last_sync": now_iso()}})
         return {"found": 0, "error": str(e)}
@@ -246,6 +282,40 @@ async def sync_google(doc: dict) -> dict:
     msg = f"Connected, {len(events)} upcoming appointment{'' if len(events) == 1 else 's'} found"
     await db.google_calendar.update_one({"_id": doc["_id"]}, {"$set": {"status": "ok", "message": msg, "last_sync": now_iso()}})
     return {"found": len(events), "cancelled": gone}
+
+
+RECONNECT_MSG = ("Needs reconnecting: Google stopped letting us read your calendar. Appointments we already have keep their reminders; "
+                 "new events won't come in until you reconnect.")
+REMIND_AFTER = timedelta(days=3)
+
+
+async def needs_reconnect(doc: dict, g: dict):
+    """Mark the connection, then email the client once, plus at most one reminder after 3 days."""
+    now = datetime.now(timezone.utc)
+    await db.google_calendar.update_one({"_id": doc["_id"]}, {"$set": {"status": "reconnect", "message": RECONNECT_MSG, "last_sync": now_iso(),
+                                                                       "reconnect_since": g.get("reconnect_since") or now_iso()}})
+    sent, last = g.get("reconnect_emails", 0), g.get("reconnect_emailed_at")
+    if sent >= 2 or (sent == 1 and last and datetime.fromisoformat(last) > now - REMIND_AFTER):
+        return
+    claim = await db.google_calendar.update_one({"_id": doc["_id"], "reconnect_emails": {"$in": [sent, None]} if sent == 0 else sent},
+                                                {"$set": {"reconnect_emails": sent + 1, "reconnect_emailed_at": now_iso()}})
+    if not claim.modified_count:
+        return  # another sync run already sent this one
+    token = secrets.token_urlsafe(24)
+    await db.google_reconnect.insert_one({"_id": token, "client_id": doc["_id"], "expires_at": now + timedelta(days=7)})
+    from trial import branded_email
+    from mailer import send_email, MailError
+    paras = [f"Google stopped letting Fieldwork read {g.get('email') or 'your Google Calendar'}. This usually happens after a password change, "
+             "when access is removed in your Google account, or when Google's access expires.",
+             "Reminders for appointments we already have keep sending as normal. New events you add in Google Calendar won't reach us, "
+             "and won't get reminders, until you reconnect.",
+             "Reconnecting takes one click and a Google sign-in. Your calendar choices stay the same."]
+    html, text = branded_email("Appointment Reminders", "Reconnect Google Calendar" if sent == 0 else "Reminder: reconnect Google Calendar",
+                               doc.get("name") or "", paras, ("Reconnect Google Calendar", f"{PUBLIC_BASE}/api/google-calendar/reconnect/{token}"))
+    try:
+        await send_email(to=doc["email"], subject="Reconnect Google Calendar to keep new appointments coming in", html=html, text=text)
+    except MailError as e:
+        logger.warning("Reconnect email not sent: %s", e)
 
 
 async def sync_due():
@@ -264,3 +334,5 @@ async def sync_due():
 
 async def ensure_google_indexes():
     await db.google_oauth_states.create_index("expires_at", expireAfterSeconds=0)
+    await db.google_reconnect.create_index("expires_at", expireAfterSeconds=0)
+    await db.google_reconnect.create_index("client_id")

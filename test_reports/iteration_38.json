@@ -1,0 +1,34 @@
+{
+  "summary": "Phase 26b (Calendly token setup + Google reconnect) tested end to end against the public URL. Backend: the E1 mocked suite passes 10/10, and the new public-URL suite passes 9/9. The real Calendly API rejects a fake token and the backend returns the MSG_BAD 422. Cal.com connect and disconnect work. A random reconnect token gets a 302 to /portal/appointments?google=link-expired. The admin KPI includes google_reconnect. Frontend as maya: the Calendly card has 3 steps, a password-type token field, and a Connect button that is disabled while the field is empty. Connect opens the confirm step, and a fake token shows the exact error. There is no appt-booking-calendly-plan element and no 'paid plans' or 'we'll set it up with you' text. No em/en dashes were found on the page. The Cal.com UI flow works: connect, confirm, URL and 48-char secret shown, disconnect. The link-expired toast is shown and the URL param is cleaned. At 390px, scrollWidth is 390 (no horizontal scroll). Admin KPI card kpi-google_reconnect shows 'Google Calendar needs reconnecting' with value 0. FAQ visible text is correct. One preview-only issue: the served /faq HTML had stale FAQPage JSON-LD that still said 'only on its paid plans'. It came from the dev-server SEO middleware's cached require() of faq.json, and a frontend restart fixed it.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/portal/appointments/bookings/calendly", "issue": "Returns removed_at_provider=false when Calendly webhook delete fails, but the frontend toast always says 'We removed the connection in Calendly'. The stored token is deleted anyway, which leaves an orphan webhook at Calendly (it points at a URL that now returns 404)."},
+      {"endpoint": "GET /api/google-calendar/reconnect/{token}", "issue": "Security hardening: the link can be reused for 7 days until a callback succeeds, and the callback doesn't check that the Google account email matches the previous g.email. Anyone with a forwarded email can attach a different Google account to that client. Consider making it single-use or checking the email."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FAQ SEO JSON-LD (dev server)", "issue": "frontend/plugins/seo/head.js does require('../../src/content/faq.json'). Node caches this when the dev server starts, so the FAQPage JSON-LD in served /faq HTML stayed stale ('Calendly offers webhooks only on its paid plans') after faq.json was edited. Fixed for now by restarting the frontend. The production build (build/faq/index.html) is correct.", "selector": "script[type='application/ld+json']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_phase26b_public_api.py", "/app/backend/tests/test_phase26b_calendly_reconnect.py", "/app/test_reports/pytest/phase26b_public.xml"],
+  "action_items": [
+    "Optional: in the CalendlyCard off() handler, use removed_at_provider. If it's false, say the token was deleted and ask the client to delete the webhook in Calendly. Also add try/catch to the disconnect handlers (CalendlyCard.off, Provider.off).",
+    "Optional: in the dev SEO middleware, read faq.json fresh (fs.readFileSync + JSON.parse) so FAQ edits show up in the preview without a restart.",
+    "Optional: harden the reconnect link (single use, or check the email matches the previous g.email in the callback)."
+  ],
+  "critical_code_review_comments": [
+    "bookings.calendly_token: HTTPException raised inside the httpx try is not swallowed (good). The 403 plan vs scope check relies on 'upgrade'/'paid' text in Calendly's body, which is fragile but acceptable.",
+    "needs_reconnect: the atomic claim on reconnect_emails stops duplicate emails. The 3-day reminder and the max of 2 emails look correct.",
+    "kpis google_reconnect pluralization is correct ('1 client needs' / '2 clients need')."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase26b_public_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (after restarting the frontend for the stale FAQ JSON-LD)"},
+  "seed_data_creation": "None. Cal.com was connected for maya during the test and then disconnected. Calendly was never connected.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the public suite with: REACT_APP_BACKEND_URL=... pytest tests/test_phase26b_public_api.py -n 0. The real Calendly API returns 401 for fake tokens, which gives MSG_BAD. Don't complete a Google sign-in in preview. The FAQ JSON-LD in dev comes from plugins/seo/head.js, which caches faq.json, so restart the frontend after editing it."
+}

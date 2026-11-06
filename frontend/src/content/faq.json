@@ -113,7 +113,7 @@
      "a": [
       "You paste your calendar's private link (the secret address, often called an iCal or ICS link) from Google Calendar, Outlook or another calendar app, and we read it every 15 minutes. We only read it. The public address and embed link don't work, because they don't include your appointments.",
       "On a Google Workspace account, the secret address only appears if your admin allows it: admin.google.com, Apps, Google Workspace, Calendar, Sharing settings, External sharing options for primary calendars, \"Share all information, but outsiders cannot change calendars\".",
-      "Cal.com and Calendly bookings can also come in directly through a private webhook, so they appear the moment they're booked. Calendly offers webhooks only on its paid plans; on the free plan, its bookings reach us through the calendar it books into. A booking that shows up both ways is counted once.",
+      "Cal.com and Calendly bookings can also come in directly, on any Calendly plan. They appear the moment they're booked, and a booking that shows up both directly and in your calendar is counted once.",
       "If your portal shows a Connect Google Calendar button, you can sign in with Google instead, with read-only access. You can also add appointments by hand."
      ]
     },

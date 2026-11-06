@@ -321,13 +321,17 @@ async def health(w, ids) -> list:
                      alert_fn=lambda v: {"text": f"{v} checkout(s) failed. Run the checkout check on the Stripe card.", "href": "/admin#stripe"} if v else None)
     backlog = await db.seq_sends.count_documents({"status": "Scheduled", "due_at": {"$lte": w.now}, "client_id": {"$nin": ids}})
     waiting = await db.triage_msgs.count_documents({"status": "Open", "client_id": {"$nin": ids}})
+    rc = await db.google_calendar.count_documents({"status": "reconnect", "_id": {"$nin": ids}})
+    gcal = M("google_reconnect", "Google Calendar needs reconnecting", "Clients whose Google Calendar connection stopped refreshing. Their existing reminders still send; "
+             "new events stop syncing until they reconnect. Each gets one email and at most one reminder.", w, rc, now_only=True,
+             alert={"text": f"{rc} client{'s' if rc != 1 else ''} need{'' if rc != 1 else 's'} to reconnect Google Calendar.", "href": "/admin#admin-clients"} if rc else None)
     return [sent, failed,
             from_events("bounces", "Bounces", "Emails that came back undeliverable in this period. Counted since the KPI page was added.", await events("kpi_events", "at", {"kind": "bounce"}, w), w),
             *route_m, inbox, co,
             from_events("ai_failures", "AI generation failures", "Times a draft, reply or chat answer could not be written by the AI model. Counted since the KPI page was added.",
                         await events("kpi_events", "at", {"kind": "ai_fail"}, w), w),
             M("followup_backlog", "Follow-up queue backlog", "Follow-up emails that are due now but not sent yet.", w, backlog, now_only=True),
-            M("support_waiting", "Support messages awaiting reply", "Triaged support emails still open across all clients.", w, waiting, now_only=True)]
+            M("support_waiting", "Support messages awaiting reply", "Triaged support emails still open across all clients.", w, waiting, now_only=True), gcal]
 
 
 def funnel(g: dict, new_paying: dict, trials: dict) -> list:
