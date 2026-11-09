@@ -338,8 +338,8 @@ async def ops_loop():
     while True:
         try:
             now = datetime.now(timezone.utc)
-            for doc in await db.users.find({"role": "client", f"tools.{SLUG}": {"$exists": True}}).to_list(5000) + \
-                    await db.users.find({"role": "client", "trial.status": "running", f"tools.{SLUG}": {"$exists": False}}).to_list(5000):
+            for doc in await db.users.find({"role": "client", "$or": [{f"tools.{SLUG}": {"$exists": True}}, {f"free_access.{SLUG}": {"$exists": True}},
+                                                                       {"trial.status": "running"}]}).to_list(5000):
                 if not tool_active(doc, SLUG) or doc.get("suspended"):
                     continue
                 local = now.astimezone(tz_of(doc))

@@ -235,13 +235,15 @@ function ApptInner() {
   const [booking, setBooking] = useState(false);
   const load = () => { http.get("/portal/appointments/settings").then(({ data }) => setS(data)); http.get("/portal/appointments").then(({ data }) => setRows(data)); };
   useEffect(load, []);
+  const ready = !!(s && rows);
+  useEffect(() => { if (ready && window.location.hash === "#appt-calendar") document.getElementById("appt-calendar")?.scrollIntoView(); }, [ready]);
   const shown = rows && (filter ? rows.filter(needsEmail) : rows);
   return (
     <div data-testid="appt-page">
       <TrialMeters only={["appointment-reminders"]} testid="appt-trial-meters" />
       {s && rows && <StatusBar rows={rows} s={s} sources={s.connected || google || booking} filter={filter} setFilter={setFilter} reconnect={gStatus === "reconnect"} />}
       <Block n="01" title="Your calendar" testid="appt-calendar">
-        <div id="appt-calendar" />
+        <div id="appt-calendar" className="scroll-mt-48" />
         <GuestTip />
         <GoogleConnect onChange={(v, st) => { setGoogle(v); setGStatus(st || ""); if (v) load(); }} />
         {s ? <Feed s={s} reload={load} /> : <p className="kicker">Loading…</p>}

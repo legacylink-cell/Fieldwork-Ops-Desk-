@@ -1,0 +1,31 @@
+{
+  "summary": "Phase 27 Portal Overview tested on backend and frontend. Backend: the main agent's test_phase27_overview.py passes 8/8. A new read-only demo regression test, test_phase27_overview_demo.py, passes 5/5. It covers the overview.demo counts (4 running, 7 need setup), the single invoice-replies alert pointing to /portal/chaser, savings of 2.3 hours, Free access labels, no dashes, card paths and setup_path, summary tools_on=11, the Halden no-tools case with legacy data intact, 401 with no auth, 403 for admin, and a response time under 2s. Frontend at 1440: the summary line reads exactly '11 tools on. 4 running, 7 need setup. 1 thing to check.' The alert links to /portal/chaser. There are 11 cards, each with state, access, stats and next step. Finish setup and Open links go to the right pages (chatbot, tools/follow-ups, tools/email, appointments#appt-calendar). Savings shows 2.3 hours, and the method toggle opens and hides the method panel. More tools shows 'You have every tool we offer.' and See the menu. The header kicker shows 'CLIENT PORTAL · 11 TOOLS ACTIVE'. The grid has 3 columns. No legacy empty states appear, and Projects and Custom automations are hidden. At 390: no horizontal scroll, and the grid is a single column. Halden: the overview-no-tools empty state, recorded totals (251 h / $8,534), Monthly savings, Custom automations, Projects, and a More tools row with 11 links all render. No em or en dashes in the Overview text.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Appointments hash scroll (#appt-calendar)", "issue": "After the Finish setup deep link, #appt-calendar sits at top=0 under the fixed 64px site header, so the block heading is hidden behind the header (seen at 390px). Add scroll-margin-top (e.g. scroll-mt-24) to the #appt-calendar element or offset the scroll.", "selector": "#appt-calendar", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Overview More tools", "issues": ["The links go to /portal/automations#{slug}, but the catalog cards (catalog-card-{slug}) have no id={slug}, so the hash is not a real anchor target. The page did scroll during the test, but it is not verified to land on the right card. Consider adding id={item.slug} to the catalog card article."]},
+      {"screen": "Overview savings method", "issues": ["The minutes-per-action list shows all 10 action types, including ones with 0 actions. That is fine, but you could show only the counted ones or add counts per row for clarity."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase27_overview.py", "/app/backend/tests/test_phase27_overview_demo.py", "/app/test_reports/pytest/phase27_demo.xml"],
+  "action_items": [
+    "LOW: add scroll-margin-top to the #appt-calendar block so the sticky header does not cover its heading after the hash deep link",
+    "LOW: add id={slug} to the catalog cards so the More tools links /portal/automations#{slug} land on the right card"
+  ],
+  "critical_code_review_comments": [
+    "overview.py history(): the unused 'noun' parameter can be removed",
+    "weekly-ops-report card is always 'Running' even when no recipients or settings are configured. Confirm this is intended.",
+    "invoice-chaser counts as Running when any chase_invoices row exists, even if all of them are Paused or Paid (the demo shows '0 invoices being chased now' as Running). This is acceptable but may confuse users.",
+    "Frontend Catalog.jsx and AdminPlanTools.jsx keep their own copies of the free-access logic (freeOf), duplicating the backend logic. Watch for drift."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase27_overview_demo.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (2 low-priority polish items)"},
+  "seed_data_creation": "None. The demo test is read-only. The main agent's test creates and cleans up its own user_p27* users.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run each pytest file in its own process. test_phase27_overview_demo.py depends on the overview.demo seeded numbers (4 running, 7 need setup, 2.3 h, 1 invoice-replies alert). If the seed changes, update the expected values."
+}

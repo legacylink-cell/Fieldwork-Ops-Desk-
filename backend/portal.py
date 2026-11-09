@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from core import db, now_iso, oid_or_404, dsum
 from auth import require_client
+from tool_catalog import BUILT, tool_active
 from models import (User, Project, Automation, SavingsEntry, Invoice, Message, MessageIn, CatalogItem,
                     AutomationRequest, RequestIn, MonthPoint, Totals, AuditSummary)
 
@@ -56,6 +57,7 @@ class PortalSummary(BaseModel):
     requests: List[AutomationRequest]
     audits: List[AuditSummary]
     unread_messages: int
+    tools_on: int = 0
 
 
 @router.get("/summary", response_model=PortalSummary, response_model_by_alias=False)
@@ -67,8 +69,10 @@ async def summary(user: User = Depends(require_client)):
         db.messages.count_documents({"client_id": cid, "sender": "admin", "read_by_client": False}),
     )
     totals, monthly = totals_and_months(savings)
+    doc = await db.users.find_one({"_id": cid})
     return PortalSummary(user=user, projects=projects, automations=automations, totals=totals, monthly=monthly,
-                         invoices=invoices, requests=requests, audits=audits, unread_messages=unread)
+                         invoices=invoices, requests=requests, audits=audits, unread_messages=unread,
+                         tools_on=sum(1 for t in BUILT if tool_active(doc, t["slug"])))
 
 
 def add_owned_routes(path: str, coll: str, model: Type, sort=("created_at", -1)):

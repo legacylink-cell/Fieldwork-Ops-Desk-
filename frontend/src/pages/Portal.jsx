@@ -7,9 +7,9 @@ import { Pill, Empty, Block, Figure } from "@/components/app/Ui";
 import { SavingsChart } from "@/components/app/SavingsChart";
 import { Thread } from "@/components/app/Thread";
 import { CatalogGrid } from "@/components/app/Catalog";
-import { activeToolCount } from "@/components/app/AdminPlanTools";
 import { useCatalog } from "@/pages/Automations";
 import { TrialBanner } from "@/components/app/Trial";
+import { OverviewSummary, SavingsEstimate, ToolCards, MoreTools } from "@/components/app/OverviewTools";
 
 const MenuLink = ({ testid = "portal-empty-menu-link" }) => <Link to="/portal/automations" className="btn-ink !py-2.5" data-testid={testid}>Browse the automation menu</Link>;
 
@@ -28,7 +28,7 @@ export function PortalLayout() {
     ["/portal/chatbot", "Chatbot", "chatbot"], ["/portal/tools", "Tools", "tools"], ["/portal/quotes", "Quotes", "quotes"], ["/portal/chaser", "Invoice chaser", "chaser"], ["/portal/onboarding", "Onboarding", "onboarding"], ["/portal/appointments", "Appointments", "appointments"], ["/portal/crm", "CRM entry", "crm"], ["/portal/ops-report", "Weekly report", "ops-report"], ["/portal/triage", "Support triage", "triage"],
     ["/portal/profile", "Business profile", "profile"], ["/portal/billing", "Tools & billing", "billing"],
   ];
-  const n = activeToolCount(data.user);
+  const n = data.tools_on;
   const plan = n ? ` · ${n} tool${n > 1 ? "s" : ""} active` : "";
   return <Shell testid="portal-page" prefix="portal" tabs={tabs} ctx={{ data, reload }}
     head={<><AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" /><TrialBanner /></>} />;
@@ -49,25 +49,43 @@ const CompanyPrompt = ({ reload }) => {
   );
 };
 
+const NoTools = () => (
+  <Empty testid="overview-no-tools" action={<MenuLink testid="overview-no-tools-link" />}>You have no tools on yet. Start a free trial or pick one from the menu.</Empty>
+);
+
+const LegacyRecords = ({ totals, monthly, automations }) => {
+  const active = automations.filter((a) => a.status === "Live");
+  return (<>
+    {totals.entries > 0 && (
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 border-y border-ink sm:divide-x divide-rule" data-testid="portal-recorded-totals">
+        <div className="sm:pr-8"><Figure label="Hours recorded by Fieldwork" value={num(totals.hours, 2)} sub={`from ${totals.entries} savings ${totals.entries === 1 ? "entry" : "entries"}`} testid="portal-total-hours" /></div>
+        <div className="sm:px-8 border-t sm:border-t-0 border-rule"><Figure label="Saved to date" value={money2(totals.dollars)} sub="as recorded by Fieldwork" testid="portal-total-dollars" /></div>
+        <div className="sm:pl-8 border-t sm:border-t-0 border-rule"><Figure label="Custom automations live" value={active.length} sub={`${num(active.reduce((s, a) => s + a.hours_per_week, 0), 2)} h/wk combined`} testid="portal-active-count" /></div>
+      </div>
+    )}
+    {monthly.length > 0 && <Block n="·" title="Monthly savings" testid="portal-monthly"><SavingsChart data={monthly} /></Block>}
+  </>);
+};
+
 export function PortalOverview() {
   const { data, reload } = useOutletContext();
   const { totals, monthly, projects, automations } = data;
-  const active = automations.filter((a) => a.status === "Live");
+  const fetcher = useCallback(() => http.get("/portal/overview").then((r) => r.data), []);
+  const { data: o, error } = useLoader(fetcher);
   return (
     <div data-testid="portal-overview">
       {!data.user.company && <CompanyPrompt reload={reload} />}
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 border-y border-ink sm:divide-x divide-rule">
-        <div className="sm:pr-8"><Figure label="Hours saved to date" value={num(totals.hours, 2)} sub={`from ${totals.entries} savings ${totals.entries === 1 ? "entry" : "entries"}`} testid="portal-total-hours" /></div>
-        <div className="sm:px-8 border-t sm:border-t-0 border-rule"><Figure label="Saved to date" value={money2(totals.dollars)} sub="as recorded by Fieldwork" testid="portal-total-dollars" /></div>
-        <div className="sm:pl-8 border-t sm:border-t-0 border-rule"><Figure label="Live automations" value={active.length} sub={`${num(active.reduce((s, a) => s + a.hours_per_week, 0), 2)} h/wk combined`} testid="portal-active-count" /></div>
-      </div>
+      {error && <p className="mt-8 text-sm" data-testid="overview-error">We couldn't load your tools just now. Refresh the page to try again.</p>}
+      {!o && !error && <p className="mt-8 kicker" data-testid="overview-loading">Loading your tools…</p>}
+      {o && (o.tools.length ? <>
+        <OverviewSummary o={o} />
+        <SavingsEstimate s={o.savings} />
+        <Block n="01" title="Your tools" testid="overview-tools"><ToolCards tools={o.tools} /></Block>
+      </> : <div className="mt-8"><NoTools /></div>)}
+      <LegacyRecords totals={totals} monthly={monthly} automations={automations} />
 
-      <Block n="01" title="Monthly savings" testid="portal-monthly">
-        {monthly.length ? <SavingsChart data={monthly} /> : <Empty testid="portal-monthly-empty">No savings recorded yet. Your first month's figures appear here once an automation goes live.</Empty>}
-      </Block>
-
-      <Block n="02" title="Active automations" testid="portal-automations">
-        {automations.length === 0 ? <Empty testid="portal-automations-empty" action={<MenuLink testid="portal-automations-empty-link" />}>No automations running yet. Pick one from the menu.</Empty> : (
+      {automations.length > 0 && <Block n="·" title="Custom automations" testid="portal-automations">
+        {(
           <ul className="border-t border-rule">
             {automations.map((a) => (
               <li key={a.id} className="py-5 border-b border-rule grid grid-cols-12 gap-3 items-baseline" data-testid={`portal-automation-${a.id}`}>
@@ -78,10 +96,10 @@ export function PortalOverview() {
             ))}
           </ul>
         )}
-      </Block>
+      </Block>}
 
-      <Block n="03" title="Projects" testid="portal-projects">
-        {projects.length === 0 ? <Empty testid="portal-projects-empty" action={<MenuLink />}>No projects yet. Request an automation to get started.</Empty> : (
+      {projects.length > 0 && <Block n="·" title="Projects" testid="portal-projects">
+        {(
           <ul className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-ink">
             {projects.map((p) => (
               <li key={p.id} className="p-5 sm:p-6 border-b border-r border-ink bg-sheet" data-testid={`portal-project-${p.id}`}>
@@ -92,16 +110,18 @@ export function PortalOverview() {
             ))}
           </ul>
         )}
-      </Block>
+      </Block>}
+      {o && <MoreTools others={o.others} />}
     </div>
   );
 }
 
 export function PortalMenu() {
   const items = useCatalog();
+  useEffect(() => { if (items?.length && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView(); }, [items]);
   return (
     <Block n="·" title="Automation menu" testid="portal-menu">
-      <p className="mb-6 text-ink-2 max-w-2xl">Every tool has a one-time setup fee, then a monthly price. Open any tool you already have, including everything in your free trial, and buy only the ones you want to keep.</p>
+      <p className="mb-6 text-ink-2 max-w-2xl">Every tool has a one-time setup fee, then a monthly price. Open any tool you already have, whether paid, on free access or in your free trial, and buy only the ones you want to keep.</p>
       {items === null ? <p className="kicker">Loading…</p> : <CatalogGrid items={items} />}
     </Block>
   );

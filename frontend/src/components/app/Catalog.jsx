@@ -32,7 +32,7 @@ const CardActions = ({ slug }) => {
 };
 
 export const CatalogCard = ({ item, i }) => (
-  <article className="flex flex-col p-6 sm:p-7 border-b border-r border-ink bg-sheet transition-colors duration-200 hover:bg-paper" data-testid={`catalog-card-${item.slug}`}>
+  <article id={item.slug} className="scroll-mt-24 flex flex-col p-6 sm:p-7 border-b border-r border-ink bg-sheet transition-colors duration-200 hover:bg-paper" data-testid={`catalog-card-${item.slug}`}>
     <div className="flex items-baseline justify-between gap-3">
       <span className="figure text-sm text-vermilion">{String(i + 1).padStart(2, "0")}</span>
       {item.category && <span className="kicker">{item.category}</span>}

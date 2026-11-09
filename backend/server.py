@@ -26,6 +26,7 @@ from core import db, client, BaseDocument, now_iso, EMAIL_RE, MODELS, ModelLabel
 from auth import router as auth_router, require_admin, ensure_auth_indexes
 from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
+from overview import router as overview_router
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
 from sales import router as sales_router
@@ -587,6 +588,7 @@ app.include_router(api)
 app.include_router(auth_router)
 app.include_router(reset_router)
 app.include_router(portal_router)
+app.include_router(overview_router)
 app.include_router(catalog_router)
 app.include_router(admin_router)
 app.include_router(billing_router)

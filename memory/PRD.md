@@ -261,3 +261,10 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Calendly easy setup: paste a personal access token; we create the user-scope webhook (invitee.created/canceled), store the token encrypted, and delete the webhook on disconnect. Paid-plan claims removed (webhooks are on all Calendly plans since 2026-11-03)
 - Google reconnect: status bar "Needs reconnecting", one email plus at most one reminder after 3 days, single-use same-account reconnect link, KPI health metric google_reconnect
 - Tests: backend/tests/test_phase26b_calendly_reconnect.py (mocked Calendly and Google), report iteration_38.json
+
+## Phase 27 Portal Overview reflects enabled tools (2026-11-09)
+- New GET /api/portal/overview (backend/overview.py): client-only and client-isolated. It uses the same access check as the tools (paid, free access, trial) and returns per-tool cards (Running or Needs setup, next step, deep link, real numbers for the last 30 days), alerts, and a savings estimate (actions in the last 30 days x the fixed minutes per action also used by the Weekly Ops Report), plus the tools the client does not have.
+- The Overview UI (components/app/OverviewTools.jsx) shows a summary line with alerts, the savings estimate with a "How we estimate" panel, Your tools cards, and a More tools row. Legacy totals, chart, custom automations and Projects show only when they have data.
+- Stale-logic fixes: header "N tools active" now comes from the backend tools_on, which also counts trial tools. Weekly Ops Report scheduler now includes clients with only free access (it skipped them before). Automation menu copy mentions free access. Catalog cards have anchors. Appointments #appt-calendar deep link scrolls into view.
+- Tests: tests/test_phase27_overview.py (8), test_phase27_overview_demo.py (5, by the testing agent). Screenshots: /app/test_reports/phase27.
+- Backlog: optional hourly cost in the business profile to turn hours into dollars; an "N tools active" figure in the admin client view that includes trial.
