@@ -48,6 +48,7 @@ const AdminClientDetail = named(adminMod, "AdminClientDetail");
 const AdminRequests = named(adminMod, "AdminRequests");
 const AdminCatalog = named(adminMod, "AdminCatalog");
 const AdminPricingPage = named(adminMod, "AdminPricingPage");
+const AdminDecksPage = named(adminMod, "AdminDecksPage");
 const AdminMessages = named(adminMod, "AdminMessages");
 const PortalBilling = named(() => import("@/pages/Billing"), "PortalBilling");
 const PortalChatbot = named(() => import("@/pages/Chatbot"), "PortalChatbot");
@@ -145,6 +146,7 @@ function AppRoutes() {
           <Route path="requests" element={<AdminRequests />} />
           <Route path="catalog" element={<AdminCatalog />} />
           <Route path="pricing" element={<AdminPricingPage />} />
+          <Route path="decks" element={<AdminDecksPage />} />
           <Route path="messages" element={<AdminMessages />} />
         </Route>
         <Route path="*" element={<NotFound />} />

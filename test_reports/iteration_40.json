@@ -1,0 +1,41 @@
+{
+  "summary": "Phase 28 pitch decks tested end to end. Backend: existing test_phase28_decks.py 9/9 pass (-n 0), plus a new test_phase28_decks_extra.py with 12/12 passing (single-tool below-fee warning, 2 vs 3 tool discount, 7 validation 422 cases, 404s, PPTX text scan, unknown ext, example share links still live). UI at 1440px: Pitch decks tab, picking tools prefills per-tool inputs, live preview math checked by hand (hours 4.5, $741/mo, setup $3,600, fee $158.95 at 15% off, Month 7), live update on edit, industry change re-prefills (clinic preset 15/6/70, 120/2/80, 10/8/60), warning plus 'No payback' plus 'None claimed' for the below-fee case, Generate puts the deck in history, PDF/PPTX downloads work, share link make/copy/open without sign-in (inline PDF)/turn off (404 after), Duplicate and edit prefills, Delete cancel/confirm sends it to trash, examples button is idempotent (still 2 Example decks). 390px: no horizontal scroll and the layout is clean. Example deck PDF text reads honest and in American English with no dashes; the numbers on the slides match the formulas. The two example decks and their share links were not touched (all 4 links return 200).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/decks/{id}/share", "issue": "Calling it on a deck whose link is already live quietly swaps in a new token, so the link already sent to the prospect stops working. The UI only shows 'Make a share link' when no link is live, so for now only the API can hit this. Consider returning the live token instead, or asking first."},
+      {"endpoint": "GET /api/decks/s/{token}/pdf", "issue": "The filename cleanup removes underscores, so the file is named 'TESTUI Landscaping', while the admin download names it 'TEST_UI Landscaping' (the frontend builds that name itself without cleanup). Small mismatch."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DeckPreview net values", "issue": "Negative money shows as '$-3,531' / '$-5,963'. It should read '-$3,531' or 'minus $3,531' (the PDF uses 'minus'). Cause: money() in lib/api.js puts the sign after the $.", "selector": "[data-testid=deck-preview-net12], [data-testid=deck-preview-net36]", "priority": "LOW"},
+      {"component": "DeckPreview fee", "issue": "money2 allows 0 to 2 decimals, so the fee shows as '$268.6' and not '$268.60'. The PDF shows $243.10.", "selector": "[data-testid=deck-preview-fee]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Live preview with invalid input", "issue": "If an input is out of range (for example minutes cleared to 0, or hourly cost under 5), /preview returns 422 and the error is swallowed by .catch(() => {}). The old numbers stay on screen with no hint. Generate then shows only a toast.", "affected_selectors": ["[data-testid=deck-preview]"]}
+    ],
+    "design_issues": [
+      {"screen": "/admin/decks history", "issues": ["'Turn off link' revokes in one click with no confirm, right next to the example decks whose links were already sent. A confirm like the one Delete has would prevent accidental revokes."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase28_decks.py", "/app/backend/tests/test_phase28_decks_extra.py", "/app/test_reports/pytest/phase28_decks.xml", "/app/test_reports/pytest/phase28_decks_extra.xml"],
+  "action_items": [
+    "Format negative money as '-$X' or 'minus $X' in the deck preview (lib/api.js money)",
+    "Show 2 decimals for the fee in the deck preview (money2 minimumFractionDigits 2 when there are cents)",
+    "Show an 'inputs out of range' hint (or clear the preview) when /admin/decks/preview fails",
+    "Optional: confirm before 'Turn off link', and make POST share keep an already-live token"
+  ],
+  "critical_code_review_comments": [
+    "decks.py share(): replaces the token without checking whether one is already live",
+    "ROI wording: slide 9 shows '2.9x' next to 'Every $1 returns about $2.85', two roundings of the same number on one slide. Minor",
+    "Deck tool order follows the catalog order, not the order picked. That's fine, just noting it",
+    "Expiry check compares ISO strings, which works because both sides come from datetime.isoformat() with +00:00"
+  ],
+  "updated_files": ["/app/backend/tests/test_phase28_decks_extra.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% of requested flows; 2 low-priority formatting bugs"},
+  "seed_data_creation": "Created one UI deck 'TEST_UI Landscaping' plus pytest decks. All were deleted and their trash entries removed by id. Only the 2 example decks remain. Example share links were never revoked or rotated.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run both phase28 test files with -n 0, one file per process. Admin tab testid: admin-tab-decks. Example share links are in /app/test_reports/phase28/links.txt. Do NOT call POST /share on the example decks, because it rotates the token."
+}

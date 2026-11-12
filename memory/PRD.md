@@ -268,3 +268,10 @@ Phase 1 of "Fieldwork" (FARM stack): editorial marketing site (Home, Services ×
 - Stale-logic fixes: header "N tools active" now comes from the backend tools_on, which also counts trial tools. Weekly Ops Report scheduler now includes clients with only free access (it skipped them before). Automation menu copy mentions free access. Catalog cards have anchors. Appointments #appt-calendar deep link scrolls into view.
 - Tests: tests/test_phase27_overview.py (8), test_phase27_overview_demo.py (5, by the testing agent). Screenshots: /app/test_reports/phase27.
 - Backlog: optional hourly cost in the business profile to turn hours into dollars; an "N tools active" figure in the admin client view that includes trial.
+
+## Phase 28 Prospect pitch decks (2026-11-12)
+- Admin > Pitch decks (/admin/decks): prospect inputs, a tool picker with per-tool tasks, minutes and automation share prefilled from industry presets (backend/deck_math.py PRESETS), and a live preview (POST /api/admin/decks/preview).
+- Generate (POST /api/admin/decks) builds 13 slides from one layout spec (backend/deck_render.py). The PPTX uses python-pptx with native line and column charts and Georgia/Arial. The PDF uses reportlab with the real brand fonts (TTFs in backend/assets/fonts, converted from the site's woff2). Both files are stored in Emergent object storage, with history, Duplicate and edit, Delete to the 30-day trash, and a 30-day revocable share link (/api/decks/s/{token}/{pdf|pptx}).
+- Math: ROI calculator formula per tool, stored prices, bundle discount, setup plus first month in month 1. When savings don't beat the fee the deck warns and makes no payback claim.
+- Example decks: POST /api/admin/decks/examples (idempotent; landscaping and dental).
+- Tests: tests/test_phase28_decks.py (9), test_phase28_decks_extra.py (12). Slide PNGs in /app/test_reports/phase28/slides.

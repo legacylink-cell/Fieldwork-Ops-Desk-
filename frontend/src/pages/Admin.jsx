@@ -21,6 +21,7 @@ import { AdminLeadsView } from "@/components/app/AdminLeadsView";
 import { AdminBrandKit } from "@/components/app/AdminBrand";
 import { Confirm, DeleteClient, TrashPanel } from "@/components/app/AdminDelete";
 import { AdminPricing } from "@/components/app/AdminPricing";
+import { AdminDecks } from "@/components/app/AdminDecks";
 
 export const REQUEST_STATUSES = ["Requested", "Scoping", "Quoted", "In progress", "Live", "Declined"];
 const get = (url) => () => http.get(url).then((r) => r.data);
@@ -30,7 +31,7 @@ export function AdminLayout() {
   const { data, reload } = useLoader(fetcher);
   const tabs = [
     ["/admin", "Overview", "overview"], ["/admin/kpis", "KPIs", "kpis"], ["/admin/leads", "Leads", "leads"], ["/admin/brand", "Brand kit", "brand"], ["/admin/clients", "Clients", "clients"],
-    ["/admin/requests", "Requests", "requests", data?.open_requests || null], ["/admin/catalog", "Catalog", "catalog"], ["/admin/pricing", "Pricing", "pricing"],
+    ["/admin/requests", "Requests", "requests", data?.open_requests || null], ["/admin/catalog", "Catalog", "catalog"], ["/admin/pricing", "Pricing", "pricing"], ["/admin/decks", "Pitch decks", "decks"],
     ["/admin/messages", "Messages", "messages", data?.unread_messages || null],
   ];
   return <Shell testid="admin-page" prefix="admin" tabs={tabs} ctx={{ overview: data, reloadOverview: reload }}
@@ -280,6 +281,10 @@ const CATALOG_FIELDS = [
 
 export function AdminPricingPage() {
   return <AdminPricing />;
+}
+
+export function AdminDecksPage() {
+  return <AdminDecks />;
 }
 
 export function AdminCatalog() {

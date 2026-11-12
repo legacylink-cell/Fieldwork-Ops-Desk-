@@ -27,6 +27,7 @@ from auth import router as auth_router, require_admin, ensure_auth_indexes
 from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
 from overview import router as overview_router
+from decks import router as decks_router, public as decks_public, ensure_deck_indexes
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
 from sales import router as sales_router
@@ -622,6 +623,8 @@ app.include_router(connect_router)
 app.include_router(leads_admin)
 app.include_router(account_admin_router)
 app.include_router(kpis_router)
+app.include_router(decks_router)
+app.include_router(decks_public)
 app.include_router(kpis_public)
 app.include_router(crm_import_router)
 app.include_router(unmatched_admin)
@@ -846,6 +849,7 @@ async def on_startup():
     await db.payments.create_index([("livemode", 1), ("kind", 1), ("created", 1)])
     await ensure_ops_indexes()
     await ensure_triage_indexes()
+    await ensure_deck_indexes()
     await ensure_smtp_indexes()
     await init_storage()
     await ensure_safety_indexes()
