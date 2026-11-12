@@ -1,6 +1,6 @@
 // Dev/preview server: serve index.html with per-route head tags and, for public routes, the full server-rendered body.
 const path = require("path");
-const { buildHead, inject, robots, sitemap, routes } = require("./head");
+const { buildHead, inject, robots, sitemap, routes, APP } = require("./head");
 
 const BACKEND = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
 const PUBLIC = new Set(routes);
@@ -45,8 +45,6 @@ async function renderBody(p) {
 
 const SKIP = /^\/(api|static|sockjs-node|ws|fonts|images|og|__)(\/|$)/;
 const DEV_HIDE = `<style id="fw-dev-hide">#root{visibility:hidden;animation:fw-reveal 0s 4s forwards}@keyframes fw-reveal{to{visibility:visible}}</style>`;
-// Client-rendered app routes (private or tokenized). Anything else that is not a public route is a real 404.
-const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|stop-reminders\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|automations\/[^/]+\/request)(\/.*)?$/;
 const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
 
 function seoMiddleware(devServer) {
@@ -64,10 +62,9 @@ function seoMiddleware(devServer) {
       const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
       const m = p.match(/^\/report\/([^/]+)$/);
       const extra = m && m[1] !== "sample" ? { title: await reportTitle(m[1]) } : {};
-      const robotsHeader = /^\/(portal|admin|login|signup|type|unsubscribe|report)(\/|$)/.test(p);
-      if (robotsHeader) res.set("X-Robots-Tag", "noindex, nofollow");
-      let page = inject(html, buildHead(p, await publicBase(), extra));
       const route = clean(p);
+      if (!PUBLIC.has(route)) res.set("X-Robots-Tag", "noindex, nofollow");
+      let page = inject(html, buildHead(p, await publicBase(), extra));
       const known = PUBLIC.has(route) || APP.test(route);
       if (!known) {
         try {

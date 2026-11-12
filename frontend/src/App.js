@@ -62,6 +62,7 @@ const PortalOnboarding = named(() => import("@/pages/Onboarding"), "PortalOnboar
 const OnboardingPublic = lazy(() => import("@/pages/OnboardingPublic"));
 const PortalAppointments = named(() => import("@/pages/Appointments"), "PortalAppointments");
 const ApptPublic = lazy(() => import("@/pages/ApptPublic"));
+const DeckShare = lazy(() => import("@/pages/DeckShare"));
 const PortalCrm = named(() => import("@/pages/Crm"), "PortalCrm");
 const PortalOpsReport = named(() => import("@/pages/OpsReport"), "PortalOpsReport");
 const PortalTriage = named(() => import("@/pages/Triage"), "PortalTriage");
@@ -89,6 +90,7 @@ function AppRoutes() {
       <Route path="stop-reminders/:token" element={<StopReminders />} />
       <Route path="onboard/:token" element={<OnboardingPublic />} />
       <Route path="appt/:token/:action?" element={<ApptPublic />} />
+      <Route path="decks/s/:token" element={<DeckShare />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="services" element={<Services />} />

@@ -157,3 +157,26 @@ def test_delete_moves_to_trash(admin):
     assert "30-day trash" in admin.delete(f"{B}/admin/decks/{did}").json()["message"]
     assert admin.get(f"{B}/admin/decks/{did}").status_code == 404
     assert db.trash.find_one({"coll": "pitch_decks", "doc._id": did})
+
+
+def test_share_page_api_filenames_and_download_param(admin):
+    from decks import filename
+    assert filename("Example Landscaping Co.", "pdf") == "Fieldwork-proposal-Example-Landscaping-Co.pdf"
+    assert filename("Café & Sons, LLC.", "pptx") == "Fieldwork-proposal-Caf-and-Sons-LLC.pptx"
+    _, body = landscaper(admin, company="Smith & Co.")
+    d = admin.post(f"{B}/admin/decks", json=body).json()
+    MADE.append(d["id"])
+    assert d["files"]["pdf"] == "Fieldwork-proposal-Smith-and-Co.pdf"
+    tok = admin.post(f"{B}/admin/decks/{d['id']}/share").json()["share"]["token"]
+    info = requests.get(f"{B}/decks/s/{tok}").json()
+    assert info["company"] == "Smith & Co." and info["slides"] == d["slides"] and info["files"]["pptx"]["name"].endswith(".pptx")
+    for ext, kind in (("pdf", "inline"), ("pdf?download=1", "attachment"), ("pptx", "attachment"), ("pptx?download=1", "attachment")):
+        r = requests.get(f"{B}/decks/s/{tok}/{ext}")
+        cd = r.headers["content-disposition"]
+        assert r.status_code == 200 and cd.startswith(kind) and "filename*=UTF-8''" in cd and ".." not in cd
+        assert int(r.headers["content-length"]) == len(r.content)
+    png = requests.get(f"{B}/decks/s/{tok}/preview.png")
+    assert png.status_code == 200 and png.content[:8] == b"\x89PNG\r\n\x1a\n"
+    admin.delete(f"{B}/admin/decks/{d['id']}/share")
+    assert requests.get(f"{B}/decks/s/{tok}").status_code == 404
+    assert requests.get(f"{B}/decks/s/{tok}/preview.png").status_code == 404

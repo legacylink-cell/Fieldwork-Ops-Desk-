@@ -3,6 +3,7 @@ import asyncio
 import re
 import secrets
 import uuid
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -72,11 +73,17 @@ def deck_out(d: dict) -> dict:
     return {"id": d["_id"], "company": d["inputs"]["company"], "contact_name": d["inputs"]["contact_name"], "industry": d["inputs"]["industry"],
             "tools": [BY_SLUG[t["slug"]]["name"] for t in d["inputs"]["tools"]], "inputs": d["inputs"], "numbers": d["numbers"], "slides": d["slides"],
             "example": d.get("example"), "created_at": d["created_at"], "created_by": d.get("created_by"),
-            "share": {"active": live, "expires_at": sh.get("expires_at"), "token": sh.get("token") if live else None}}
+            "share": {"active": live, "expires_at": sh.get("expires_at"), "token": sh.get("token") if live else None},
+            "files": {ext: filename(d["inputs"]["company"], ext) for ext in MIME}}
 
 
 def filename(company: str, ext: str) -> str:
-    return f"Fieldwork proposal for {re.sub(r'[^A-Za-z0-9 &.]+', '', company).strip() or 'prospect'}.{ext}"
+    words = re.findall(r"[A-Za-z0-9]+", company.replace("&", " and "))
+    return f"Fieldwork-proposal-{'-'.join(words) or 'prospect'}.{ext}"
+
+
+def disposition(kind: str, name: str) -> str:
+    return f"{kind}; filename=\"{name}\"; filename*=UTF-8''{quote(name)}"
 
 
 async def make(body: DeckIn, by: str) -> dict:
@@ -132,12 +139,14 @@ async def get_deck(did: str):
     return deck_out(await one(did))
 
 
-async def stream(d: dict, ext: str) -> Response:
+async def stream(d: dict, ext: str, inline: bool = False) -> Response:
     if ext not in MIME:
         raise HTTPException(404, "Unknown file")
     data, _ = await get_object(d["files"][ext]["path"])
-    return Response(data, media_type=MIME[ext], headers={"Content-Disposition": f'attachment; filename="{filename(d["inputs"]["company"], ext)}"',
-                                                        "Cache-Control": "no-store"})
+    name = filename(d["inputs"]["company"], ext)
+    return Response(data, media_type=MIME[ext], headers={"Content-Disposition": disposition("inline" if inline else "attachment", name),
+                                                        "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow",
+                                                        "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{did}/file/{ext}")
@@ -192,16 +201,40 @@ async def examples(admin: User = Depends(require_admin)):
     return out
 
 
-@public.get("/s/{token}/{ext}")
-async def shared(token: str, ext: str):
+async def by_token(token: str) -> dict:
     d = await db.pitch_decks.find_one({"share.token": token})
     sh = (d or {}).get("share") or {}
     if not d or sh.get("revoked") or sh.get("expires_at", "") <= now_iso():
         raise HTTPException(404, "This link has expired or was turned off.")
-    r = await stream(d, ext)
-    if ext == "pdf":
-        r.headers["Content-Disposition"] = f'inline; filename="{filename(d["inputs"]["company"], ext)}"'
-    return r
+    return d
+
+
+@public.get("/s/{token}")
+async def shared_info(token: str):
+    d = await by_token(token)
+    i = d["inputs"]
+    return {"title": f"{i['company']}: getting your week back", "company": i["company"], "contact_name": i["contact_name"],
+            "created_at": d["created_at"], "slides": d["slides"], "expires_at": d["share"]["expires_at"],
+            "files": {ext: {"name": filename(i["company"], ext), "size": d["files"][ext]["size"]} for ext in MIME}}
+
+
+_previews: dict = {}
+
+
+@public.get("/s/{token}/preview.png")
+async def shared_preview(token: str):
+    d = await by_token(token)
+    if d["_id"] not in _previews:
+        import pymupdf
+        data, _ = await get_object(d["files"]["pdf"]["path"])
+        doc = pymupdf.open(stream=data, filetype="pdf")
+        _previews[d["_id"]] = doc[0].get_pixmap(dpi=96).tobytes("png")
+    return Response(_previews[d["_id"]], media_type="image/png", headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"})
+
+
+@public.get("/s/{token}/{ext}")
+async def shared(token: str, ext: str, download: int = 0):
+    return await stream(await by_token(token), ext, inline=ext == "pdf" and not download)
 
 
 async def ensure_deck_indexes():

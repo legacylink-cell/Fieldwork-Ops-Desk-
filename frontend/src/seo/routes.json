@@ -114,6 +114,15 @@
     "/unsubscribe": "Email preferences | Fieldwork",
     "/report": "Your automation audit | Fieldwork",
     "/portal": "Client portal | Fieldwork",
-    "/admin": "Admin | Fieldwork"
+    "/admin": "Admin | Fieldwork",
+    "/q": "Your quote | Fieldwork",
+    "/invoice-paid": "Invoice | Fieldwork",
+    "/stop-reminders": "Email preferences | Fieldwork",
+    "/onboard": "Welcome | Fieldwork",
+    "/appt": "Your appointment | Fieldwork",
+    "/decks": "Proposal | Fieldwork",
+    "/verify-email": "Verify your email | Fieldwork",
+    "/automations": "Request an automation | Fieldwork",
+    "/__app": "Fieldwork"
   }
 }

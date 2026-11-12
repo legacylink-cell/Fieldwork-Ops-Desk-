@@ -15,6 +15,9 @@ function faqLd() {
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const clean = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
 
+// Client-rendered app routes (private or tokenized): 200 with the plain app shell and noindex. Keep in sync with src/App.js.
+const APP = /^\/(portal|admin|login|signup|forgot-password|reset-password|verify-email|type|unsubscribe\/[^/]+|report\/[^/]+|q\/[^/]+|invoice-paid\/[^/]+|stop-reminders\/[^/]+|onboard\/[^/]+|appt\/[^/]+(\/[^/]+)?|decks\/s\/[^/]+|automations\/[^/]+\/request)(\/.*)?$/;
+
 function privateTitle(path) {
   const key = Object.keys(SEO.private).find((k) => path === k || path.startsWith(k + "/"));
   return key ? SEO.private[key] : null;
@@ -103,4 +106,4 @@ ${Object.keys(SEO.routes).map((p) => `  <url><loc>${base}${p === "/" ? "/" : p}<
 </urlset>
 `;
 
-module.exports = { buildHead, inject, robots, sitemap, routes: Object.keys(SEO.routes) };
+module.exports = { buildHead, inject, robots, sitemap, routes: Object.keys(SEO.routes), APP };

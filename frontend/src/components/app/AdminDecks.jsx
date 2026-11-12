@@ -6,27 +6,43 @@ import { DeckBuilder } from "@/components/app/DeckBuilder";
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
-const save = async (d, ext) => {
+const fetchSave = async (d, ext) => {
   try {
     const { data } = await http.get(`/admin/decks/${d.id}/file/${ext}`, { responseType: "blob" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(data);
-    a.download = `Fieldwork proposal for ${d.company.replace(/[^A-Za-z0-9 &.]+/g, "").trim() || "prospect"}.${ext}`;
+    a.download = d.files[ext];
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch (e) { toast(errText(e)); }
+};
+
+const save = (d, ext) => {
+  if (!d.share.active) return fetchSave(d, ext);
+  const a = document.createElement("a");
+  a.href = `${API}/api/decks/s/${d.share.token}/${ext}?download=1`;
+  a.download = d.files[ext];
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return null;
 };
 
 const ShareLine = ({ d, onChange }) => {
   const [sure, setSure] = useState(false);
   const url = d.share.active ? `${API}/api/decks/s/${d.share.token}/pdf` : null;
+  const page = d.share.active ? `${window.location.origin}/decks/s/${d.share.token}` : null;
   const make = () => http.post(`/admin/decks/${d.id}/share`).then(onChange).catch((e) => toast(errText(e)));
   const revoke = () => http.delete(`/admin/decks/${d.id}/share`).then(onChange).then(() => toast("Share link turned off.")).catch((e) => toast(errText(e)));
-  const copy = () => navigator.clipboard?.writeText(url).then(() => toast("Link copied."));
+  const copy = (v) => navigator.clipboard?.writeText(v).then(() => toast("Link copied."));
   if (!url) return <button onClick={make} className="link-u text-sm" data-testid={`deck-${d.id}-share`}>Make a share link</button>;
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <button onClick={copy} className="link-u" data-testid={`deck-${d.id}-share-copy`}>Copy share link</button>
+      <button onClick={() => copy(page)} className="link-u font-semibold" data-testid={`deck-${d.id}-share-page-copy`}>Copy share page link</button>
+      <a href={page} target="_blank" rel="noreferrer" className="link-u" data-testid={`deck-${d.id}-share-page-open`}>Open share page</a>
+      <button onClick={() => copy(url)} className="link-u" data-testid={`deck-${d.id}-share-copy`}>Copy PDF link</button>
       <span className="font-mono text-xs text-ink-2" data-testid={`deck-${d.id}-share-expires`}>Expires {fmtDate(d.share.expires_at)}</span>
       {sure ? <span>Anyone with the link loses access. <button onClick={revoke} className="link-u text-vermilion" data-testid={`deck-${d.id}-share-revoke-confirm`}>Turn it off</button>{" "}
         <button onClick={() => setSure(false)} className="link-u" data-testid={`deck-${d.id}-share-revoke-cancel`}>Keep it</button></span>

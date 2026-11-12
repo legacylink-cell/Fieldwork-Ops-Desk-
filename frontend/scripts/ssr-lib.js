@@ -77,7 +77,7 @@ const dataScript = (data) => `<script>window.__FW_DATA__=${JSON.stringify(data).
 
 // Put the rendered body into the shell: root gets the markup and the route it was rendered for.
 // The home file doubles as the host's fallback for every other path, so it hides the home markup when the path isn't "/".
-const FALLBACK_GUARD = `<style>.fw-other #root{visibility:hidden}</style><script>if(location.pathname.replace(/\\/+$/,"")!=="")document.documentElement.classList.add("fw-other")</script>`;
+const FALLBACK_GUARD = `<style>.fw-other #root{visibility:hidden}</style><script>if(location.pathname.replace(/\\/+$/,"")!==""){document.documentElement.classList.add("fw-other");var r=document.querySelector('meta[name="robots"]');if(r)r.content="noindex, nofollow";var c=document.querySelector('link[rel="canonical"]');if(c)c.remove()}</script>`;
 function fill(shell, route, body, data) {
   return shell
     .replace(/<div id="root"><\/div>/, `<div id="root" data-route="${route}">${body}</div>`)
