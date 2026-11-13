@@ -91,6 +91,7 @@ export const TERMS = {
         "Subscriptions renew automatically each month until you cancel.",
         "You can upgrade, downgrade or cancel at any time through the billing portal in your client portal. Cancellation takes effect at the end of the current billing period, and you keep access until then.",
         "Fees already paid are not refunded except where the law requires it.",
+        "Done-for-you setup is a one-time charge and is not refundable once your setup call has taken place.",
         "If a payment fails we may pause the tools until it is resolved. We will give at least 30 days' notice of any price change.",
         "Each tool includes usage limits, such as monthly chats and follow-up emails. When a limit is reached the related feature pauses until the next period or an upgrade.",
       ],

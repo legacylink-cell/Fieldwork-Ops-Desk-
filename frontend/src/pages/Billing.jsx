@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DFY_ANALOGY, DFY_STEPS } from "@/lib/dfy";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Check } from "lucide-react";
@@ -26,10 +27,11 @@ export const GetStarted = ({ slug, testid, className = "btn-accent", label = "Ge
 const SetupChoice = ({ t, value, onChange }) => (
   <fieldset className="mt-4 space-y-2 text-sm" data-testid={`billing-setup-choice-${t.slug}`}>
     <legend className="kicker mb-1">Who sets it up?</legend>
+    <p className="text-xs text-ink-2">{DFY_ANALOGY}</p>
     {[["self", "I'll set it up myself (free)"], ["dfy", `Set it up for me: $${num(t.setup, 0)} one-time`]].map(([v, l]) => (
       <label key={v} className="flex items-start gap-2 cursor-pointer">
         <input type="radio" name={`setup-${t.slug}`} checked={value === v} onChange={() => onChange(v)} className="mt-1 accent-[hsl(var(--accent))]" data-testid={`billing-setup-${v}-${t.slug}`} />
-        <span>{l}{v === "dfy" && <span className="block text-xs text-ink-2">We do the setup with you on a short call. Charged with the first month.</span>}</span>
+        <span>{l}{v === "dfy" && <span className="block text-xs text-ink-2" data-testid={`billing-setup-dfy-steps-${t.slug}`}>On a short call: {DFY_STEPS[t.slug] || "we do the setup with you."} Charged with the first month. Not refundable once the call has taken place.</span>}</span>
       </label>
     ))}
   </fieldset>

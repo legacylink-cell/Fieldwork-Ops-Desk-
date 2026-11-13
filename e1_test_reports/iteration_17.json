@@ -1,0 +1,32 @@
+{
+  "iteration": 17,
+  "phase": "29 pre-publish",
+  "passed": 9,
+  "failed": 1,
+  "retest_needed": true,
+  "bugs": [
+    {
+      "severity": "medium",
+      "criterion": "JRN-363 no mandatory upfront fee wording (OG meta)",
+      "title": "The served HTML for /pricing and /automations still has the old 'setup fee' OG/meta text",
+      "evidence": "curl https://pine-ridge-preview-1--91glv40b.preview.emergentagent.com/pricing gives <meta property=\"og:title\" content=\"Pricing: one setup fee, then monthly | Fieldwork\">, and og:description, twitter:description and <meta name=description> say 'Pick only the tools you need: a one-time setup fee, then monthly...'. og:image:alt says 'setup plus monthly'. /automations og:image:alt and twitter:image:alt say 'ready-made tools, one setup fee then monthly.' The source is already updated: frontend/src/seo/routes.json has 'Pricing: monthly per tool, setup free'. grep finds no 'one setup fee' anywhere in src, scripts or public. So the SEO head plugin (frontend/plugins/seo/head.js) or the prerender output is stale. The client Helmet adds a correct second description, but crawlers and link previews read the stale tags. Likely fix: restart the frontend or rebuild the prerender, then check og:image:alt in routes.json ('setup plus monthly'). /og/*.png images may also need regenerating."
+    }
+  ],
+  "action_items": [
+    {"type": "note", "detail": "The older check p23-roi-real-prices-share expects the ROI total setup to be $900 by default. Phase 29 makes self-setup (Free) the default, so that old check is now out of date and should be updated or retired. Not re-run here."},
+    {"type": "note", "detail": "Residue: tscheck-p29* users from registration, 2 completed Stripe test-mode subscriptions (review-replies, one self and one done-for-you) and 1 tscheck Setup request. No seeded data was touched. Temporary deck fixtures were deleted."}
+  ],
+  "checks": [
+    {"criterion": "JRN-360 self-setup checkout", "name": "test_tscheck_p29_checkout_setup.py::test_self_setup_monthly_only", "lane": "backend", "status": "passed", "evidence": "POST /api/billing/checkout {tool:email-reply-drafter} 200. The Stripe session line_items are 1 recurring price only, and payment_transactions.setup='self'. setup='free' gives 422."},
+    {"criterion": "JRN-360 self-setup checkout", "name": "p29-checkout-self-setup", "lane": "browser", "status": "passed", "evidence": "The self radio is checked by default ('I'll set it up myself (free)'). Stripe page: 'Subscribe to Fieldwork Review Replies $39.00 per month', no setup line. Paid with 4242. The return page shows the tool status Active."},
+    {"criterion": "JRN-361 done-for-you checkout", "name": "test_tscheck_p29_checkout_setup.py::test_dfy_adds_one_time_setup", "lane": "backend", "status": "passed", "evidence": "setup='dfy' gives line_items [one_time, recurring] and session metadata setup=dfy."},
+    {"criterion": "JRN-361 done-for-you checkout", "name": "p29-checkout-dfy-setup", "lane": "browser", "status": "passed", "evidence": "Stripe shows '$639.00 Then $39.00 per month', with a 'Fieldwork Review Replies setup $600.00' line. After payment, billing-setup-status shows 'Not started'. Admin /admin/setup-requests lists the row for the tscheck company with status select = Not started."},
+    {"criterion": "JRN-363 no mandatory upfront fee wording", "name": "p29-setup-free-copy", "lane": "browser", "status": "failed", "evidence": "Body text passes on /pricing, /faq, /automations and home: flat-pack line present on /pricing and /faq, free-setup wording present, no required-fee wording, no em/en dashes. OG/meta fails on /pricing ('Pricing: one setup fee, then monthly') and /automations og:image:alt ('one setup fee then monthly'). See bug."},
+    {"criterion": "Audit validation", "name": "test_tscheck_p29_audit_deck.py::test_audit_negative_volume_422", "lane": "backend", "status": "passed", "evidence": "POST /api/audit with leads.volume=-5 gives 422 with fields:[{field:'tasks.leads.volume', message:'Enter 0 or more'}]."},
+    {"criterion": "Audit validation", "name": "p29-audit-validation", "lane": "browser", "status": "passed", "evidence": "-5 shows 'Enter 0 or more' and Next stays on step money. A mocked server 422 with fields shows audit-invalid with 'Fix this on step 4', and audit-error (timeout copy) count is 0. The Fix link returns to step 4."},
+    {"criterion": "Audit report costs + Overview 30-day plan", "name": "p29-audit-report-costs-and-plan", "lane": "browser", "status": "passed", "evidence": "Report: setup Free by default, '15% off' discount line, payback in weeks, net first year shown. The dfy toggle changes payback to the API dfy.payback_weeks (20). Prices match the catalog (lead-follow-up 1200/79 etc.). Overview for the same email shows 'Your 30-day plan' with the first 3 items = audit top 3 [lead-follow-up, crm-data-entry, invoice-chaser]. A client with no audit sees 'Start here' plus the audit link."},
+    {"criterion": "ROI and deck payback", "name": "test_tscheck_p29_audit_deck.py (deck_preview_modes, both_adds_comparison_slide, example_share_links)", "lane": "backend", "status": "passed", "evidence": "Preview: setup is 0 for client and >0 for fieldwork. The 'both' deck has slides = client slides + 1 (14 vs 13). Both example share tokens: GET /api/decks/s/{token}/pptx and /pdf return 200 (~70KB and ~55KB)."},
+    {"criterion": "ROI and deck payback", "name": "p29-roi-and-deck-setup-mode", "lane": "browser", "status": "passed", "evidence": "ROI self: setup Free, payback 'From month 1'. dfy: setup $300. Deck builder Show both preview: 'PAID FOR ITSELF Month 1' plus 'IF FIELDWORK SETS IT UP: PAID FOR ITSELF Month 2'. Fieldwork mode shows setup $300, client mode shows Free."}
+  ],
+  "notes": "The Terms line criterion is covered inside p29-setup-free-copy: the exact sentence is present on /terms (terms=true). Browser checks ran against the preview URL. Running them on localhost:3000 fails CORS because the frontend calls the preview backend."
+}

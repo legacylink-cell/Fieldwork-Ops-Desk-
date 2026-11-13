@@ -51,10 +51,26 @@
           ]
         },
         {
-          "q": "Is there an upfront fee, and what does done-for-you setup cover?",
+          "q": "Is there an upfront fee?",
           "a": [
-            "No upfront fee is required. Every tool is self-serve, so setting it up yourself is free: you pay the monthly price, charged at checkout and then each month.",
-            "Done-for-you setup is optional. If you pick it at checkout, or add it later from Billing, it's a one-time charge per tool and Fieldwork does the setup with you on a short call. Book the call from the email we send. It's never discounted and isn't charged again while the tool renews."
+            "Like flat-pack furniture: assemble it yourself for free, or have us build it for you. Every tool is self-serve, so setting it up yourself is free. You pay the monthly price, charged at checkout and then each month.",
+            "Done-for-you setup is optional. Pick it at checkout or add it later from Billing. It's a one-time charge per tool, it's never discounted, and it isn't charged again while the tool renews."
+          ]
+        },
+        {
+          "q": "What does done-for-you setup include?",
+          "a": [
+            "We do the setup with you on a short call, booked from the email we send after you pay. For each tool, this is what we do:",
+            "Appointment Reminders: We connect your calendar or booking tool and set your reminder times.",
+            "Lead Follow-up: We write your follow-up sequence in your voice and connect your lead connector or form.",
+            "Invoice Chaser: We import your unpaid invoices and set your reminder schedule.",
+            "Website Chatbot: We add your site and FAQs and install the code snippet with you.",
+            "CRM Data Entry: We connect HubSpot or Pipedrive and import your contacts.",
+            "Support Triage, Email Reply Drafter and Review Replies: We set up email forwarding and your brand voice.",
+            "Quote Generator: We enter your rate card.",
+            "Client Onboarding Docs: We build your welcome pack and intake form.",
+            "Weekly Ops Report: We set up your report settings and where the numbers come from.",
+            "Done-for-you setup is not refundable once your setup call has taken place."
           ]
         },
         {

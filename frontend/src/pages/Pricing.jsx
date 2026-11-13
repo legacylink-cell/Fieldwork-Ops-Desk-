@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { PageHero, SectionHead } from "@/components/site/Bits";
 import { TrialCta } from "@/components/site/TrialCta";
 import { usePricingRules, useToolCatalog, bundleShort, bundleRule } from "@/lib/pricing";
+import { DFY_ANALOGY, DFY_STEPS } from "@/lib/dfy";
 
 const ToolPrice = ({ t, i }) => (
   <article className="flex flex-col p-6 sm:p-8 border-b border-r border-ink bg-sheet" data-testid={`pricing-tool-${t.slug}`}>
@@ -15,6 +16,7 @@ const ToolPrice = ({ t, i }) => (
       <span className="font-mono text-sm text-ink-2">/ month</span>
       <span className="font-mono text-sm text-ink-2" data-testid={`pricing-tool-${t.slug}-setup`}>Setup free, or ${t.setup.toLocaleString("en-US")} done for you</span>
     </p>
+    {DFY_STEPS[t.slug] && <p className="mt-2 text-xs text-ink-2" data-testid={`pricing-tool-${t.slug}-dfy`}><span className="font-mono uppercase tracking-[0.12em] text-[10px] text-vermilion">Done for you </span>{DFY_STEPS[t.slug]}</p>}
     <ul className="mt-6 border-t border-rule flex-1">
       {t.points.map((f) => <li key={f} className="py-2.5 border-b border-rule flex gap-3 text-[15px]"><Check size={16} className="mt-1 shrink-0 text-vermilion" />{f}</li>)}
     </ul>
@@ -48,6 +50,11 @@ export default function Pricing() {
         {!tools && <p className="kicker mt-6">Loading prices…</p>}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs text-ink-2" data-testid="pricing-rules">
           {rulesFor(rules).map((r, i) => <p key={r}><span className="text-vermilion">{String(i + 1).padStart(2, "0")}</span> &nbsp;{r}</p>)}
+        </div>
+        <div className="mt-10 border border-ink bg-sheet p-6 sm:p-8" data-testid="pricing-setup-choice">
+          <p className="kicker">Who sets it up?</p>
+          <p className="display text-2xl sm:text-3xl mt-2" data-testid="pricing-setup-analogy">{DFY_ANALOGY}</p>
+          <p className="mt-3 text-sm text-ink-2 max-w-3xl">Self-setup is free and guided step by step in your portal. Done-for-you setup is a one-time fee per tool: we do the setup with you on a short call. Each card above lists what we do for that tool. It is not refundable once your setup call has taken place.</p>
         </div>
         <p className="mt-6 font-mono text-xs text-ink-2" data-testid="pricing-note">Start from your client portal. Payments run through Stripe. Want to see it first? <Link to="/try" className="underline underline-offset-4" data-testid="pricing-try-link">Try the chatbot on your own site</Link>. Billing, trial or setup questions? <Link to="/faq#pricing" className="underline underline-offset-4" data-testid="pricing-faq-link">Read the FAQ</Link>.</p>
       </section>

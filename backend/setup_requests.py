@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from auth import require_admin, require_client
 from core import db, now_iso
 from models import User
-from tool_catalog import BY_SLUG
+from tool_catalog import BY_SLUG, DFY_ANALOGY, DFY_STEPS
 
 logger = logging.getLogger("fieldwork.setup")
 admin = APIRouter(prefix="/api/admin/setup-requests", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -51,10 +51,13 @@ async def notify(r: dict, doc: dict):
     base = os.environ["PUBLIC_BASE_URL"].rstrip("/")
     html, text = branded_email("Done-for-you setup", f"We'll set up {name} for you", doc.get("name") or "",
                                [f"Thanks for choosing done-for-you setup for {name}. We'll do the setup work with you on a short call.",
+                                DFY_ANALOGY,
+                                f"On the call: {DFY_STEPS.get(r['tool'], 'we set the tool up with you.')}",
                                 "Pick a time that suits you. Until then the tool is already on in your portal, and you can look around."],
                                ("Book your setup call", booking_link()), "Questions? Reply to this email.")
     ahtml, atext = branded_email("Setup request", f"New done-for-you setup: {name}", "",
                                  [f"Client: {r['company'] or doc['email']} ({doc['email']})", f"Tool: {name}", f"Paid: ${r['amount']:,.2f}",
+                                  f"Scope: {DFY_STEPS.get(r['tool'], '')}",
                                   "The client was sent the setup call booking link."], ("Open setup requests", f"{base}/admin/setup-requests"))
     for to, subject, h, t, key in ((doc["email"], f"Next step for your {name} setup", html, text, "client"),
                                    (os.environ["OWNER_ADMIN_EMAIL"], f"Setup request: {name} for {r['company'] or doc['email']}", ahtml, atext, "admin")):

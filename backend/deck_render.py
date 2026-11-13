@@ -3,6 +3,7 @@ import io
 from datetime import date
 
 from deck_math import PROBLEMS, CONNECTS, money, hours
+from tool_catalog import DFY_ANALOGY, DFY_STEPS
 
 W, H = 13.333, 7.5
 PAPER, SHEET, INK, INK2, INK3, RULE, VERM = "F3EDE3", "FBF8F3", "141312", "5C564E", "9A938A", "D9D1C5", "E5462A"
@@ -137,8 +138,10 @@ def build(inp: dict, n: dict) -> list:
                   ["Net at 36 months", money(n["net_36"]), money(a["net_36"])],
                   ["ROI multiple, 36 months", f"{n['roi_multiple']:.2f}x", f"{a['roi_multiple']:.2f}x"]]
             slides.append(("Who sets it up", [headline("Who sets it up? Both options, side by side.", 32),
-                                              T(0.7, 2.2, 11.8, 0.6, "The tools are self-serve, so doing it yourself is free. Done-for-you setup means Fieldwork does the work with you on a short call.", "body", 14, INK2),
-                                              TB(0.7, 3.0, 11.9, [4.3, 3.8, 3.8], cr, 14, row_h=0.48, left=True)]))
+                                              T(0.7, 2.15, 11.8, 0.6, f"{DFY_ANALOGY} The tools are self-serve, so doing it yourself is free. Done-for-you setup means Fieldwork does the work with you on a short call.", "body", 13, INK2),
+                                              TB(0.7, 2.85, 11.9, [4.3, 3.8, 3.8], cr, 12, row_h=0.36, left=True),
+                                              T(0.7, 5.5, 11.8, 0.3, "WHAT WE DO ON THE CALL", "mono", 9, VERM),
+                                              T(0.7, 5.8, 11.8, 1.1, "\n".join(f"{r['name']}: {DFY_STEPS[r['slug']]}" for r in rows if r["slug"] in DFY_STEPS), "body", 10, INK)]))
 
         mult = n["roi_multiple"]
         s = [headline("Three years out.", 36)]
