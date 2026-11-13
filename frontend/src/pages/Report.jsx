@@ -5,7 +5,7 @@ import { Link2, Printer } from "lucide-react";
 import { http, money, num } from "@/lib/api";
 import { BookCall } from "@/components/site/BookCall";
 import { PullQuote, SectionHead } from "@/components/site/Bits";
-import { BigFigures, OpportunityList, MathTable, Roadmap } from "@/components/report/ReportParts";
+import { BigFigures, OpportunityList, MathTable, Roadmap, CostSection } from "@/components/report/ReportParts";
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
@@ -72,8 +72,17 @@ const ReportBody = ({ r }) => (
       <NotPrioritised items={r.not_prioritised} />
     </section>
 
+    {r.costs && (
+      <section className="mt-20">
+        <SectionHead n="03" label="What it would cost" title="The price, next to the savings.">
+          Today's prices for the tool behind each task above. Setup is free if you do it yourself; done-for-you setup is optional and charged once with the first month. All figures are estimates.
+        </SectionHead>
+        <div className="mt-10"><CostSection c={r.costs} /></div>
+      </section>
+    )}
+
     <section className="mt-20">
-      <SectionHead n="03" label="The plan" title="Your 30 / 60 / 90 days." />
+      <SectionHead n={r.costs ? "04" : "03"} label="The plan" title="Your 30 / 60 / 90 days." />
       <div className="mt-10"><Roadmap rm={r.roadmap} /></div>
     </section>
 

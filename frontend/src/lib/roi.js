@@ -36,15 +36,17 @@ export function computeRoi({ team, rate, volume, minutes, pct }) {
 }
 
 // payback = setup ÷ (monthly savings − monthly fee), using the real stored prices of the picked tools.
-export function computePayback(annual, picked, rules) {
+// Self-setup is free, so setup is 0 unless the visitor picks done-for-you setup (added to month 1).
+export function computePayback(annual, picked, rules, mode = "self") {
   if (!picked.length) return null;
-  const setup = picked.reduce((n, t) => n + t.setup, 0);
+  const dfySetup = picked.reduce((n, t) => n + t.setup, 0);
+  const setup = mode === "dfy" ? dfySetup : 0;
   const fullMonthly = picked.reduce((n, t) => n + t.monthly, 0);
   const discounted = !!rules && picked.length >= rules.bundle_min && rules.bundle_percent > 0;
   const monthly = discounted ? Math.round(fullMonthly * (100 - rules.bundle_percent)) / 100 : fullMonthly;
   const savings = annual / 12;
   const net = savings - monthly;
-  return { setup, fullMonthly, monthly, discounted, percent: rules?.bundle_percent || 0, savings, payback: net > 0 ? setup / net : null };
+  return { mode, setup, dfySetup, fullMonthly, monthly, discounted, percent: rules?.bundle_percent || 0, savings, payback: net > 0 ? setup / net : null };
 }
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];

@@ -9,6 +9,7 @@ from auth import require_client
 from models import User
 from tool_catalog import BUILT, entitlement, free_access, in_trial, tool_active, PAID
 from ops_report import MINUTES
+from report_costs import TASK_TOOL
 
 router = APIRouter(prefix="/api/portal", tags=["portal"])
 
@@ -148,20 +149,72 @@ async def alerts_for(doc: dict) -> list:
     return out
 
 
+DEFAULT_PICKS = ["invoice-chaser", "appointment-reminders", "lead-follow-up"]
+ORDER = {"Running": 0, "Needs setup": 1}
+
+
+async def latest_audit(email: str):
+    leads = await db.leads.find({"email": email, "source": "audit", "report_id": {"$ne": None}}, {"report_id": 1}).to_list(200)
+    ids = list({x["report_id"] for x in leads if x.get("report_id")})
+    if not ids:
+        return None
+    return await db.reports.find_one({"_id": {"$in": ids}, "sample": {"$ne": True}}, {"opportunities": 1, "created_at": 1, "company_name": 1},
+                                     sort=[("created_at", -1)])
+
+
+async def popular() -> tuple:
+    counts = await asyncio.gather(*[db.users.count_documents({"role": "client", f"tools.{t['slug']}.status": {"$in": list(PAID)}}) for t in BUILT])
+    ranked = [t["slug"] for n_, t in sorted(zip(counts, BUILT), key=lambda x: -x[0]) if n_ > 0][:3]
+    return (ranked, True) if len(ranked) == 3 else (DEFAULT_PICKS, False)
+
+
+def plan_item(slug, by_card, extra):
+    card = by_card.get(slug)
+    t = next(x for x in BUILT if x["slug"] == slug)
+    base = {"slug": slug, "name": t["name"], "summary": t["summary"], "setup_request": (card or {}).get("setup_request"), **extra}
+    if card:
+        return {**base, "has_access": True, "state": card["state"], "next_step": card["next_step"] or "It's running. Open it to check this week's activity.",
+                "path": card["setup_path"] or card["path"] if card["state"] != "Running" else card["path"]}
+    return {**base, "has_access": False, "state": "Not on yet", "next_step": "Start a free trial or add it from the menu.", "path": f"/portal/automations#{slug}"}
+
+
+async def plan_for(doc: dict, cards: list) -> dict:
+    by_card = {c["slug"]: c for c in cards}
+    rep = await latest_audit(doc["email"])
+    if rep:
+        items, seen = [], set()
+        for o in rep.get("opportunities") or []:
+            slug = TASK_TOOL.get(o.get("task_key"))
+            if slug and slug not in seen and any(x["slug"] == slug for x in BUILT):
+                seen.add(slug)
+                items.append(plan_item(slug, by_card, {"annual_usd": o.get("annual_usd", 0), "hours_week": o.get("hours_week", 0), "task_label": o.get("label", "")}))
+            if len(items) == 3:
+                break
+        if items:
+            return {"kind": "audit", "report_path": f"/report/{rep['_id']}", "report_date": rep["created_at"], "items": items}
+    picks, from_data = await popular()
+    return {"kind": "start", "basis": "popular" if from_data else "default", "audit_path": "/audit", "items": [plan_item(s, by_card, {}) for s in picks]}
+
+
 async def build(doc: dict) -> dict:
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=WINDOW_DAYS)
     r, dr = {"$gte": start.isoformat()}, {"$gte": start}
     mine = [(t, a) for t in BUILT if (a := access_of(doc, t["slug"]))]
     built, alerts = await asyncio.gather(asyncio.gather(*[BUILDERS[t["slug"]](doc["_id"], r, dr) for t, _ in mine]), alerts_for(doc))
+    reqs = {r["tool"]: r["status"] for r in await db.setup_requests.find({"client_id": doc["_id"]}, {"tool": 1, "status": 1}).sort("paid_at", 1).to_list(100)}
     tools, counts = [], {}
     for (t, a), (cd, m) in zip(mine, built):
         counts.update(m)
-        tools.append({"slug": t["slug"], "name": t["name"], "summary": t["summary"], "access": a, "path": PATHS[t["slug"]], **cd})
+        tools.append({"slug": t["slug"], "name": t["name"], "summary": t["summary"], "access": a, "path": PATHS[t["slug"]], **cd,
+                      "setup_request": reqs.get(t["slug"])})
     minutes = sum(counts.get(k, 0) * v for k, v in MINS.items())
     used = {k: v for k, v in MINS.items() if k in counts}
     others = [{"slug": t["slug"], "name": t["name"]} for t in BUILT if not access_of(doc, t["slug"])]
-    return {"tools": tools, "others": others, "alerts": alerts,
+    plan = await plan_for(doc, tools)
+    in_plan = {i["slug"] for i in plan["items"]}
+    rest = sorted([t for t in tools if t["slug"] not in in_plan], key=lambda t: ORDER.get(t["state"], 2))
+    return {"tools": tools, "rest": rest, "plan": plan, "others": [o for o in others if o["slug"] not in in_plan], "alerts": alerts,
             "running": sum(1 for t in tools if t["state"] == "Running"), "needs_setup": sum(1 for t in tools if t["state"] != "Running"),
             "savings": {"hours": round(minutes / 60, 1), "window_days": WINDOW_DAYS, "actions": sum(counts.get(k, 0) for k in used), "minutes_per_action": used}}
 

@@ -40,11 +40,11 @@ export const TeamStep = ({ a, set, errors }) => (
   <div className="space-y-12">
     <div>
       <Q n="02">How many people work in the business?</Q>
-      <TextField id="team-size" label="People, including you" type="number" min="1" inputMode="numeric" value={a.team_size} onChange={(v) => set("team_size", v)} error={errors.team_size} />
+      <TextField id="team-size" label="People, including you" type="number" min="1" max="100000" step="1" inputMode="numeric" value={a.team_size} onChange={(v) => set("team_size", v)} error={errors.team_size} />
     </div>
     <div>
       <Q n="03" hint="Wage plus taxes and overheads. If you're not sure, $30 to $45 is typical for admin roles.">What does an hour of admin time cost you?</Q>
-      <TextField id="hourly-cost" label="Average loaded hourly cost ($)" type="number" min="1" inputMode="decimal" value={a.hourly_cost} onChange={(v) => set("hourly_cost", v)} error={errors.hourly_cost} />
+      <TextField id="hourly-cost" label="Average loaded hourly cost ($)" type="number" min="1" max="2000" inputMode="decimal" value={a.hourly_cost} onChange={(v) => set("hourly_cost", v)} error={errors.hourly_cost} />
     </div>
   </div>
 );
@@ -69,21 +69,21 @@ export const ToolsStep = ({ a, set }) => {
   );
 };
 
-const TaskQ = ({ k, n, a, setTask }) => {
+const TaskQ = ({ k, n, a, setTask, errors }) => {
   const c = TASK_COPY[k];
   return (
     <div className="py-8 border-t border-rule first:border-0 first:pt-0" data-testid={`audit-task-${k}`}>
       <Q n={n} hint={c.hint}>{c.q}</Q>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-        <TextField id={`${k}-volume`} label="Per week" type="number" min="0" inputMode="numeric" value={a.tasks[k].volume} onChange={(v) => setTask(k, "volume", v)} placeholder="0" />
-        <TextField id={`${k}-minutes`} label={c.m} type="number" min="0" inputMode="decimal" value={a.tasks[k].minutes} onChange={(v) => setTask(k, "minutes", v)} placeholder="0" />
+        <TextField id={`${k}-volume`} label="Per week" type="number" min="0" max="100000" step="1" inputMode="numeric" value={a.tasks[k].volume} onChange={(v) => setTask(k, "volume", v)} placeholder="0" error={errors[`tasks.${k}.volume`]} />
+        <TextField id={`${k}-minutes`} label={c.m} type="number" min="0" max="600" inputMode="decimal" value={a.tasks[k].minutes} onChange={(v) => setTask(k, "minutes", v)} placeholder="0" error={errors[`tasks.${k}.minutes`]} />
       </div>
     </div>
   );
 };
 
-export const TasksStep = ({ keys, start, a, setTask }) => (
-  <div>{keys.map((k, i) => <TaskQ key={k} k={k} n={String(start + i).padStart(2, "0")} a={a} setTask={setTask} />)}</div>
+export const TasksStep = ({ keys, start, a, setTask, errors }) => (
+  <div>{keys.map((k, i) => <TaskQ key={k} k={k} n={String(start + i).padStart(2, "0")} a={a} setTask={setTask} errors={errors} />)}</div>
 );
 
 export const FinishStep = ({ a, set, errors }) => (

@@ -11,12 +11,12 @@ def redraw(path, lines, footer):
     d.rectangle([40, 230, 1160, 590], fill=PAPER)
     size = 94
     while True:
-        big = ImageFont.truetype("/tmp/gambarino-normal-400.ttf", size)
+        big = ImageFont.truetype("/app/backend/assets/fonts/Gambarino-Regular.ttf", size)
         if max(sum(d.textlength(w, font=big) for w, _ in ln) for ln in lines) <= 1010:
             break
         size -= 2
-    sans = ImageFont.truetype("/tmp/schibsted-grotesk-normal-400-800.ttf", 23)
-    mono = ImageFont.truetype("/tmp/ibm-plex-mono-normal-400.ttf", 16)
+    sans = ImageFont.truetype("/app/backend/assets/fonts/SchibstedGrotesk-Regular.ttf", 23)
+    mono = ImageFont.truetype("/app/backend/assets/fonts/IBMPlexMono-Regular.ttf", 16)
     y = 455
     for line in lines[::-1]:
         x = 94
@@ -35,8 +35,7 @@ def redraw(path, lines, footer):
 
 
 if __name__ == "__main__":
-    redraw("/app/frontend/public/og/automations.png", [[("Ready-made tools.", False)], [("One setup fee, ", False), ("then monthly.", True)]],
-           "Invoice reminders · Appointments · Follow-ups · Reports")
-    redraw("/app/frontend/public/og/services.png", [[("Four ways to take repeat", False)], [("work ", False), ("off", True), (" your team.", False)]],
-           "Automation · Assistants · Content · CRM")
-    print("ok")
+    redraw("/app/frontend/public/og/automations.png", [[("Ready-made tools.", False)], [("Monthly, ", False), ("no setup fee.", True)]],
+           "Set it up yourself free, or we do it for you.")
+    redraw("/app/frontend/public/og/pricing.png", [[("Every tool ", False), ("on its own.", True)], [("Monthly, no setup fee.", False)]],
+           "Set it up yourself free, or we do it for you. 14-day free trial.")

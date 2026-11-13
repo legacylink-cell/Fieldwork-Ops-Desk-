@@ -47,6 +47,7 @@ class DeckIn(BaseModel):
     team_size: int = Field(ge=1, le=1000)
     hourly_cost: float = Field(ge=5, le=1000)
     tools: list[ToolIn] = Field(min_length=1, max_length=11)
+    setup_mode: Literal["client", "fieldwork", "both"] = "client"
     example: str | None = Field(default=None, max_length=40)
 
     @field_validator("tools")
@@ -58,9 +59,10 @@ class DeckIn(BaseModel):
 
 
 def summary(n: dict) -> dict:
-    keep = ("hours_week", "savings_month", "savings_year", "setup", "full_monthly", "monthly", "discounted", "percent", "bundle_min", "net_month", "ok",
+    keep = ("setup_mode", "dfy_setup", "first_charge", "hours_week", "savings_month", "savings_year", "setup", "full_monthly", "monthly", "discounted", "percent", "bundle_min", "net_month", "ok",
             "payback_months", "breakeven_month", "net_12", "net_36", "saved_36", "paid_36", "roi_multiple", "waiting_month", "nothing_12", "suggest_remove")
     out = {k: n[k] for k in keep}
+    out["alt"] = n.get("alt")
     out["rows"] = [{k: r[k] for k in ("slug", "name", "hours_week", "hours_month", "savings_month", "setup", "monthly")} for r in n["rows"]]
     out["warning"] = None if n["ok"] else (f"Estimated savings don't beat the monthly fee, so the deck won't claim a payback. "
                                            f"Try removing {' or '.join(n['suggest_remove']) or 'the weakest tool'}, or check the inputs.")
@@ -182,9 +184,9 @@ async def revoke(did: str):
 
 
 EXAMPLES = {
-    "landscaping": {"contact_name": "Example owner", "company": "Example Landscaping Co.", "industry": "Home services", "team_size": 6, "hourly_cost": 38,
+    "landscaping": {"setup_mode": "both", "contact_name": "Example owner", "company": "Example Landscaping Co.", "industry": "Home services", "team_size": 6, "hourly_cost": 38,
                     "tools": ["invoice-chaser", "appointment-reminders", "lead-follow-up", "quote-generator"]},
-    "dental": {"contact_name": "Example practice manager", "company": "Example Dental Studio", "industry": "Clinics and studios", "team_size": 8, "hourly_cost": 32,
+    "dental": {"setup_mode": "both", "contact_name": "Example practice manager", "company": "Example Dental Studio", "industry": "Clinics and studios", "team_size": 8, "hourly_cost": 32,
                "tools": ["appointment-reminders", "client-onboarding-docs", "review-replies", "email-reply-drafter"]},
 }
 
@@ -194,6 +196,16 @@ async def examples(admin: User = Depends(require_admin)):
     out = []
     for key, ex in EXAMPLES.items():
         d = await db.pitch_decks.find_one({"example": key})
+        if d and d["inputs"].get("setup_mode") != ex["setup_mode"]:
+            old = d
+            pre = presets_for(ex["industry"])
+            d = await make(DeckIn(**{**ex, "tools": [{"slug": s, **pre[s]} for s in ex["tools"]], "example": key}), admin.email)
+            await db.trash.insert_one({"coll": "pitch_decks", "doc": old, "batch": uuid.uuid4().hex, "deleted_at": datetime.now(timezone.utc),
+                                       "mode": "deck_replaced", "by": admin.email, "label": old["inputs"]["company"]})
+            await db.pitch_decks.delete_one({"_id": old["_id"]})
+            if old.get("share"):
+                await db.pitch_decks.update_one({"_id": d["_id"]}, {"$set": {"share": old["share"]}})
+                d = await one(d["_id"])
         if not d:
             pre = presets_for(ex["industry"])
             d = await make(DeckIn(**{**ex, "tools": [{"slug": s, **pre[s]} for s in ex["tools"]], "example": key}), admin.email)

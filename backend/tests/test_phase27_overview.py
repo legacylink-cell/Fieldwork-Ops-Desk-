@@ -76,7 +76,7 @@ def test_paid_trial_and_none_access(users):
     assert kinds["quote-generator"] == "paid" and kinds["website-chatbot"] == "trial" and len(kinds) == 11
     uid2, email2 = users()
     o2 = login(email2).get(f"{B}/portal/overview").json()
-    assert o2["tools"] == [] and len(o2["others"]) == 11
+    assert o2["tools"] == [] and len(o2["others"]) + len(o2["plan"]["items"]) == 11
     assert login(email2).get(f"{B}/portal/summary").json()["tools_on"] == 0
 
 

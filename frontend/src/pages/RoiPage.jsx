@@ -16,7 +16,8 @@ export default function RoiPage() {
             <p className="font-mono text-sm mt-3 leading-relaxed" data-testid="roi-formula-static">
               hours/week = team × tasks × minutes × automation % ÷ 60<br />
               $/year = hours/week × 52 × hourly cost<br />
-              payback = setup ÷ (monthly savings − monthly fee)
+              payback = done-for-you setup ÷ (monthly savings − monthly fee)<br />
+              self-setup is free: savings above the fee pay back from month 1
             </p>
           </div>
           <div className="md:col-span-7">

@@ -278,7 +278,7 @@ async def send_reminder(doc: dict):
     lines = [f"{m.name}: {m.used} of {m.cap} {m.unit}" for m in used]
     paras = [f"Your free trial ends in {days_left(doc['trial'])} days."]
     paras += (["Here's what you've used so far:"] + lines) if lines else ["You haven't tried any tools yet. There's still time to set one up on your own business."]
-    paras.append("Pick the tools you want to keep and they carry on with everything you've set up. One setup fee, then monthly.")
+    paras.append("Pick the tools you want to keep and they carry on with everything you've set up. Monthly per tool, and no setup fee since you've already set them up.")
     html, text = branded_email("Free trial", "3 days left on your trial", doc.get("name") or "", paras,
                                ("Choose the tools to keep", f"{os.environ['PUBLIC_BASE_URL'].rstrip('/')}/portal/billing"),
                                "Your settings and data are kept after the trial ends.")

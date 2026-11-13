@@ -2,7 +2,7 @@ import os
 import asyncio
 import logging
 from datetime import date, datetime, timezone
-from typing import Optional, List
+from typing import Literal, Optional, List
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -291,6 +291,7 @@ async def pricing_rules():
 # ---------- checkout ----------
 class CheckoutIn(BaseModel):
     tool: str = Field(max_length=60)
+    setup: Literal["self", "dfy"] = "self"
 
 
 MANAGED = {"managed_payments": {"enabled": False}}
@@ -395,22 +396,33 @@ async def _checkout(body: CheckoutIn, user: User):
     if tool_active(doc, t["slug"]) and not in_trial(doc, t["slug"]):
         raise HTTPException(409, f"{t['name']} is already active")
     customer = await _customer(doc)
-    monthly, setup = await _price(monthly_lookup(t["slug"])), await _price(setup_lookup(t["slug"]))
+    dfy = body.setup == "dfy"
+    monthly = await _price(monthly_lookup(t["slug"]))
     base, legal = _session_args(t, customer, user.id, active_count(doc) + 1 >= BUNDLE["min"])
-    base["line_items"] = [{"price": monthly.id, "quantity": 1}, {"price": setup.id, "quantity": 1}]
+    base["line_items"] = [{"price": monthly.id, "quantity": 1}]
+    if dfy:
+        base["line_items"].append({"price": (await _price(setup_lookup(t["slug"]))).id, "quantity": 1})
+        base["metadata"] = base["subscription_data"]["metadata"] = {**base["metadata"], "setup": "dfy"}
     session = await _create_session(base, legal)
     await db.payment_transactions.insert_one({
-        "session_id": session.id, "user_id": user.id, "tool": t["slug"], "amount": float(t["setup"] + t["monthly"]), "currency": "usd",
-        "status": "initiated", "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
+        "session_id": session.id, "user_id": user.id, "tool": t["slug"], "amount": float((t["setup"] if dfy else 0) + t["monthly"]), "currency": "usd",
+        "setup": body.setup, "status": "initiated", "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
     return {"checkout_url": session.url, "session_id": session.id}
 
 
 async def _complete_session(s) -> Optional[dict]:
-    uid = (s.get("metadata") or {}).get("user_id") or s.get("client_reference_id")
+    meta = s.get("metadata") or {}
+    uid = meta.get("user_id") or s.get("client_reference_id")
     if s.get("status") == "complete" or s.get("payment_status") == "paid":
         await db.payment_transactions.update_one(
             {"session_id": s["id"], "payment_status": {"$ne": "paid"}},
             {"$set": {"status": "completed", "payment_status": "paid", "stripe_subscription_id": s.get("subscription"), "updated_at": now_iso()}})
+        if uid and meta.get("setup") == "dfy" and s.get("payment_status") == "paid":
+            from setup_requests import create_request
+            setup_cents = None if s.get("mode") == "subscription" else s.get("amount_total")
+            await create_request(uid, meta.get("tool"), s["id"], setup_cents if setup_cents is not None else BY_SLUG.get(meta.get("tool"), {}).get("setup", 0) * 100)
+        if s.get("mode") == "payment":
+            return None
         if uid and s.get("subscription"):
             doc = await apply_sub(uid, await _s(stripe.Subscription.retrieve, s["subscription"]))
             from sale_alerts import sale_alert
@@ -419,6 +431,38 @@ async def _complete_session(s) -> Optional[dict]:
             await sale_alert(s, doc)
             return doc
     return None
+
+
+@router.post("/tools/{slug}/setup-checkout")
+async def setup_checkout(slug: str, user: User = Depends(require_client)):
+    """Buy done-for-you setup later, as a one-time payment, for a tool the client already has."""
+    t = BY_SLUG.get(slug)
+    if not t or not t["built"]:
+        raise HTTPException(404, "Tool not found")
+    doc = await db.users.find_one({"_id": user.id})
+    if not tool_active(doc, slug):
+        raise HTTPException(409, f"Turn on {t['name']} first, then add done-for-you setup")
+    if await db.setup_requests.find_one({"client_id": user.id, "tool": slug, "status": {"$ne": "Done"}}):
+        raise HTTPException(409, f"Done-for-you setup for {t['name']} is already booked")
+    try:
+        customer = await _customer(doc)
+        origin = os.environ["PUBLIC_BASE_URL"].rstrip("/")
+        meta = {"user_id": user.id, "tool": slug, "setup": "dfy", "kind": "dfy_setup"}
+        legal = {"consent_collection": {"terms_of_service": "required"}, "custom_text": {"terms_of_service_acceptance": {"message": (
+            f"By paying, you agree to our [Terms of Service]({origin}/terms) and [Privacy Policy]({origin}/privacy). "
+            "This is a one-time charge for done-for-you setup of your tool by Fieldwork, a DBA of Le Grand Chevalier LLC. Questions: hello@fieldworkopsdesk.com.")}}}
+        session = await _create_session({"customer": customer, "client_reference_id": user.id, "mode": "payment",
+                                          "line_items": [{"price": (await _price(setup_lookup(slug))).id, "quantity": 1}], "metadata": meta,
+                                          "payment_intent_data": {"metadata": meta},
+                                          "success_url": f"{origin}/portal/billing?session_id={{CHECKOUT_SESSION_ID}}",
+                                          "cancel_url": f"{origin}/portal/billing?checkout=canceled&tool={slug}"}, legal)
+    except stripe.error.StripeError as e:
+        await _note_checkout_error(user.id, slug, e)
+        raise HTTPException(502, CHECKOUT_FAIL)
+    await db.payment_transactions.insert_one({
+        "session_id": session.id, "user_id": user.id, "tool": slug, "amount": float(t["setup"]), "currency": "usd", "setup": "dfy", "kind": "dfy_setup",
+        "status": "initiated", "payment_status": "pending", "created_at": now_iso(), "updated_at": now_iso()})
+    return {"checkout_url": session.url, "session_id": session.id}
 
 
 @router.get("/session/{session_id}")

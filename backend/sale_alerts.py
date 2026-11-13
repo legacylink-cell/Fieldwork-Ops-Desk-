@@ -29,6 +29,7 @@ def build_alert(s: dict, doc: dict, first: bool) -> tuple:
              f"Email: {doc.get('email')}",
              f"Company: {company}",
              f"Tool bought: {tool}",
+             f"Setup: {'Done-for-you, Fieldwork sets it up (book the setup call)' if (s.get('metadata') or {}).get('setup') == 'dfy' else 'Self-setup, free'}",
              f"Amount charged: {_money(s.get('amount_total'))}",
              f"Discount applied: {_money(discount) if discount else 'none'}"]
     if not live:

@@ -9,7 +9,8 @@ import { Thread } from "@/components/app/Thread";
 import { CatalogGrid } from "@/components/app/Catalog";
 import { useCatalog } from "@/pages/Automations";
 import { TrialBanner } from "@/components/app/Trial";
-import { OverviewSummary, SavingsEstimate, ToolCards, MoreTools } from "@/components/app/OverviewTools";
+import { SetupStatusBar } from "@/components/app/SetupStatus";
+import { OverviewSummary, SavingsEstimate, ToolCards, MoreTools, PlanBlock } from "@/components/app/OverviewTools";
 
 const MenuLink = ({ testid = "portal-empty-menu-link" }) => <Link to="/portal/automations" className="btn-ink !py-2.5" data-testid={testid}>Browse the automation menu</Link>;
 
@@ -31,7 +32,7 @@ export function PortalLayout() {
   const n = data.tools_on;
   const plan = n ? ` · ${n} tool${n > 1 ? "s" : ""} active` : "";
   return <Shell testid="portal-page" prefix="portal" tabs={tabs} ctx={{ data, reload }}
-    head={<><AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" /><TrialBanner /></>} />;
+    head={<><AppHead kicker={`Client portal${plan}`} title={name} testid="portal-company-name" /><TrialBanner /><SetupStatusBar /></>} />;
 }
 
 const CompanyPrompt = ({ reload }) => {
@@ -77,10 +78,11 @@ export function PortalOverview() {
       {!data.user.company && <CompanyPrompt reload={reload} />}
       {error && <p className="mt-8 text-sm" data-testid="overview-error">We couldn't load your tools just now. Refresh the page to try again.</p>}
       {!o && !error && <p className="mt-8 kicker" data-testid="overview-loading">Loading your tools…</p>}
+      {o && <PlanBlock plan={o.plan} />}
       {o && (o.tools.length ? <>
         <OverviewSummary o={o} />
         <SavingsEstimate s={o.savings} />
-        <Block n="01" title="Your tools" testid="overview-tools"><ToolCards tools={o.tools} /></Block>
+        {o.rest.length > 0 && <Block n="01" title={o.plan.items.some((i) => i.has_access) ? "Your other tools" : "Your tools"} testid="overview-tools"><ToolCards tools={o.rest} /></Block>}
       </> : <div className="mt-8"><NoTools /></div>)}
       <LegacyRecords totals={totals} monthly={monthly} automations={automations} />
 
@@ -121,7 +123,7 @@ export function PortalMenu() {
   useEffect(() => { if (items?.length && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView(); }, [items]);
   return (
     <Block n="·" title="Automation menu" testid="portal-menu">
-      <p className="mb-6 text-ink-2 max-w-2xl">Every tool has a one-time setup fee, then a monthly price. Open any tool you already have, whether paid, on free access or in your free trial, and buy only the ones you want to keep.</p>
+      <p className="mb-6 text-ink-2 max-w-2xl">Every tool has a monthly price. Setup is free if you do it yourself, or Fieldwork can do it for a one-time fee. Open any tool you already have, whether paid, on free access or in your free trial, and buy only the ones you want to keep.</p>
       {items === null ? <p className="kicker">Loading…</p> : <CatalogGrid items={items} />}
     </Block>
   );

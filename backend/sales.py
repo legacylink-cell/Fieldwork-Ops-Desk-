@@ -22,7 +22,7 @@ async def _upsert(_id: str, doc: dict):
 
 
 async def record_checkout(s: dict, uid: str):
-    """One sale per completed checkout session. Its first invoice is the money (setup fee plus first month)."""
+    """One sale per completed checkout session. Its first invoice is the money (first month, plus done-for-you setup if chosen)."""
     live, cur = bool(s.get("livemode")), (s.get("currency") or "usd").lower()
     tool = (s.get("metadata") or {}).get("tool")
     await _upsert(f"sale:{s['id']}", {"kind": "sale", "client_id": uid, "tool": tool, "livemode": live, "currency": cur,

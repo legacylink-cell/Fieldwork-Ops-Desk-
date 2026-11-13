@@ -43,10 +43,10 @@
       "crumb": "How we work"
     },
     "/pricing": {
-      "title": "Pricing: one setup fee, then monthly | Fieldwork",
-      "description": "Pick only the tools you need: a one-time setup fee, then monthly, with a discount once you pay for 3 or more. Custom projects are quoted separately.",
-      "og": "/og/pricing.png",
-      "og_alt": "Fieldwork pricing: every tool on its own, setup plus monthly, 14-day free trial.",
+      "title": "Pricing: monthly per tool, setup free | Fieldwork",
+      "description": "Pick only the tools you need and pay monthly. Setup is free if you do it yourself, done-for-you setup is optional, and 3 or more tools get a discount. Custom projects are quoted separately.",
+      "og": "/og/pricing.png?v=2",
+      "og_alt": "Fieldwork pricing: every tool on its own, monthly, free self-setup, 14-day free trial.",
       "crumb": "Pricing"
     },
     "/about": {
@@ -76,8 +76,8 @@
     "/automations": {
       "title": "Automation menu: ready-made fixes | Fieldwork",
       "description": "Browse ready-made tools for invoice reminders, appointment reminders, lead follow-up, quotes and reports, each with a rough estimate of hours saved.",
-      "og": "/og/automations.png",
-      "og_alt": "Fieldwork automations: ready-made tools, one setup fee then monthly.",
+      "og": "/og/automations.png?v=2",
+      "og_alt": "Fieldwork automations: ready-made tools, monthly, free self-setup.",
       "crumb": "Automation menu"
     },
     "/try": {

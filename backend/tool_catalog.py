@@ -1,4 +1,4 @@
-"""Standalone tool catalog: one-time setup fee plus monthly price per tool."""
+"""Standalone tool catalog: monthly price per tool, plus an optional one-time done-for-you setup price ("setup")."""
 from datetime import datetime, timezone
 
 # Code defaults; pricing.load_pricing() replaces them in place with the stored admin values.

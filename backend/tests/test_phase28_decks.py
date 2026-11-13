@@ -49,7 +49,7 @@ def test_jrn350_preview_matches_roi_formulas_and_pricing(admin):
     hours = sum(t["tasks"] * t["minutes"] * t["share"] / 100 / 60 for t in body["tools"])
     assert abs(p["hours_week"] - hours) < 1e-9
     assert abs(p["savings_month"] - hours * 52 * 38 / 12) < 1e-6
-    assert p["setup"] == sum(prices[t["slug"]]["setup"] for t in body["tools"])
+    assert p["dfy_setup"] == sum(prices[t["slug"]]["setup"] for t in body["tools"]) and p["setup"] == 0 and p["setup_mode"] == "client"
     full = sum(prices[t["slug"]]["monthly"] for t in body["tools"])
     assert p["discounted"] and p["full_monthly"] == full
     assert p["monthly"] == round(full * (100 - meta["bundle"]["percent"])) / 100
@@ -69,6 +69,8 @@ def test_jrn350_preview_matches_roi_formulas_and_pricing(admin):
 
 def test_jrn351_generate_download_and_payback_slide(admin):
     import pymupdf
+    global BY_SLUG_SETUP
+    BY_SLUG_SETUP = next(t for t in admin.get(f"{B}/admin/decks/meta").json()["tools"] if t["slug"] == "invoice-chaser")["setup"]
     _, body = landscaper(admin)
     d = admin.post(f"{B}/admin/decks", json=body).json()
     MADE.append(d["id"])
@@ -81,7 +83,7 @@ def test_jrn351_generate_download_and_payback_slide(admin):
     assert len(doc) == d["slides"]
     text = "\n".join(pg.get_text() for pg in doc)
     assert f"Paid for itself in month {d['numbers']['breakeven_month']}" in text
-    assert f"${round(d['numbers']['setup']):,}" in text
+    assert "Free" in text and f"${BY_SLUG_SETUP:,}" in text
     assert any(d["id"] == x["id"] for x in admin.get(f"{B}/admin/decks").json())
 
 

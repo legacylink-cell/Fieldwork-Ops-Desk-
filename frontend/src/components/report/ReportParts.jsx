@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { money, num } from "@/lib/api";
 
 export const BigFigures = ({ r }) => (
@@ -86,3 +87,60 @@ export const Roadmap = ({ rm }) => (
     ))}
   </div>
 );
+
+const cents = (n) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const signed = (n) => (n < 0 ? `-${money(-n)}` : money(n));
+
+const ModeToggle = ({ mode, setMode, dfy }) => (
+  <div className="mb-6 inline-flex border border-ink text-sm" role="radiogroup" aria-label="Who sets it up?" data-testid="report-cost-toggle">
+    {[["self", "I set it up (free)"], ["dfy", `Fieldwork sets it up (${money(dfy)})`]].map(([v, l]) => (
+      <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
+        className={`px-3 sm:px-4 py-2 transition-colors ${mode === v ? "bg-ink text-paper" : "hover:bg-sheet"}`} data-testid={`report-cost-mode-${v}`}>{l}</button>
+    ))}
+  </div>
+);
+
+export const CostSection = ({ c }) => {
+  const [mode, setMode] = useState("self");
+  const s = c[mode];
+  const dfy = mode === "dfy";
+  return (
+    <div data-testid="report-costs">
+      <ModeToggle mode={mode} setMode={setMode} dfy={c.dfy_setup} />
+      <div className="overflow-x-auto border border-ink bg-sheet">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead>
+            <tr className="border-b border-ink text-left font-mono text-[11px] uppercase tracking-[0.12em] text-ink-2">
+              {["Tool", dfy ? "Done-for-you setup" : "Setup", "Monthly", "Saves a year"].map((h, i) => <th key={h} className={`p-3 font-medium ${i ? "text-right" : ""}`}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody className="font-mono tabular-nums">
+            {c.tools.map((t) => (
+              <tr key={t.slug} className="border-b border-rule" data-testid={`report-cost-row-${t.slug}`}>
+                <td className="p-3 font-sans">{t.name}</td>
+                <td className="p-3 text-right">{dfy ? money(t.setup) : "Free"}</td>
+                <td className="p-3 text-right">{money(t.monthly)}</td>
+                <td className="p-3 text-right">{money(t.annual_usd)}</td>
+              </tr>
+            ))}
+            <tr className="bg-ink text-paper font-semibold">
+              <td className="p-3 font-sans">Total (estimate)</td>
+              <td className="p-3 text-right" data-testid="report-cost-setup">{dfy ? money(s.setup) : "Free"}</td>
+              <td className="p-3 text-right" data-testid="report-cost-monthly">{cents(c.monthly)}</td>
+              <td className="p-3 text-right">{money(c.annual_savings)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {c.discounted && <p className="mt-3 font-mono text-[12px] text-ink-2" data-testid="report-cost-discount">Monthly total includes {c.percent}% off for {c.bundle_min} or more tools: {cents(c.full_monthly)} becomes {cents(c.monthly)}. Done-for-you setup is never discounted.</p>}
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 border-y border-ink">
+        <div className="py-6"><p className="kicker">Paid at checkout <span className="text-vermilion">· estimate</span></p><p className="figure text-4xl mt-2" data-testid="report-cost-first-charge">{cents(s.first_charge)}</p><p className="text-sm text-ink-2 mt-1">{dfy ? "Done-for-you setup plus the first month" : "The first month. Self-setup is free"}</p></div>
+        <div className="py-6 sm:pl-8 sm:border-l border-t sm:border-t-0 border-rule"><p className="kicker">Pays for itself <span className="text-vermilion">· estimate</span></p>
+          <p className="figure text-4xl mt-2" data-testid="report-cost-payback">{s.payback_weeks ? `${s.payback_weeks} ${s.payback_weeks === 1 ? "week" : "weeks"}` : "Not in 12 months"}</p>
+          <p className="text-sm text-ink-2 mt-1">{s.payback_weeks ? (dfy ? "Counting setup and the first month up front" : "Counting the first month up front") : "At these numbers the savings don't cover the cost in the first year"}</p></div>
+        <div className="py-6 sm:pl-8 sm:border-l border-t sm:border-t-0 border-rule"><p className="kicker">Net, first year <span className="text-vermilion">· estimate</span></p><p className={`figure text-4xl mt-2 ${s.net_first_year < 0 ? "text-vermilion" : ""}`} data-testid="report-cost-net">{signed(s.net_first_year)}</p><p className="text-sm text-ink-2 mt-1">{dfy ? "Savings minus setup and 12 months" : "Savings minus 12 months of fees"}</p></div>
+      </div>
+      {!s.payback_weeks && <p className="mt-4 border-l-2 border-vermilion pl-4 text-ink" data-testid="report-cost-no-payback">Honestly, at these numbers this plan doesn't pay for itself within 12 months. Starting with the top tool only, or checking the weekly volumes, is a better first step.</p>}
+    </div>
+  );
+};

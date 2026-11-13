@@ -29,7 +29,7 @@ EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 PUBLIC_BASE = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 
 RESTING = "This chat is resting for now. Please use the contact details on this site"
-NO_PLAN = "Website Chatbot isn't active yet. $900 setup + $79/month"
+NO_PLAN = "Website Chatbot isn't active yet. $79/month, setup free if you do it yourself"
 CRAWL_FAIL = "We couldn't read that site. Add your FAQs below instead"
 DEMO_LIMIT = "You've hit the demo limit. Book a 20-minute discovery call and we'll set one up properly"
 DEMO_SPENT = "This demo has used its 10 messages. Book a 20-minute discovery call and we'll set one up properly"

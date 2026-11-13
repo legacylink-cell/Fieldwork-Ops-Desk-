@@ -17,6 +17,9 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from report_costs import costs_for
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -28,6 +31,7 @@ from password_reset import router as reset_router, ensure_reset_indexes
 from portal import router as portal_router, public as catalog_router
 from overview import router as overview_router
 from decks import router as decks_router, public as decks_public, ensure_deck_indexes
+from setup_requests import admin as setup_admin, mine as setup_mine, ensure_setup_indexes
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
 from sales import router as sales_router
@@ -191,6 +195,7 @@ class Report(BaseDocument):
     totals: Totals
     roadmap: Roadmap
     generation_seconds: float
+    costs: Optional[Dict[str, Any]] = None
 
 
 class Lead(BaseDocument):
@@ -553,6 +558,7 @@ async def get_report(report_id: str):
     report = Report.from_mongo(deep_undash(await db.reports.find_one({"_id": report_id})))
     if not report:
         raise HTTPException(404, "Report not found")
+    report.costs = costs_for([o.model_dump() for o in report.opportunities])
     return report
 
 
@@ -625,6 +631,8 @@ app.include_router(account_admin_router)
 app.include_router(kpis_router)
 app.include_router(decks_router)
 app.include_router(decks_public)
+app.include_router(setup_admin)
+app.include_router(setup_mine)
 app.include_router(kpis_public)
 app.include_router(crm_import_router)
 app.include_router(unmatched_admin)
@@ -691,6 +699,24 @@ async def _backfill_leads():
         logger.info("Leads backfill: %d records checked", await backfill_leads())
     except Exception:
         logger.exception("Leads backfill failed")
+
+
+AUDIT_FIELD_MSG = {"greater_than_equal": "Enter {ge} or more", "less_than_equal": "Enter {le} or less", "int_from_float": "Enter a whole number",
+                   "int_parsing": "Enter a whole number", "float_parsing": "Enter a number", "missing": "This is required"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path != "/api/audit":
+        return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors())})
+    fields = []
+    for e in exc.errors():
+        loc = [str(x) for x in e.get("loc", []) if x != "body"]
+        ctx = e.get("ctx") or {}
+        msg = AUDIT_FIELD_MSG.get(e.get("type"), "Check this answer").format(**{k: f"{(int(v) if isinstance(v, float) and v.is_integer() else v):,}" if isinstance(v, (int, float)) else v for k, v in ctx.items()})
+        fields.append({"field": ".".join(loc), "message": msg})
+    first = fields[0] if fields else {"field": "", "message": "Check your answers"}
+    return JSONResponse(status_code=422, content={"detail": f"{first['message']} ({first['field']}).", "fields": fields})
 
 
 @app.exception_handler(Exception)
@@ -800,7 +826,7 @@ SAMPLE_REQUEST = AuditRequest(
 )
 
 
-SAMPLE_VERSION = 3
+SAMPLE_VERSION = 5
 
 
 async def seed_sample_report():
@@ -850,6 +876,7 @@ async def on_startup():
     await ensure_ops_indexes()
     await ensure_triage_indexes()
     await ensure_deck_indexes()
+    await ensure_setup_indexes()
     await ensure_smtp_indexes()
     await init_storage()
     await ensure_safety_indexes()

@@ -6,23 +6,52 @@ import { http, errText, num, fmtDate } from "@/lib/api";
 import { Block, Pill } from "@/components/app/Ui";
 import { dayLabel } from "@/components/app/FreeAccess";
 
+const sessionIdKey = (p) => p.get("session_id") || "";
+
 export const CANCELLED = "Checkout canceled, you haven't been charged.";
 const STATUS = { active: ["Live", "Active"], canceling: ["Ending", "Ends at period end"], payment_issue: ["Paused", "Payment issue"], trial: ["Trial", "Free trial"], included: ["Included", "Included"], inactive: [null, "Not active"] };
 
-export const startCheckout = async (tool) => {
-  const { data } = await http.post("/billing/checkout", { tool });
+export const startCheckout = async (tool, setup = "self") => {
+  const { data } = await http.post("/billing/checkout", { tool, setup });
   if (data.checkout_url) window.location.href = data.checkout_url;
   return data;
 };
 
-export const GetStarted = ({ slug, testid, className = "btn-accent", label = "Get started" }) => {
+export const GetStarted = ({ slug, testid, className = "btn-accent", label = "Get started", setup = "self" }) => {
   const [busy, setBusy] = useState(false);
-  const go = async () => { setBusy(true); try { await startCheckout(slug); } catch (e) { toast(errText(e)); setBusy(false); } };
+  const go = async () => { setBusy(true); try { await startCheckout(slug, setup); } catch (e) { toast(errText(e)); setBusy(false); } };
   return <button onClick={go} disabled={busy} className={className} data-testid={testid}>{busy ? "Opening checkout…" : label}</button>;
 };
 
-export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
+const SetupChoice = ({ t, value, onChange }) => (
+  <fieldset className="mt-4 space-y-2 text-sm" data-testid={`billing-setup-choice-${t.slug}`}>
+    <legend className="kicker mb-1">Who sets it up?</legend>
+    {[["self", "I'll set it up myself (free)"], ["dfy", `Set it up for me: $${num(t.setup, 0)} one-time`]].map(([v, l]) => (
+      <label key={v} className="flex items-start gap-2 cursor-pointer">
+        <input type="radio" name={`setup-${t.slug}`} checked={value === v} onChange={() => onChange(v)} className="mt-1 accent-[hsl(var(--accent))]" data-testid={`billing-setup-${v}-${t.slug}`} />
+        <span>{l}{v === "dfy" && <span className="block text-xs text-ink-2">We do the setup with you on a short call. Charged with the first month.</span>}</span>
+      </label>
+    ))}
+  </fieldset>
+);
+
+const SetupLater = ({ t, req }) => {
+  const [busy, setBusy] = useState(false);
+  if (req) return (
+    <p className="mt-3 border-l-2 border-ink pl-3 text-sm" data-testid={`billing-setup-status-${t.slug}`}>
+      Done-for-you setup: {req.status}.{req.status !== "Done" && <> <a href={req.booking_link} className="link-u" data-testid={`billing-setup-book-${t.slug}`}>Book your setup call</a></>}
+    </p>
+  );
+  const go = async () => {
+    setBusy(true);
+    try { const { data } = await http.post(`/billing/tools/${t.slug}/setup-checkout`); window.location.href = data.checkout_url; } catch (e) { toast(errText(e)); setBusy(false); }
+  };
+  return <button onClick={go} disabled={busy} className="mt-3 link-u text-sm self-start" data-testid={`billing-setup-later-${t.slug}`}>{busy ? "Opening checkout…" : `Want us to set it up? Add done-for-you setup: $${num(t.setup, 0)}`}</button>;
+};
+
+export const ToolCard = ({ t, onCancel, onResume, highlight, req }) => {
   const [confirm, setConfirm] = useState(false);
+  const [setup, setSetup] = useState("self");
   const [pill, label] = STATUS[t.status] || STATUS.inactive;
   const on = t.status === "active" || t.status === "canceling" || t.status === "included";
   return (
@@ -35,7 +64,7 @@ export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
       <ul className="mt-4 space-y-1.5 text-sm flex-1">{t.points.map((p) => <li key={p} className="flex gap-2"><Check size={15} className="text-vermilion mt-0.5 shrink-0" />{p}</li>)}</ul>
       <p className="mt-5 font-mono text-sm" data-testid={`billing-tool-${t.slug}-price`}>
         {t.your_monthly != null ? <>Your price: {t.your_effective < t.your_monthly ? <><s className="text-ink-3">${num(t.your_monthly, 2)}</s> ${num(t.your_effective, 2)}</> : `$${num(t.your_monthly, 2)}`}/month</>
-          : <>${num(t.setup, 0)} setup + {t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month</>}
+          : <>{t.monthly_effective < t.monthly ? <><s className="text-ink-3">${t.monthly}</s> ${num(t.monthly_effective, 2)}</> : `$${t.monthly}`}/month. Setup is free if you do it yourself.</>}
       </p>
       {t.price_change && <p className="mt-1 text-sm border-l-2 border-vermilion pl-3" data-testid={`billing-tool-${t.slug}-price-change`}>Your price changes to ${num(t.price_change.new, 2)} on {dayLabel(String(t.price_change.at).slice(0, 10))}.</p>}
       <p className="mt-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2" data-testid={`billing-tool-${t.slug}-status`}>
@@ -44,8 +73,11 @@ export const ToolCard = ({ t, onCancel, onResume, highlight }) => {
       {t.message && <p className="mt-3 border-l-2 border-vermilion pl-3 text-sm" data-testid={`billing-tool-${t.slug}-message`}>{t.message}</p>}
       {t.trial_note && <p className="mt-3 border-l-2 border-ink pl-3 text-sm" data-testid={`billing-tool-${t.slug}-trial-note`}>{t.trial_note}</p>}
       <a href={`/faq#tool-${t.slug}`} target="_blank" rel="noopener" className="mt-3 self-start link-u text-sm text-ink-2" data-testid={`billing-tool-${t.slug}-faq`}>How it connects</a>
+      {!on && t.status !== "payment_issue" && <SetupChoice t={t} value={setup} onChange={setSetup} />}
+      {on && t.status !== "included" && <SetupLater t={t} req={req} />}
+      {t.status === "included" && req && <SetupLater t={t} req={req} />}
       <div className="mt-5">
-        {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} testid={`billing-get-started-${t.slug}`} label={t.status === "trial" ? "Buy now" : "Get started"} />}
+        {!on && t.status !== "payment_issue" && <GetStarted slug={t.slug} setup={setup} testid={`billing-get-started-${t.slug}`} label={t.status === "trial" ? "Buy now" : "Get started"} />}
         {t.status === "active" && t.source === "stripe" && onCancel && (
           <button onClick={() => (confirm ? onCancel(t.slug) : setConfirm(true))} className={confirm ? "btn-accent" : "btn-line"} data-testid={`billing-cancel-${t.slug}`}>
             {confirm ? "Confirm: cancel at period end" : "Cancel this tool"}
@@ -63,6 +95,8 @@ export function PortalBilling() {
   const { reload } = useOutletContext();
   const [params, setParams] = useSearchParams();
   const [b, setB] = useState(null);
+  const [reqs, setReqs] = useState([]);
+  useEffect(() => { http.get("/billing/setup-requests").then((r) => setReqs(r.data)).catch(() => {}); }, [sessionIdKey(params)]);
   const [note, setNote] = useState(["canceled", "cancelled"].includes(params.get("checkout")) ? CANCELLED : "");
   const sessionId = params.get("session_id");
   const focus = params.get("tool");
@@ -114,11 +148,11 @@ export function PortalBilling() {
             {b.can_manage && <button onClick={manage} className="btn-ink" data-testid="billing-manage-button">Manage billing</button>}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-ink" data-testid="billing-tools">
-            {b.tools.map((t) => <ToolCard key={t.slug} t={t} onCancel={cancel} onResume={resume} highlight={focus === t.slug} />)}
+            {b.tools.map((t) => <ToolCard key={t.slug} t={t} onCancel={cancel} onResume={resume} highlight={focus === t.slug} req={reqs.find((r) => r.tool === t.slug)} />)}
           </div>
           <p className="mt-4 text-sm text-ink-2" data-testid="billing-usage">
             Chats this month: {num(b.chats_used, 0)}{b.chats_limit ? ` / ${num(b.chats_limit, 0)}` : ""}. Follow-up emails this month: {num(b.emails_used, 0)}{b.emails_limit ? ` / ${num(b.emails_limit, 0)}` : ""}.
-            One setup fee per tool, then monthly. Payments run through Stripe; we never see your card.
+            Monthly per tool. Setup is free if you do it yourself, or pick done-for-you setup at checkout. Payments run through Stripe; we never see your card.
           </p>
         </>
       )}

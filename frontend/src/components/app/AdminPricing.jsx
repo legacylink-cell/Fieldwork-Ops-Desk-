@@ -5,7 +5,7 @@ import { Block } from "@/components/app/Ui";
 import { Confirm } from "@/components/app/AdminDelete";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "");
-const KIND = { setup: "Setup fee", monthly: "Monthly", percent: "Discount %", min: "Threshold" };
+const KIND = { setup: "Done-for-you setup price", monthly: "Monthly", percent: "Discount %", min: "Threshold" };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const cents = (c) => `${c < 0 ? "-" : c > 0 ? "+" : ""}$${Math.abs(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
 
@@ -90,7 +90,7 @@ export const AdminPricing = () => {
   const problem = () => {
     for (const t of d.tools) {
       const { setup, monthly } = edit[t.slug];
-      if (!/^\d+$/.test(String(setup)) || Number(setup) > 1000000) return `${t.name} setup fee must be a whole dollar amount from 0 to 1,000,000.`;
+      if (!/^\d+$/.test(String(setup)) || Number(setup) > 1000000) return `${t.name} done-for-you setup price must be a whole dollar amount from 0 to 1,000,000.`;
       if (!/^\d+$/.test(String(monthly)) || Number(monthly) < 1 || Number(monthly) > 100000) return `${t.name} monthly price must be a whole dollar amount from 1 to 100,000.`;
     }
     if (!/^\d+$/.test(String(edit.percent)) || Number(edit.percent) > 50) return "The multi-tool discount must be a whole percent from 0 to 50.";
@@ -112,9 +112,9 @@ export const AdminPricing = () => {
   if (!d) return <p className="kicker mt-8">Loading…</p>;
   return (
     <Block n="·" title="Pricing" testid="admin-pricing" right={<span className="font-mono text-[11px] uppercase tracking-[0.14em] px-2 py-1 border border-ink" data-testid="pricing-mode">Stripe {d.mode} mode</span>}>
-      <p className="text-sm text-ink-2">These are the prices every page, the FAQ, the portal and new checkouts use. Whole dollars. Setup fee changes only affect new purchases.</p>
+      <p className="text-sm text-ink-2">These are the prices every page, the FAQ, the portal and new checkouts use. Whole dollars. Done-for-you setup price changes only affect new purchases.</p>
       <div className="mt-4 overflow-x-auto"><table className="w-full text-sm" data-testid="pricing-table">
-        <thead><tr className="text-left kicker"><th className="py-2 pr-3 font-normal">Tool</th><th className="pr-3 font-normal">Setup ($)</th><th className="pr-3 font-normal">Monthly ($)</th><th className="font-normal">Paying</th></tr></thead>
+        <thead><tr className="text-left kicker"><th className="py-2 pr-3 font-normal">Tool</th><th className="pr-3 font-normal">Done-for-you setup price ($)</th><th className="pr-3 font-normal">Monthly ($)</th><th className="font-normal">Paying</th></tr></thead>
         <tbody>{d.tools.map((t) => (
           <tr key={t.slug} className="border-t border-rule" data-testid={`pricing-row-${t.slug}`}>
             <td className="py-2 pr-3 font-semibold">{t.name}<span className="block font-mono text-[11px] font-normal text-ink-3">now {money(t.setup)} + {money(t.monthly)}/mo</span></td>

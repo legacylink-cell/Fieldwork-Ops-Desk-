@@ -66,6 +66,7 @@ const ToolCard = ({ t }) => {
       <p className="display text-2xl font-medium mt-3">{t.name}</p>
       <p className="mt-2 font-mono text-xs text-ink-2" data-testid={`overview-tool-${t.slug}-stats`}>{t.stats.join(" · ")}</p>
       {!running && <p className="mt-3 text-sm border-l-2 border-vermilion pl-3" data-testid={`overview-tool-${t.slug}-next`}>Next step: {t.next_step}</p>}
+      {t.setup_request && <p className="mt-2 font-mono text-xs" data-testid={`overview-tool-${t.slug}-setup`}>Done-for-you setup: {t.setup_request}</p>}
       <div className="mt-auto pt-5">
         <Link to={running ? t.path : t.setup_path || t.path} className={running ? "btn-line !py-2" : "btn-ink !py-2"} data-testid={`overview-tool-${t.slug}-link`}>
           {running ? "Open" : "Finish setup"}
@@ -90,3 +91,37 @@ export const MoreTools = ({ others }) => (
     <Link to="/portal/automations" className="link-u text-vermilion" data-testid="overview-more-menu-link">See the menu</Link>
   </div>
 );
+
+const PlanItem = ({ it, i }) => (
+  <li className="p-5 sm:p-6 border-b border-r border-ink bg-sheet flex flex-col" data-testid={`overview-plan-${it.slug}`}>
+    <p className="figure text-3xl text-vermilion leading-none">{String(i + 1).padStart(2, "0")}</p>
+    <p className="display text-2xl font-medium mt-3">{it.name}</p>
+    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3" data-testid={`overview-plan-${it.slug}-state`}>{it.state}</p>
+    {it.annual_usd > 0 && <p className="mt-2 font-mono text-xs text-ink-2" data-testid={`overview-plan-${it.slug}-savings`}>About ${Math.round(it.annual_usd).toLocaleString("en-US")} a year from your audit (estimate)</p>}
+    <p className="mt-3 text-sm border-l-2 border-vermilion pl-3" data-testid={`overview-plan-${it.slug}-next`}>Next step: {it.next_step}</p>
+    {it.setup_request && <p className="mt-2 font-mono text-xs" data-testid={`overview-plan-${it.slug}-setup`}>Done-for-you setup: {it.setup_request}</p>}
+    <div className="mt-auto pt-5">
+      <Link to={it.path} className={it.state === "Running" ? "btn-line !py-2" : "btn-ink !py-2"} data-testid={`overview-plan-${it.slug}-link`}>
+        {it.state === "Running" ? "Open" : it.has_access ? "Finish setup" : "See this tool"}
+      </Link>
+    </div>
+  </li>
+);
+
+export const PlanBlock = ({ plan }) => {
+  const audit = plan.kind === "audit";
+  return (
+    <section className="mt-8" data-testid="overview-plan">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4">
+        <div>
+          <p className="kicker">{audit ? "From your audit" : plan.basis === "popular" ? "Popular with other owners" : "A good place to start"}</p>
+          <h2 className="display text-3xl sm:text-4xl font-medium mt-1" data-testid="overview-plan-title">{audit ? "Your 30-day plan" : "Start here"}</h2>
+        </div>
+        {audit
+          ? <Link to={plan.report_path} className="link-u text-sm" data-testid="overview-plan-report-link">See your audit report</Link>
+          : <Link to={plan.audit_path} className="link-u text-sm text-vermilion" data-testid="overview-plan-audit-link">Take the free audit for a plan built on your numbers</Link>}
+      </div>
+      <ol className="grid grid-cols-1 md:grid-cols-3 border-t border-l border-ink">{plan.items.map((it, i) => <PlanItem key={it.slug} it={it} i={i} />)}</ol>
+    </section>
+  );
+};

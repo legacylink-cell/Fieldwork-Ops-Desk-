@@ -54,12 +54,22 @@ const ToolPicker = ({ catalog, picked, toggle }) => (
   </fieldset>
 );
 
-const Payback = ({ p }) => {
+const SetupToggle = ({ mode, setMode }) => (
+  <div className="mt-4 flex border border-paper/40 text-[12px] font-mono" role="radiogroup" aria-label="Who sets it up?" data-testid="roi-setup-toggle">
+    {[["self", "I set it up (free)"], ["dfy", "Fieldwork sets it up"]].map(([v, l]) => (
+      <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)}
+        className={`flex-1 px-2 py-2 transition-colors ${mode === v ? "bg-paper text-ink" : "hover:bg-paper/10"}`} data-testid={`roi-setup-${v}`}>{l}</button>
+    ))}
+  </div>
+);
+
+const Payback = ({ p, setMode }) => {
   if (!p) return <Output label="Payback" value="Pick the tools you'd use to see payback" testid="roi-payback" small />;
   return (
     <>
+      <SetupToggle mode={p.mode} setMode={setMode} />
       <div className="py-4 border-b border-paper/20 font-mono text-[13px] space-y-1" data-testid="roi-costs">
-        <p className="flex justify-between gap-3"><span>Total setup</span><span data-testid="roi-total-setup">{money(p.setup)}</span></p>
+        <p className="flex justify-between gap-3"><span>{p.mode === "dfy" ? "Done-for-you setup" : "Setup"}</span><span data-testid="roi-total-setup">{p.mode === "dfy" ? money(p.setup) : "Free"}</span></p>
         <p className="flex justify-between gap-3"><span>Monthly fee</span>
           <span data-testid="roi-monthly-fee">{p.discounted && <s className="text-paper/50 mr-2">{money(p.fullMonthly)}</s>}${num(p.monthly, 2)}</span></p>
         {p.discounted && <p className="text-vermilion-bright" data-testid="roi-discount-line">{p.percent}% multi-tool discount applied</p>}
@@ -67,6 +77,7 @@ const Payback = ({ p }) => {
       </div>
       {p.payback === null
         ? <Output label="Payback" value="At these numbers, the tools would cost more than they save." testid="roi-payback" small />
+        : p.setup === 0 ? <Output label="Payback" value="From month 1" testid="roi-payback" />
         : <Output label="Payback" value={`${num(p.payback, 1)} mo`} testid="roi-payback" />}
     </>
   );
@@ -79,6 +90,7 @@ export const RoiCalculator = ({ testid = "roi-calculator", syncUrl = false }) =>
   const [origin, setOrigin] = useState("");
   const [catalog, setCatalog] = useState(() => preloaded("/tools/catalog") || null);
   const [rules, setRules] = useState(() => preloaded("/tools/pricing-rules") || null);
+  const [mode, setMode] = useState("self");
   useEffect(() => {
     if (window.location.search) { setV(parseRoiParams(window.location.search)); setTools(parseRoiTools(window.location.search)); }
     setOrigin(window.location.origin);
@@ -90,7 +102,7 @@ export const RoiCalculator = ({ testid = "roi-calculator", syncUrl = false }) =>
   const known = catalog ? tools.filter((s) => catalog.some((t) => t.slug === s)) : tools;
   const picked = (catalog || []).filter((t) => known.includes(t.slug));
   const r = useMemo(() => computeRoi(v), [v]);
-  const p = computePayback(r.annual, picked, rules);
+  const p = computePayback(r.annual, picked, rules, mode);
   const set = (k, val) => setV((x) => ({ ...x, [k]: val }));
   const toggle = (slug) => setTools((x) => (x.includes(slug) ? x.filter((s) => s !== slug) : [...x, slug]));
   const query = roiQuery(v, known);
@@ -117,9 +129,9 @@ export const RoiCalculator = ({ testid = "roi-calculator", syncUrl = false }) =>
         <p className="kicker !text-vermilion-bright">Estimate</p>
         <Output big label="Hours back per week" value={num(r.hoursWeek, 1)} testid="roi-hours-week" />
         <Output label="Saved per year" value={money(r.annual)} testid="roi-annual" />
-        <Payback p={p} />
+        <Payback p={p} setMode={setMode} />
         <p className="mt-auto pt-6 text-[13px] leading-relaxed text-paper/60" data-testid="roi-assumption">
-          payback = setup ÷ (monthly savings − monthly fee), using the same prices as the Pricing page.
+          payback = setup ÷ (monthly savings − monthly fee), using the same prices as the Pricing page. Self-setup is free, so savings that beat the fee pay back from month 1.
         </p>
       </div>
     </div>

@@ -22,7 +22,7 @@ export default function Automations() {
     <div data-testid="automations-page">
       <PageHero n="08" label="Done-for-you automations" testid="automations-hero"
         title={<>The menu. <em className="font-normal">Pick only</em> what you need.</>}
-        intro={`Every tool here is built and running today. One setup fee, then monthly, with a rough estimate of the hours it could give back. ${bundleShort(rules)}`}
+        intro={`Every tool here is built and running today. Monthly per tool, setup free if you do it yourself, with a rough estimate of the hours it could give back. ${bundleShort(rules)}`}
         aside={<TrialCta testid="automations-trial" className="mt-6" btn="btn-accent" />} />
       <section className="wrap mb-20 sm:mb-28" data-testid="automations-problems-section">
         <h2 className="display text-4xl sm:text-5xl font-medium pt-6 rule-ink">Sound familiar?</h2>
@@ -65,7 +65,7 @@ export function RequestAutomation() {
         <h1 className="display text-5xl sm:text-6xl mt-6 font-medium" data-testid="request-item-name">{item.name}</h1>
         <p className="mt-5 text-ink-2 leading-relaxed">{item.description}</p>
         <dl className="mt-8 grid grid-cols-3 border-y border-ink py-4">
-          <div><dt className="kicker">Setup</dt><dd className="figure text-2xl mt-1">{money(item.setup_price)}</dd></div>
+          <div><dt className="kicker">Done-for-you setup</dt><dd className="figure text-2xl mt-1">{money(item.setup_price)}<span className="block font-mono text-[11px] text-ink-2 mt-1">optional, self-setup is free</span></dd></div>
           <div><dt className="kicker">Monthly</dt><dd className="figure text-2xl mt-1">{money(item.monthly_price)}</dd></div>
           <div><dt className="kicker">Est. saving</dt><dd className="figure text-2xl mt-1">{num(item.hours_per_week)} h/wk</dd></div>
         </dl>

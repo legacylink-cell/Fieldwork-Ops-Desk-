@@ -6,9 +6,9 @@ import { BusinessStep, TeamStep, ToolsStep, TasksStep, FinishStep } from "@/comp
 import { AuditLoading } from "@/components/audit/AuditLoading";
 import { SampleReportButton } from "@/components/site/Bits";
 import { parseRoiTools } from "@/lib/roi";
+import { TASK_KEYS, RULES, checkValue, valueOf, fieldId } from "@/lib/auditRules";
 
 const DRAFT_KEY = "fieldwork-audit-draft";
-const TASK_KEYS = ["leads", "invoices", "support_emails", "scheduling", "data_entry", "reporting"];
 const blankTasks = () => Object.fromEntries(TASK_KEYS.map((k) => [k, { volume: "", minutes: "" }]));
 const INITIAL = {
   website_url: "", company_name: "", industry: "", team_size: "", hourly_cost: "", tools: [], tools_other: "", interest_tools: [],
@@ -42,11 +42,14 @@ const buildPayload = (a) => ({
   interest_tools: a.interest_tools || [], model: a.model, attempt_id: a.attempt_id,
 });
 
+const stepFields = (st) => (st.key === "team" ? ["team_size", "hourly_cost"] : (st.tasks || []).flatMap((k) => [`tasks.${k}.volume`, `tasks.${k}.minutes`]));
+const stepOf = (field) => Math.max(0, STEPS.findIndex((st) => stepFields(st).includes(field)));
+
 const stepErrors = (key, a) => {
   const e = {};
-  if (key === "team") {
-    if (!(toNum(a.team_size) >= 1)) e.team_size = "Enter at least 1.";
-    if (!(toNum(a.hourly_cost) >= 1)) e.hourly_cost = "Enter an hourly cost in dollars.";
+  for (const f of stepFields(STEPS.find((st) => st.key === key))) {
+    const m = checkValue(f, valueOf(a, f));
+    if (m) e[f] = m;
   }
   if (key === "finish") {
     if (!EMAIL_RE.test(a.email.trim())) e.email = EMAIL_ERROR;
@@ -63,10 +66,26 @@ const Progress = ({ step }) => (
   </div>
 );
 
-const ErrorPanel = ({ onRetry, onEdit }) => (
+const FixPanel = ({ fields, onFix }) => (
+  <div className="border border-vermilion bg-sheet p-6 sm:p-10" data-testid="audit-invalid">
+    <p className="kicker-accent">One answer needs fixing</p>
+    <p className="display text-3xl sm:text-4xl mt-3 font-medium">We couldn't make your report yet.</p>
+    <ul className="mt-6 space-y-4">
+      {fields.map((f) => (
+        <li key={f.field} className="border-l-2 border-vermilion pl-4" data-testid={`audit-invalid-${fieldId(f.field)}`}>
+          <p className="font-semibold">{RULES[f.field]?.label || "An answer"}: <span className="font-normal">{f.message}</span></p>
+          <button type="button" className="link-u text-sm mt-1" onClick={() => onFix(f.field)} data-testid={`audit-invalid-${fieldId(f.field)}-fix`}>Fix this on step {stepOf(f.field) + 1}</button>
+        </li>
+      ))}
+    </ul>
+    <p className="mt-6 text-ink-2">Your answers are saved on this device.</p>
+  </div>
+);
+
+const ErrorPanel = ({ onRetry, onEdit, message }) => (
   <div className="border border-vermilion bg-sheet p-6 sm:p-10" data-testid="audit-error">
     <p className="kicker-accent">Not quite</p>
-    <p className="display text-3xl sm:text-4xl mt-3 font-medium" data-testid="audit-error-message">{LLM_ERROR}</p>
+    <p className="display text-3xl sm:text-4xl mt-3 font-medium" data-testid="audit-error-message">{message}</p>
     <p className="mt-4 text-ink-2">Your answers are saved on this device. Nothing needs re-entering.</p>
     <div className="mt-8 flex flex-col sm:flex-row gap-3">
       <button className="btn-accent" onClick={onRetry} data-testid="audit-retry-button">Try again</button>
@@ -99,14 +118,29 @@ export default function Audit() {
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
+  const [bad, setBad] = useState([]);
+  const [failMsg, setFailMsg] = useState(LLM_ERROR);
+  const [focus, setFocus] = useState(null);
 
   useEffect(() => { if (loaded.current) localStorage.setItem(DRAFT_KEY, JSON.stringify(a)); }, [a]);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [step, status]);
+  useEffect(() => { if (!focus) window.scrollTo({ top: 0 }); }, [step, status, focus]);
+  useEffect(() => {
+    if (!focus || status !== "idle") return;
+    const el = document.getElementById(`audit-${fieldId(focus)}`);
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
+    setFocus(null);
+  }, [focus, status, step]);
+  const fixField = (field, all = bad) => {
+    setErrors(Object.fromEntries(all.map((f) => [f.field, f.message])));
+    setStep(stepOf(field)); setStatus("idle"); setFocus(field);
+  };
 
   const set = (k, v) => { setA((p) => ({ ...p, [k]: v })); setErrors((p) => ({ ...p, [k]: undefined, ...(k === "email" ? {} : {}) })); };
-  const setTask = (k, f, v) => { setA((p) => ({ ...p, tasks: { ...p.tasks, [k]: { ...p.tasks[k], [f]: v } } })); setErrors((p) => ({ ...p, tasks: undefined })); };
+  const setTask = (k, f, v) => { setA((p) => ({ ...p, tasks: { ...p.tasks, [k]: { ...p.tasks[k], [f]: v } } })); setErrors((p) => ({ ...p, tasks: undefined, [`tasks.${k}.${f}`]: undefined })); };
 
   const submit = async () => {
+    const earlier = STEPS.slice(0, -1).flatMap((st) => Object.entries(stepErrors(st.key, a)).map(([field, message]) => ({ field, message })));
+    if (earlier.length) { setBad(earlier); fixField(earlier[0].field, earlier); return; }
     const e = stepErrors("finish", a);
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -122,7 +156,11 @@ export default function Audit() {
     } catch (err) {
       const detail = err.response?.data?.detail;
       if (detail === EMAIL_ERROR) { setErrors({ email: EMAIL_ERROR }); setStatus("idle"); return; }
+      const fields = err.response?.data?.fields;
+      if (err.response?.status === 422 && Array.isArray(fields) && fields.length) { setBad(fields); setStatus("invalid"); return; }
       if (err.response?.status === 422 && typeof detail === "string") { setErrors({ tasks: detail }); setStatus("idle"); return; }
+      const slow = !err.response || err.code === "ECONNABORTED" || [502, 503, 504].includes(err.response.status);
+      setFailMsg(slow ? LLM_ERROR : (typeof detail === "string" ? detail : "Something on our side failed. Try again in a minute."));
       setStatus("error");
     }
   };
@@ -130,7 +168,7 @@ export default function Audit() {
   const next = () => {
     const e = stepErrors(STEPS[step].key, a);
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) { const f = Object.keys(e).find((k) => RULES[k]); if (f) setFocus(f); return; }
     const attempt_id = a.attempt_id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     if (!a.attempt_id) setA((p) => ({ ...p, attempt_id }));
     if (step < STEPS.length - 1 && (a.website_url.trim() || a.email.trim() || a.company_name.trim())) {
@@ -152,7 +190,8 @@ export default function Audit() {
         </aside>
         <div className="lg:col-span-8">
           {status === "submitting" && <AuditLoading answers={a} />}
-          {status === "error" && <ErrorPanel onRetry={submit} onEdit={() => { setStatus("idle"); setStep(0); }} />}
+          {status === "error" && <ErrorPanel message={failMsg} onRetry={submit} onEdit={() => { setStatus("idle"); setStep(0); }} />}
+          {status === "invalid" && <FixPanel fields={bad} onFix={(f) => fixField(f)} />}
           {status === "idle" && (
             <form onSubmit={(e) => { e.preventDefault(); next(); }} noValidate data-testid={`audit-step-${s.key}`}>
               {prefill && (
@@ -165,7 +204,7 @@ export default function Audit() {
                 {s.key === "business" && <BusinessStep a={a} set={set} />}
                 {s.key === "team" && <TeamStep a={a} set={set} errors={errors} />}
                 {s.key === "tools" && <ToolsStep a={a} set={set} />}
-                {s.tasks && <TasksStep keys={s.tasks} start={s.start} a={a} setTask={setTask} />}
+                {s.tasks && <TasksStep keys={s.tasks} start={s.start} a={a} setTask={setTask} errors={errors} />}
                 {s.key === "finish" && <FinishStep a={a} set={set} errors={errors} />}
               </div>
               <div className="mt-12 pt-6 border-t border-ink flex items-center justify-between gap-4">

@@ -12,7 +12,7 @@ const LIMIT = {
 
 const capText = (caps) => (caps || []).map(({ n, unit }) => (UNIT[unit] ? plural(n, ...UNIT[unit]) : `${n} ${unit}`)).join(" and ");
 
-export const priceText = (t) => `Price: ${money(t.setup)} one-time setup, then ${money(t.monthly)} a month`;
+export const priceText = (t) => `Price: ${money(t.monthly)} a month. Setup is free if you do it yourself, or ${money(t.setup)} one-time for done-for-you setup`;
 
 function filler({ tools, rules }) {
   const fb = FAQ.fallbacks;
@@ -35,7 +35,7 @@ export function buildFaq(live) {
     ...sec,
     items: (sec.items === "{tools}" ? toolItems : sec.items).map((it) => {
       const a = it.a.map((p) => (p === "{pricelist}"
-        ? (live.tools ? live.tools.map((t) => `${t.name}: ${money(t.setup)} setup, then ${money(t.monthly)} a month`) : FAQ.fallbacks.pricelist)
+        ? (live.tools ? live.tools.map((t) => `${t.name}: ${money(t.monthly)} a month, optional done-for-you setup ${money(t.setup)}`) : FAQ.fallbacks.pricelist)
         : fill(p)));
       return { ...it, a, search: `${it.q} ${a.flat().join(" ")}`.toLowerCase().replace(/\[([^\]]+)\]\([^)]+\)/g, "$1") };
     }),

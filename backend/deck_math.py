@@ -61,6 +61,17 @@ def catalog() -> list:
 
 
 def compute(inp: dict) -> dict:
+    mode = inp.get("setup_mode") or "client"
+    n = _compute(inp, "fieldwork" if mode == "fieldwork" else "client")
+    n["setup_mode"] = mode
+    if mode == "both":
+        alt = _compute(inp, "fieldwork")
+        n["alt"] = {k: alt[k] for k in ("setup", "breakeven_month", "net_12", "net_36", "roi_multiple", "paid_36", "ok", "payback_months")}
+        n["alt"]["first_charge"] = alt["setup"] + alt["monthly"]
+    return n
+
+
+def _compute(inp: dict, who: str) -> dict:
     rate = float(inp["hourly_cost"])
     rows = []
     for p in inp["tools"]:
@@ -72,7 +83,8 @@ def compute(inp: dict) -> dict:
                      "setup": t["setup"], "monthly": t["monthly"]})
     hours_week = sum(r["hours_week"] for r in rows)
     savings_month = sum(r["savings_month"] for r in rows)
-    setup = sum(r["setup"] for r in rows)
+    dfy_setup = sum(r["setup"] for r in rows)
+    setup = dfy_setup if who == "fieldwork" else 0
     full = sum(r["monthly"] for r in rows)
     discounted = len(rows) >= BUNDLE["min"] and BUNDLE["percent"] > 0
     monthly = round(full * (100 - BUNDLE["percent"])) / 100 if discounted else full
@@ -83,7 +95,7 @@ def compute(inp: dict) -> dict:
     paid = [setup + monthly * m for m in months]
     breakeven = next((m for m, s, c in zip(months, saved, paid) if s >= c), None) if ok else None
     weakest = sorted(rows, key=lambda r: r["savings_month"] - r["monthly"])
-    return {"rows": rows, "hours_week": hours_week, "savings_month": savings_month, "savings_year": savings_month * 12,
+    return {"rows": rows, "dfy_setup": dfy_setup, "first_charge": setup + monthly, "hours_week": hours_week, "savings_month": savings_month, "savings_year": savings_month * 12,
             "setup": setup, "full_monthly": full, "monthly": monthly, "discounted": discounted, "percent": BUNDLE["percent"], "bundle_min": BUNDLE["min"],
             "net_month": net, "ok": ok, "payback_months": setup / net if ok else None, "breakeven_month": breakeven,
             "saved": saved, "paid": paid, "net_12": saved[11] - paid[11], "net_36": saved[35] - paid[35],

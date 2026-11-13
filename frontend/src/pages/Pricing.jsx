@@ -13,7 +13,7 @@ const ToolPrice = ({ t, i }) => (
     <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span className="figure text-4xl" data-testid={`pricing-tool-${t.slug}-monthly`}>${t.monthly}</span>
       <span className="font-mono text-sm text-ink-2">/ month</span>
-      <span className="font-mono text-sm text-ink-2" data-testid={`pricing-tool-${t.slug}-setup`}>+ ${t.setup.toLocaleString("en-US")} one-time setup</span>
+      <span className="font-mono text-sm text-ink-2" data-testid={`pricing-tool-${t.slug}-setup`}>Setup free, or ${t.setup.toLocaleString("en-US")} done for you</span>
     </p>
     <ul className="mt-6 border-t border-rule flex-1">
       {t.points.map((f) => <li key={f} className="py-2.5 border-b border-rule flex gap-3 text-[15px]"><Check size={16} className="mt-1 shrink-0 text-vermilion" />{f}</li>)}
@@ -26,7 +26,7 @@ const ToolPrice = ({ t, i }) => (
 );
 
 const rulesFor = (r) => [
-  "The setup fee is charged once, with your first month.",
+  "Setup is free if you do it yourself. Done-for-you setup is optional, one-time, and charged with the first month only if you choose it.",
   bundleRule(r),
   "Cancel any tool on its own. It keeps working until the end of the month you've paid for.",
 ];
@@ -37,8 +37,8 @@ export default function Pricing() {
   return (
     <div data-testid="pricing-page">
       <PageHero n="04" label="Pricing" testid="pricing-hero"
-        title={<>One setup fee, <em className="font-normal">then monthly.</em></>}
-        intro={`Pick only the tools you need. One setup fee, then monthly. ${bundleShort(rules)}`}
+        title={<>Monthly per tool. <em className="font-normal">Setup is free.</em></>}
+        intro={`Pick only the tools you need and pay monthly. Set them up yourself for free, or have Fieldwork do it for a one-time fee. ${bundleShort(rules)}`}
         aside={<TrialCta testid="pricing-trial" className="mt-6" btn="btn-accent" />} />
 
       <section className="wrap">

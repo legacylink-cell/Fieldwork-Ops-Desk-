@@ -1,0 +1,38 @@
+{
+  "summary": "Phase 29/29b end-to-end review. Backend: main agent suites test_phase29_audit_costs_plan.py (15/15) and test_phase29b_setup_choice.py (9/9) pass with -n 0, plus a new live suite test_phase29_live_review.py (7/7) on the public URL. Frontend (Playwright): the audit validation at 390px, the server 422 -> audit-invalid panel -> Fix link (injected through route interception), the sample report costs toggle, the overview.demo 'Start here' plan and card order, Tom's billing setup choice -> Stripe test checkout with a $900 setup line ($979 total), the buy-later one-time $1,500 checkout, admin setup-requests status and notes persisting, the Admin Pricing label, the ROI self/dfy toggle, the deck setup modes and inline errors, and the copy on pricing/FAQ/automations all work. One copy issue: each Pricing card still says '+ $X one-time setup', which reads as a mandatory fee.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/billing/tools/{slug}/setup-checkout", "issue": "The one-time payment session has no consent_collection/terms text, while subscription checkouts do. Low priority."},
+      {"endpoint": "overview.plan_item", "issue": "Plan items have no setup_request field. If a tool with a done-for-you request is in the top 3 'Your 30-day plan', the Overview shows no setup status for it; only cards under 'Your other tools' show 'Done-for-you setup: X'. plan_item also uses next(x for x in BUILT ...), which raises StopIteration if TASK_TOOL ever maps to a tool that isn't built (all are built today)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Pricing.jsx tool cards", "issue": "Each card shows '+ $900 one-time setup' (line 16) with no 'optional' or 'done-for-you' wording. This contradicts the free self-setup model and the requirement that pricing copy must not imply a mandatory upfront fee. Suggest 'Optional done-for-you setup: $900' or 'Setup free, or $900 done for you'.", "selector": "[data-testid^=pricing-tool-][data-testid$=-setup]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AdminSetupRequests", "issues": ["load() has no .catch, so a failed GET leaves 'Loading…' on screen forever"]},
+      {"screen": "Audit FixPanel at 390px", "issues": ["After the 422, the screenshot showed the panel scrolled with the 'One answer needs fixing' kicker above the fold. Minor."]},
+      {"screen": "ROI calculator results panel", "issues": ["Large empty dark area between the Payback block and the footnote at 1920px"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase29_live_review.py", "/app/backend/tests/test_phase29_audit_costs_plan.py", "/app/backend/tests/test_phase29b_setup_choice.py", "/app/test_reports/pytest/phase29_live.xml"],
+  "action_items": [
+    "Pricing.jsx line 16: reword '+ $X one-time setup' so it is clearly optional done-for-you setup",
+    "Optional: add setup_request to Overview plan items so done-for-you status shows for top-3 plan tools",
+    "Optional: add a .catch/error state to AdminSetupRequests load()"
+  ],
+  "critical_code_review_comments": [
+    "Audit.submit() checks every earlier step on the client before posting, so a bad value edited into localStorage never reaches the server. The user is sent to the field with an inline error instead of the audit-invalid panel. That is fine UX, but the panel can only be reached when the server rejects a value the client accepted (verified by rewriting the request body). Keep client RULES and server limits in sync.",
+    "report_costs/ROI/deck math checked by hand: the sample report's net first year in self mode is $43,724 ($48,355 - 12 x $385.90); dfy payback is 11 weeks with $8,500 setup, which is correct.",
+    "The bundle coupon applies_to only the monthly products, so done-for-you setup is never discounted, as the copy says."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase29_live_review.py"],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "95% (all flows pass; 1 copy issue on Pricing cards)"},
+  "seed_data_creation": "Temporary: user_TEST_p29ui (test_p29ui@phase29.test) and setup request TEST_p29ui_req; both deleted along with their payment_transactions. Tom's two dfy website-chatbot checkout sessions I started were expired in Stripe and their initiated payment_transactions deleted. Example decks untouched (2 remain). No payments completed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run each pytest file in its own process with -n 0. To reach the audit-invalid panel, intercept POST /api/audit with page.route and rewrite the body, because the client blocks bad values first. Login inputs: input[type=email]/input[type=password] + login-submit-button. Setup requests UI needs a DB-inserted request (see test_phase29b fixtures)."
+}

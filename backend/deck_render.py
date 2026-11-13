@@ -22,8 +22,8 @@ def L(x1, y1, x2, y2, color=INK, width=1.0):
     return {"k": "line", "x1": x1, "y1": y1, "x2": x2, "y2": y2, "color": color, "width": width}
 
 
-def TB(x, y, w, cols, rows, size=12, total=False, row_h=0.42):
-    return {"k": "table", "x": x, "y": y, "w": w, "cols": cols, "rows": rows, "size": size, "total": total, "row_h": row_h}
+def TB(x, y, w, cols, rows, size=12, total=False, row_h=0.42, left=False):
+    return {"k": "table", "x": x, "y": y, "w": w, "cols": cols, "rows": rows, "size": size, "total": total, "row_h": row_h, "left": left}
 
 
 def CH(x, y, w, h, kind, cats, series, mark=None):
@@ -100,12 +100,18 @@ def build(inp: dict, n: dict) -> list:
 
     disc = (f"{n['percent']}% off the monthly fee because you picked {n['bundle_min']} or more tools: {money(n['full_monthly'], True)} becomes {money(n['monthly'], True)}."
             if n["discounted"] else f"Pick {n['bundle_min']} or more tools and the monthly fee drops {n['percent']}%.")
+    mode = n["setup_mode"]
     s = [headline("Your investment.", 36)]
-    s += fig(0.7, 2.4, 4.0, "Setup, once", money(n["setup"]), "Paid in month 1", 56)
+    if mode == "fieldwork":
+        s += fig(0.7, 2.4, 4.0, "Done-for-you setup, once", money(n["setup"]), "Fieldwork does the setup. Paid in month 1", 56)
+    elif mode == "both":
+        s += fig(0.7, 2.4, 4.0, "Setup", "Free", f"If you set it up. Or {money(n['dfy_setup'])} once, done for you", 56)
+    else:
+        s += fig(0.7, 2.4, 4.0, "Setup", "Free", "The tools are self-serve. You set them up", 56)
     s += fig(4.9, 2.4, 4.0, "Monthly", money(n["monthly"], True), "Cancel any time", 56)
     s.append(T(0.7, 4.6, 7.6, 1.0, disc, "body", 15))
-    s.append(TB(8.9, 2.5, 3.7, [2.1, 0.8, 0.8], [["Tool", "Setup", "Monthly"]] + [[r["name"], money(r["setup"]), money(r["monthly"])] for r in rows], 10, row_h=0.32))
-    s.append(T(0.7, 5.6, 7.6, 0.8, "Prices are Fieldwork's published prices on the day this deck was made.", "body", 12, INK2))
+    s.append(TB(8.9, 2.5, 3.7, [2.1, 0.8, 0.8], [["Tool", "Done for you", "Monthly"]] + [[r["name"], money(r["setup"]), money(r["monthly"])] for r in rows], 10, row_h=0.32))
+    s.append(T(0.7, 5.6, 7.6, 0.8, "Prices are Fieldwork's published prices on the day this deck was made. Done-for-you setup is optional and never discounted.", "body", 12, INK2))
     slides.append(("Your investment", s))
 
     cats = [f"M{m}" for m in range(1, 13)]
@@ -116,8 +122,23 @@ def build(inp: dict, n: dict) -> list:
         s.append(CH(0.7, 2.5, 7.6, 4.3, "line", cats, [("Saved (estimate)", n["saved"][:12], VERM), ("Paid to Fieldwork", n["paid"][:12], INK)],
                     be if be and be <= 12 else None))
         s += fig(8.8, 2.5, 3.9, "Net at month 12", money(n["net_12"]), "Saved minus everything paid, setup included", 44, VERM if n["net_12"] >= 0 else INK)
-        s.append(T(8.8, 4.75, 3.9, 2.0, f"Month 1 counts the {money(n['setup'])} setup plus the first month. After that you keep about {money(n['net_month'])} a month.", "body", 13, INK2))
+        first = (f"Month 1 counts the {money(n['setup'])} done-for-you setup plus the first month." if n["setup"]
+                 else "Setup is free when you do it yourself, so month 1 is just the first monthly fee.")
+        s.append(T(8.8, 4.75, 3.9, 2.0, f"{first} After that you keep about {money(n['net_month'])} a month.", "body", 13, INK2))
         slides.append(("Payback", s))
+        if mode == "both":
+            a = n["alt"]
+            be = lambda m: f"Month {m}" if m else "Not in 36 months"  # noqa: E731
+            cr = [["", "You set it up", "Fieldwork sets it up"],
+                  ["Setup", "Free", money(a["setup"])],
+                  ["Paid at the start", money(n["first_charge"], True), money(a["first_charge"], True)],
+                  ["Pays for itself", be(n["breakeven_month"]), be(a["breakeven_month"]) if a["ok"] else "No payback"],
+                  ["Net at 12 months", money(n["net_12"]), money(a["net_12"])],
+                  ["Net at 36 months", money(n["net_36"]), money(a["net_36"])],
+                  ["ROI multiple, 36 months", f"{n['roi_multiple']:.2f}x", f"{a['roi_multiple']:.2f}x"]]
+            slides.append(("Who sets it up", [headline("Who sets it up? Both options, side by side.", 32),
+                                              T(0.7, 2.2, 11.8, 0.6, "The tools are self-serve, so doing it yourself is free. Done-for-you setup means Fieldwork does the work with you on a short call.", "body", 14, INK2),
+                                              TB(0.7, 3.0, 11.9, [4.3, 3.8, 3.8], cr, 14, row_h=0.48, left=True)]))
 
         mult = n["roi_multiple"]
         s = [headline("Three years out.", 36)]
@@ -165,7 +186,7 @@ def build(inp: dict, n: dict) -> list:
          TB(0.7, 3.3, 11.9, [2.8, 3.3, 1.1, 1.1, 1.0, 1.3, 1.3], ar, 10, row_h=0.3),
          T(0.7, 3.4 + 0.3 * (len(ar)) + 0.15, 11.8, 1.4,
            f"Hours a week = tasks x minutes x share / 60 (the same formula as our public ROI calculator). Savings a month = hours x 52 x hourly cost / 12. "
-           f"Monthly fee = sum of tool prices, {n['percent']}% off for {n['bundle_min']} or more tools. Month 1 counts setup plus the first month. "
+           f"Monthly fee = sum of tool prices, {n['percent']}% off for {n['bundle_min']} or more tools. Self-setup is free; done-for-you setup, when chosen, is added to month 1. "
            f"Break-even is the first month cumulative savings reach cumulative cost. ROI multiple = 36-month savings / 36-month cost.", "body", 10, INK2)]
     slides.append(("Appendix", s))
 
@@ -247,7 +268,7 @@ def to_pptx(slides: list) -> bytes:
                         tf = cell.text_frame
                         tf.word_wrap = True
                         p = tf.paragraphs[0]
-                        p.alignment = PP_ALIGN.LEFT if ci == 0 or not _numeric(val) else PP_ALIGN.RIGHT
+                        p.alignment = PP_ALIGN.LEFT if ci == 0 or e.get("left") or not _numeric(val) else PP_ALIGN.RIGHT
                         r = p.add_run()
                         r.text = str(val)
                         style(r, "mono" if head else "body", e["size"] - (1 if head else 0), PAPER if head else INK, bold=tot)
@@ -349,7 +370,7 @@ def to_pdf(slides: list, title: str) -> bytes:
                 for ri, row in enumerate(e["rows"]):
                     head, tot = ri == 0, e["total"] and ri == len(e["rows"]) - 1
                     cells = [para(str(v), "mono" if head else "body", e["size"] - (1 if head else 0), PAPER if head else INK,
-                                  "right" if ci and _numeric(v) else "left", bold=tot) for ci, v in enumerate(row)]
+                                  "right" if ci and not e.get("left") and _numeric(v) else "left", bold=tot) for ci, v in enumerate(row)]
                     hs = [p.wrap((cw - 0.16) * PT, 1000)[1] / PT for p, cw in zip(cells, e["cols"])]
                     rh = max(e["row_h"], max(hs) + 0.1)
                     c.setFillColor(hx(INK if head else (PAPER if tot else SHEET)))
