@@ -30,6 +30,38 @@ CATEGORIES = ["Urgent", "Billing", "Question", "Complaint", "Sales lead", "Other
 PRIORITIES = ["High", "Normal", "Low"]
 MSG_BLANKS = "Fill in the [To confirm] parts before sending."
 CONFIRM = re.compile(r"\[to confirm", re.I)
+POINT = re.compile(r"\[to confirm:?\s*([^\]]*)\]", re.I)
+NO_REPLY = "No reply needed"
+STATUSES = ["Open", "Done", NO_REPLY]
+
+# ---------- automated mail ----------
+OWN_SUBJ = re.compile(r"^\s*(?:(?:fwd?|fw)\s*:\s*)*(?:renewal desk|support digest|your support inbox today|weekly ops report|fieldwork (?:digest|daily|weekly))", re.I)
+AUTO_LOCAL = re.compile(r"^(?:no-?reply[\w.-]*|[\w.-]*[-_.]no-?reply|do-?not-?reply|donotreply|newsletters?|news|marketing|notifications?|notify|mailer|bounces?|dmarc[\w.-]*|postmaster|digest)$")
+REPORT_SUBJ = re.compile(r"\bdmarc\b|report domain:|aggregate report|delivery status notification|undeliverable:|tls report", re.I)
+MARKETING = re.compile(r"(?:click|tap) here to unsubscribe|unsubscribe here|to unsubscribe,? (?:click|visit|tap)|to stop receiving (?:these|our) emails|"
+                       r"manage (?:your )?(?:email )?preferences|you(?:'re| are) receiving this (?:email )?because|view (?:this email )?in (?:your|a) browser", re.I)
+
+
+def auto_reason(m: dict, hints: Optional[dict] = None) -> Optional[str]:
+    """Why a message is automated, or None. Only clear signals count, so ambiguous mail from people stays Open."""
+    h = hints or {}
+    subj, body = m.get("subject") or "", (m.get("body") or "")[:20000]
+    local = (m.get("from_email") or "").lower().split("@")[0]
+    if h.get("fieldwork") or OWN_SUBJ.search(subj):
+        return "Fieldwork notification"
+    if h.get("report") or REPORT_SUBJ.search(subj) or local.startswith("dmarc"):
+        return "Delivery or DMARC report"
+    if any(AUTO_LOCAL.match(p) for p in local.split("+") if p):
+        return "No-reply or newsletter sender"
+    if h.get("bulk") or MARKETING.search(body):
+        return "Newsletter or marketing"
+    if h.get("auto"):
+        return "Automatic reply"
+    return None
+
+
+async def rules_of(doc: dict) -> dict:
+    return (await settings_of(doc)).get("rules") or {}
 
 
 def support_domain() -> str:
@@ -91,10 +123,34 @@ async def knowledge(doc: dict, query: str) -> str:
     return f"{faq_txt}\n{select_knowledge(pages, query, 5000) if pages else ''}".strip()
 
 
-async def classify(doc: dict, m: dict) -> dict:
+def biz_of(doc: dict) -> str:
+    prof = profile_of(doc)
+    return f"Business: {prof.business_name}\nEmail: {prof.email or doc['email']}\nPhone: {prof.phone or ''}\nAddress: {prof.address or ''}"
+
+
+def rules_text(rules: dict, category: Optional[str]) -> str:
+    if category:
+        r = rules.get(category)
+        return f"\n\nThe business's saved rule for {category} emails. The draft MUST follow it:\n{r}" if r else ""
+    have = {c: r for c, r in rules.items() if r}
+    if not have:
+        return ""
+    return "\n\nThe business's saved reply rules by category. The draft MUST follow the rule for the category you choose:\n" + \
+        "\n".join(f"- {c}: {r}" for c, r in have.items())
+
+
+def used_rule(rules: dict, category: str) -> Optional[dict]:
+    return {"category": category, "text": rules[category]} if rules.get(category) else None
+
+
+async def classify(doc: dict, m: dict, category: Optional[str] = None, force_reply: bool = False) -> dict:
     prof = profile_of(doc)
     kb = await knowledge(doc, f"{m['subject']} {m['body'][:500]}")
-    biz = f"Business: {prof.business_name}\nEmail: {prof.email or doc['email']}\nPhone: {prof.phone or ''}\nAddress: {prof.address or ''}"
+    biz = biz_of(doc)
+    rules = await rules_of(doc)
+    fixed = f"\nThis email's category is fixed as {category}. Return it unchanged." if category else ""
+    if force_reply:
+        fixed += "\nThe owner has decided this email needs a reply. Always write a short, polite reply to the sender in the draft, never an empty draft or a note about not replying."
     system = ("You triage a small business's support inbox and draft replies in its voice. Use only facts from the email, the business details and the "
               "business knowledge given. Never invent prices, refunds, discounts, policies, dates, turnaround times or contact details; write "
               "[To confirm: what is needed] for anything the business must fill in. Never promise anything. Never mention being an AI. "
@@ -108,38 +164,51 @@ Email from {m['from_name'] or m['from_email']} <{m['from_email']}>
 Subject: {m['subject']}
 \"\"\"{m['body'][:6000]}\"\"\"
 
-Categories: {CATEGORIES}. Urgent = something broken or time-critical now; Sales lead = wants to buy or get a quote; Complaint = unhappy;
+Categories: {CATEGORIES}. Urgent = something broken or time-critical now; Sales lead = wants to buy or get a quote, or is pitching or selling
+something to the business (vendors, suppliers, agencies, partnership offers); Complaint = unhappy;
 Billing = invoices, charges, payments; Question = how/when/what; Other = newsletters, notifications, spam.
-Priority: High for Urgent and angry complaints, Low for Other, otherwise Normal.
+Priority: High for Urgent and angry complaints, Low for Other, otherwise Normal.{fixed}{rules_text(rules, category)}
 Reply as: {{"category": "...", "priority": "...", "summary": "one line under 120 characters describing only what the customer wants, never what is missing from the knowledge", "draft": "the reply email body"}}"""
     try:
         j = await voiced_json(doc, system, prompt, business=prof.business_name)
-        cat = j.get("category") if j.get("category") in CATEGORIES else "Other"
+        cat = category or (j.get("category") if j.get("category") in CATEGORIES else "Other")
         pri = j.get("priority") if j.get("priority") in PRIORITIES else "Normal"
         draft = undash(str(j.get("draft") or ""))[:6000]
         if SELF_REF.search(draft):
             draft = ""
+        if force_reply and (not draft.strip() or re.match(r"\s*no reply needed", draft, re.I)):
+            raise ValueError("empty forced reply")
         context = "\n".join([biz, kb, m["subject"], m["body"]])
-        return {"category": cat, "priority": pri, "summary": undash(str(j.get("summary") or m["subject"]))[:200], "draft": ground(draft, context)}
+        return {"category": cat, "priority": pri, "summary": undash(str(j.get("summary") or m["subject"]))[:200], "draft": ground(draft, context),
+                "rule_used": used_rule(rules, cat), "error": None}
     except Exception as e:
         logger.warning("Triage model call failed: %s", e)
-        return {"category": "Other", "priority": "Normal", "summary": m["subject"][:200], "draft": "", "error": "Couldn't draft a reply. Write one or try again."}
+        return {"category": category or "Other", "priority": "Normal", "summary": m["subject"][:200], "draft": "", "rule_used": None,
+                "error": "Couldn't draft a reply. Write one or try again."}
 
 
 async def over_cap(doc: dict) -> bool:
     if in_trial(doc, SLUG):
         return await tool_usage(doc, SLUG) >= TRIAL_CAPS[SLUG]["emails"]
-    used = await db.triage_msgs.count_documents({"client_id": doc["_id"], "processed": True, "month": current_month()})
+    used = await db.triage_msgs.count_documents({"client_id": doc["_id"], "processed": True, "month": current_month(), "auto": {"$ne": True}})
     return used >= BY_SLUG[SLUG]["limits"]["emails"]
 
 
-async def process(doc: dict, m: dict) -> dict:
+async def process(doc: dict, m: dict, hints: Optional[dict] = None) -> dict:
     """m: message_id, from_name, from_email, subject, received_at, body, attachments. Idempotent by Message-ID per client."""
     if await db.triage_msgs.find_one({"client_id": doc["_id"], "message_id": m["message_id"]}):
         return {"action": "duplicate"}
     rec = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], **m, "created_at": now_iso(), "month": current_month()}
     if not tool_active(doc, SLUG) or doc.get("suspended"):
         return {"action": "unmatched"}
+    why = auto_reason(m, hints)
+    if why:
+        try:
+            await db.triage_msgs.insert_one({**rec, "status": NO_REPLY, "processed": True, "auto": True, "auto_reason": why, "category": "Other",
+                                             "priority": "Low", "summary": m["subject"][:200], "draft": ""})
+        except Exception:
+            return {"action": "duplicate"}
+        return {"action": "triaged", "id": rec["_id"], "category": "Other", "priority": "Low", "status": NO_REPLY}
     if await over_cap(doc):
         from events import note
         await note("cap_hit", slug=SLUG, client_id=doc["_id"])
@@ -179,7 +248,7 @@ async def digest(doc: dict, force: bool = False) -> dict:
         except Exception:
             return {"sent": False, "message": "Already sent today"}
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
-    rows = await db.triage_msgs.find({"client_id": doc["_id"], "processed": True, "created_at": {"$gte": since}}).to_list(2000)
+    rows = await db.triage_msgs.find({"client_id": doc["_id"], "processed": True, "created_at": {"$gte": since}, "status": {"$ne": NO_REPLY}}).to_list(2000)
     if not rows:
         return {"sent": False, "message": "No messages in the last 24 hours"}
     counts = {c: sum(1 for r in rows if r["category"] == c) for c in CATEGORIES}
@@ -229,23 +298,27 @@ class MsgOut(BaseModel):
     status: str
     error: Optional[str] = None
     replied_at: Optional[str] = None
+    notes: str = ""
+    rule_used: Optional[dict] = None
+    auto_reason: Optional[str] = None
 
 
 def out(r: dict) -> MsgOut:
     return MsgOut(id=r["_id"], **{k: r.get(k) or ("" if k not in ("attachments",) else []) for k in
-                                   ("from_name", "from_email", "subject", "received_at", "body", "attachments", "category", "priority", "summary", "draft", "status")},
-                  error=r.get("error"), replied_at=r.get("replied_at"))
+                                   ("from_name", "from_email", "subject", "received_at", "body", "attachments", "category", "priority", "summary", "draft", "status", "notes")},
+                  error=r.get("error"), replied_at=r.get("replied_at"), rule_used=r.get("rule_used"), auto_reason=r.get("auto_reason"))
 
 
 class PatchIn(BaseModel):
     category: Optional[Literal["Urgent", "Billing", "Question", "Complaint", "Sales lead", "Other"]] = None
     priority: Optional[Literal["High", "Normal", "Low"]] = None
     draft: Optional[str] = Field(default=None, max_length=8000)
-    status: Optional[Literal["Open", "Done"]] = None
+    status: Optional[Literal["Open", "Done", "No reply needed"]] = None
 
 
 class ReplyIn(BaseModel):
     draft: str = Field(min_length=1, max_length=8000)
+    confirm_anyway: bool = False
 
 
 class SetupIn(BaseModel):
@@ -277,8 +350,7 @@ async def list_msgs(category: str = "", priority: str = "", status: str = "", q:
         f["category"] = category
     if priority:
         f["priority"] = priority
-    if status:
-        f["status"] = status
+    f["status"] = status if status else {"$ne": NO_REPLY}
     if q.strip():
         rx = {"$regex": re.escape(q.strip()), "$options": "i"}
         f["$or"] = [{"from_email": rx}, {"from_name": rx}, {"subject": rx}, {"summary": rx}]
@@ -309,7 +381,7 @@ async def patch_msg(mid: str, body: PatchIn, doc: dict = Depends(triage_client))
 @router.post("/messages/{mid}/reply", response_model=MsgOut)
 async def reply(mid: str, body: ReplyIn, doc: dict = Depends(triage_client)):
     r = await owned(mid, doc["_id"])
-    if CONFIRM.search(body.draft):
+    if CONFIRM.search(body.draft) and not body.confirm_anyway:
         raise HTTPException(422, MSG_BLANKS)
     if r.get("status") == "Over limit":
         raise HTTPException(422, "This email wasn't processed because the allowance was used up.")
@@ -338,8 +410,14 @@ async def reply(mid: str, body: ReplyIn, doc: dict = Depends(triage_client)):
 @router.post("/messages/{mid}/redraft", response_model=MsgOut)
 async def redraft(mid: str, doc: dict = Depends(triage_client)):
     r = await owned(mid, doc["_id"])
-    c = await classify(doc, r)
-    await db.triage_msgs.update_one({"_id": mid}, {"$set": {"draft": c["draft"], "summary": c["summary"], "error": c.get("error")}})
+    if await over_cap(doc):
+        raise HTTPException(422, "This month's support email allowance is used up, so we can't redraft.")
+    c = await classify(doc, r, category=r.get("category") or None, force_reply=True)
+    if c.get("error"):
+        raise HTTPException(503, "Could not redraft the reply. Your draft is unchanged. Try again.")
+    await record_usage(doc, SLUG)
+    await db.triage_msgs.update_one({"_id": mid}, {"$set": {"draft": c["draft"], "summary": c["summary"], "error": None, "rule_used": c["rule_used"],
+                                                            "updated_at": now_iso()}})
     return out(await owned(mid, doc["_id"]))
 
 
@@ -372,3 +450,4 @@ async def ensure_triage_indexes():
     await db.triage_msgs.create_index([("client_id", 1), ("message_id", 1)], unique=True)
     await db.triage_msgs.create_index([("client_id", 1), ("received_at", -1)])
     await db.triage_settings.create_index("tag", unique=True)
+    await db.trash.create_index([("client_id", 1), ("coll", 1)])

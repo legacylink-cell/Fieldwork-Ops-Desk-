@@ -45,8 +45,9 @@ const TONE = {
   "Sales lead": "bg-ink text-paper border-ink",
   Other: "border-rule text-ink-3",
   Open: "border-ink text-ink",
-  Done: "border-rule text-ink-3",
+  Done: "border-ink/40 text-ink-2",
   "Over limit": "bg-vermilion text-sheet border-vermilion",
+  "No reply needed": "border-ink/40 text-ink-2 border-dashed",
 };
 
 // Stored values stay as saved; only the label is shown in US spelling.

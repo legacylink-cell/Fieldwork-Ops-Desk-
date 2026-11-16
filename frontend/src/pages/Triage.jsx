@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Copy, ArrowLeft } from "lucide-react";
-import { http, errText, SEND_FAIL } from "@/lib/api";
-import { Block, Pill, Empty } from "@/components/app/Ui";
+import { Copy } from "lucide-react";
+import { http } from "@/lib/api";
+import { Block } from "@/components/app/Ui";
 import { ToolGate } from "@/components/app/ToolGate";
 import { TrialMeters } from "@/components/app/Trial";
+import { CATS, PRIS, STATUSES } from "@/lib/triage";
+import { TriageView } from "@/components/app/triage/TriageView";
+import { TriageList } from "@/components/app/triage/TriageList";
+import { TriageTrash } from "@/components/app/triage/TriageTrash";
+import { ReplyRules, focusRule } from "@/components/app/triage/ReplyRules";
+import { TidyBanner } from "@/components/app/triage/TidyBanner";
 
-const CATS = ["Urgent", "Billing", "Question", "Complaint", "Sales lead", "Other"];
-const PRIS = ["High", "Normal", "Low"];
-const when = (s) => new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const copy = (t, msg) => { navigator.clipboard?.writeText(t); toast(msg); };
 
 const GUIDES = {
@@ -45,57 +48,19 @@ const Setup = ({ s, setS }) => {
   );
 };
 
-const View = ({ m, onBack, onChange }) => {
-  const [draft, setDraft] = useState(m.draft);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  useEffect(() => { setDraft(m.draft); setErr(""); }, [m.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const patch = async (b) => { const { data } = await http.patch(`/portal/triage/messages/${m.id}`, b); onChange(data); };
-  const send = async () => {
-    setErr("");
-    if (/\[to confirm/i.test(draft)) { setErr("Fill in the [To confirm] parts before sending."); return; }
-    setBusy(true);
-    try { const { data } = await http.post(`/portal/triage/messages/${m.id}/reply`, { draft }); onChange(data); toast(`Reply sent to ${m.from_email}.`); }
-    catch (e) { setErr(errText(e, SEND_FAIL)); } finally { setBusy(false); }
-  };
-  return (
-    <article data-testid="triage-view" className="min-w-0">
-      <button onClick={onBack} className="text-sm underline underline-offset-4 inline-flex items-center gap-1 mb-4" data-testid="triage-back"><ArrowLeft size={14} /> All messages</button>
-      <h3 className="display text-2xl sm:text-3xl break-words" data-testid="triage-view-subject">{m.subject}</h3>
-      <p className="mt-1 text-sm text-ink-2 break-all">{m.from_name ? `${m.from_name} · ` : ""}{m.from_email} · {when(m.received_at)}</p>
-      <p className="mt-4 border-l-4 border-vermilion pl-3" data-testid="triage-view-summary">{m.summary}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <select value={m.category} onChange={(e) => patch({ category: e.target.value })} className="field !w-auto !text-sm" aria-label="Category" data-testid="triage-view-category">{CATS.map((c) => <option key={c}>{c}</option>)}</select>
-        <select value={m.priority} onChange={(e) => patch({ priority: e.target.value })} className="field !w-auto !text-sm" aria-label="Priority" data-testid="triage-view-priority">{PRIS.map((c) => <option key={c}>{c}</option>)}</select>
-        <span className="self-center"><Pill status={m.status} testid="triage-view-status" /></span>
-      </div>
-      <p className="kicker mt-6">Original email</p>
-      <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm bg-sheet border border-rule p-4 max-h-80 overflow-auto" data-testid="triage-view-body">{m.body}</pre>
-      {m.attachments?.length > 0 && <p className="mt-2 text-xs text-ink-2">Attachments: {m.attachments.join(", ")}</p>}
-      <p className="kicker mt-6">Draft reply</p>
-      {m.error && <p className="err">{m.error}</p>}
-      <textarea rows={10} className="field !text-sm mt-2" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Draft reply" data-testid="triage-view-draft" />
-      {err && <p className="err" data-testid="triage-send-error">{err}</p>}
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button onClick={send} disabled={busy || m.status === "Over limit"} className="btn-accent" data-testid="triage-send-reply">{busy ? "Sending…" : "Send reply"}</button>
-        <button onClick={() => copy(draft, "Reply copied.")} className="btn-line" data-testid="triage-copy-reply"><Copy size={14} /> Copy reply</button>
-        {m.status !== "Done" && <button onClick={() => patch({ status: "Done", draft })} className="btn-line" data-testid="triage-mark-done">Mark done</button>}
-        {m.status === "Done" && <button onClick={() => patch({ status: "Open" })} className="btn-line" data-testid="triage-reopen">Reopen</button>}
-      </div>
-    </article>
-  );
-};
-
 function TriageInner() {
   const [params] = useSearchParams();
   const [s, setS] = useState(null);
   const [rows, setRows] = useState(null);
   const [f, setF] = useState({ category: "", priority: "", status: "", q: "" });
   const [open, setOpen] = useState(null);
+  const [tab, setTab] = useState("inbox");
+  const [rules, setRules] = useState(null);
   const load = () => http.get("/portal/triage/messages", { params: f }).then(({ data }) => setRows(data));
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [f]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     http.get("/portal/triage/setup").then(({ data }) => setS(data));
+    http.get("/portal/triage/rules").then(({ data }) => setRules(data)).catch(() => {});
     if (params.get("open")) http.get(`/portal/triage/messages/${params.get("open")}`).then(({ data }) => setOpen(data)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = (m) => { setOpen(m); setRows((r) => r?.map((x) => (x.id === m.id ? m : x))); };
@@ -108,29 +73,29 @@ function TriageInner() {
       <TrialMeters only={["support-triage"]} testid="triage-trial-meters" />
       {s?.over_cap && <p className="mb-6 bg-vermilion text-sheet px-4 py-3 text-sm" data-testid="triage-cap-message">{s.cap_message}{s.held ? ` ${s.held} email${s.held === 1 ? " is" : "s are"} waiting and won't be sorted.` : ""}</p>}
       <Block n="01" title="Support inbox" testid="triage-inbox">
-        {open ? <View m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} /> : (
+        {open ? <TriageView m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} rules={rules?.rules} onEditRule={focusRule} /> : (
           <>
-            <div className="flex flex-wrap gap-3 mb-4">
-              {sel("category", CATS, "Category")}{sel("priority", PRIS, "Priority")}{sel("status", ["Open", "Done"], "Status")}
-              <input className="field !text-sm grow min-w-[160px] !w-auto" placeholder="Search sender or subject" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Search" data-testid="triage-search" />
+            <div className="flex gap-2 mb-4" role="tablist">
+              {[["inbox", "Inbox"], ["trash", "Trash"]].map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); if (k === "inbox") load(); }}
+                  className={`px-3 py-1.5 text-sm border transition-colors ${tab === k ? "bg-ink text-paper border-ink" : "border-rule hover:border-ink"}`} data-testid={`triage-tab-${k}`}>{l}</button>))}
             </div>
-            {!rows ? <p className="kicker">Loading…</p> : !rows.length ? <Empty testid="triage-empty">No messages yet. Forward your support inbox to your private address below.</Empty> : (
-              <ul className="border-t border-ink" data-testid="triage-list">{rows.map((m) => (
-                <li key={m.id} className="border-b border-rule">
-                  <button onClick={() => setOpen(m)} className="w-full py-3 grid grid-cols-12 gap-x-3 gap-y-1 text-left hover:bg-sheet min-w-0" data-testid={`triage-row-${m.id}`}>
-                    <span className="col-span-12 sm:col-span-3 text-sm truncate min-w-0">{m.from_name || m.from_email}</span>
-                    <span className="col-span-12 sm:col-span-5 min-w-0"><span className="block truncate">{m.subject}</span><span className="block text-xs text-ink-2 truncate">{m.summary}</span></span>
-                    <span className="col-span-12 sm:col-span-4 flex flex-wrap gap-2 sm:justify-end items-center">
-                      {m.category && <Pill status={m.category} testid={`triage-row-category-${m.id}`} />}{m.priority && <Pill status={m.priority} />}<Pill status={m.status} testid={`triage-row-status-${m.id}`} />
-                      <span className="font-mono text-[11px] text-ink-2">{when(m.received_at)}</span>
-                    </span>
-                  </button>
-                </li>))}</ul>
+            {tab === "trash" ? <TriageTrash /> : (
+              <>
+                <TidyBanner onDone={load} />
+                <div className="flex flex-wrap gap-3 mb-4">
+                  {sel("category", CATS, "Category")}{sel("priority", PRIS, "Priority")}{sel("status", STATUSES, "Status")}
+                  <input className="field !text-sm grow min-w-[160px] !w-auto" placeholder="Search sender or subject" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Search" data-testid="triage-search" />
+                </div>
+                {!rows ? <p className="kicker">Loading…</p> : <TriageList rows={rows} onOpen={setOpen} reload={load}
+                  emptyText={f.status || f.category || f.priority || f.q ? "No messages match these filters." : "No messages yet. Forward your support inbox to your private address below."} />}
+              </>
             )}
           </>
         )}
       </Block>
-      <Block n="02" title="Set up forwarding" testid="triage-setup-block">{s ? <Setup s={s} setS={setS} /> : <p className="kicker">Loading…</p>}</Block>
+      <Block n="02" title="Reply rules" testid="triage-rules-block">{rules ? <ReplyRules data={rules} setRules={(r) => setRules({ ...rules, rules: r })} /> : <p className="kicker">Loading…</p>}</Block>
+      <Block n="03" title="Set up forwarding" testid="triage-setup-block">{s ? <Setup s={s} setS={setS} /> : <p className="kicker">Loading…</p>}</Block>
     </div>
   );
 }

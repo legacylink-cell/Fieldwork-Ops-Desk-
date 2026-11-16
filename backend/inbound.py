@@ -223,8 +223,10 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
         return await _unmatched(mid, frm, subject, "support", tag, source)
     if not tag:
         return {"action": "ignored", "reason": "no tag"}
-    if is_auto(msg):
+    if (msg.get("Auto-Submitted") or "").lower().startswith("auto-replied") or msg.get("X-Autoreply") or msg.get("X-Autorespond"):
         return {"action": "ignored", "reason": "auto-reply"}
+    hints = {"auto": is_auto(msg), "bulk": bool(msg.get("List-Unsubscribe") or msg.get("List-Id")), "fieldwork": bool(msg.get("X-Fieldwork-Mail")),
+             "report": msg.get_content_type() == "multipart/report"}
     text, atts = _text_of(msg)
     if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
         return {"action": "ignored", "reason": "too large"}
@@ -235,7 +237,7 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
     m = {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "received_at": when,
          "body": clean_body(text), "attachments": atts[:20], "source": source,
          "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000]}
-    res = await process(doc, m) if doc else {"action": "unmatched"}
+    res = await process(doc, m, hints) if doc else {"action": "unmatched"}
     if res["action"] == "unmatched":
         return await _unmatched(mid, frm, subject, "support", tag, source, {k: m[k] for k in ("from_name", "from_email", "body", "attachments", "received_at", "references")})
     return {**res, "route": "support", "client_id": doc["_id"], "label": label_of(doc)}

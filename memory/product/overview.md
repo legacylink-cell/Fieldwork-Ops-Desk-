@@ -49,6 +49,8 @@ Brand voice: human, plain-spoken and confident. **Nothing on the site may say or
 - **Phase 12**: Admin Overview sales strip (total sales, revenue, this month, MRR). [requirement](phase12/requirement.md) · [journeys](phase12/journeys.md)
 - **Phase 13**: Close connection gaps. Lead connector (private web address for forms/Zapier, email forward, chatbot leads, CSV upload) feeding Lead Follow-ups and CRM; Email Drafter inbox via forwarding; Review Replies via forwarded review notification emails. User decided: NO QuickBooks/Xero (Invoice Chaser stays CSV/manual, stated in FAQ); NO Gmail/Outlook OAuth; NO Google Business Profile API. [requirement](phase13/requirement.md) · [journeys](phase13/journeys.md)
 - **Phase 14**: Public FAQ page, own page linked from menu, pricing and next to booking CTAs; fully transparent about what each tool does, how it connects, and what it does not do.
+- Phases 15 to 29: see each phase{N}/requirement.md.
+- **Phase 30**: Support Triage guided replies (notes + Rewrite, answer boxes for "To confirm" points, saved reply rules per category) and inbox list actions (checkboxes, row Close/Delete, 30-day trash with Restore, auto "No reply needed" for automated mail). [requirement](phase30/requirement.md) · [journeys](phase30/journeys.md)
 
 ## UI/UX Rules
 - Editorial, magazine-style. Big bold serif display headlines (e.g. a high-contrast serif like Fraunces, GT Sectra-style or Instrument Serif), a clean grotesk for body text and a mono font for figures. Warm paper background (off-white/cream ~#F3EEE4), ink near-black text and ONE sharp accent color (e.g. signal vermilion ~#E5482B). Asymmetric grid, generous whitespace, rules/hairlines, numbered sections, pull quotes, large figures.

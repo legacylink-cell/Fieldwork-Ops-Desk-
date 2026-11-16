@@ -1,0 +1,44 @@
+{
+  "summary": "Phase 30 Support Triage (guided replies, reply rules, list actions, trash, No reply needed, isolation, tidy, 390px). New pytest file: 13 tests. 12 pass. The 1 failure is a real bug in needs-reply, and 1 assertion was a test-side fix (Juniper has no triage tool, so it gets 402). I also ran isolation with a TEST_ client that had triage comped temporarily: every cross-client action returned 404. Tidy up was checked through the API with my own directly inserted DMARC Open row: GET count went 0 to 1, POST closed 1, a second POST returned 'Already tidied.', and then tidied_at was reset. UI checked end to end at 1920px and 390px: notes box, empty notes error, Rewrite reply (JRN-366 draft has 50, Dallas and Friday, no dashes), labeled point answers, Fill in answers, points-left counter, send-confirm dialog and Cancel, draft autosave and persistence, rules save/count/persist, Edit rule scroll and focus, Redraft with my rules, row and bulk Close with the 10s Undo toast, Reopen, Delete confirm (cancel and confirm), Trash 'Deleted <date>' and Restore with its previous status, No reply needed hidden by default and shown with the Status filter, Needs a reply. No horizontal scroll at 390px.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/portal/triage/messages/{mid}/needs-reply", "issue": "The message moves to Open, but the draft is often empty or is meta text instead of a reply. In 3 of 4 runs it was empty: the DMARC report in the UI and the Smile Weekly newsletter. Once it was 'No reply needed. This is a newsletter with no question or request for Northside Dental, so it can be archived...'. The UI still toasts 'Moved to Open with a draft reply.' RCA: needs_reply calls the normal classify(), and that prompt says 'Other = newsletters, notifications, spam' with no hint that the owner asked for a reply. So the LLM returns an empty draft or a no-reply note. classify then reports error=None and record_usage runs anyway. Fix: give classify a flag (for example force_reply) that adds 'The owner has decided this email needs a reply. Write a short, polite reply to the sender.' If the draft still comes back empty, treat it as an error (set the error text and skip usage).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/portal/triage/messages/{mid}/rewrite", "issue": "When the notes conflict with a saved category rule, the draft merges both. With the Sales lead rule 'not taking new vendors until March' and the JRN-366 notes (send 50 more Dallas leads), the draft says 'send 50 more leads... we'll review by Friday' and also 'we're not taking on new vendors until March'. That contradicts itself. Tell the prompt that the owner's notes win over rules when they conflict."},
+      {"endpoint": "POST /api/portal/triage/messages/{mid}/redraft", "issue": "Does not check over_cap or call record_usage, unlike needs-reply and new mail. Redraft LLM calls are free and unlimited."},
+      {"endpoint": "LLM classification", "issue": "The injected 'Leads sample for your practice' email (a lead gen agency pitch) was classified as Other, not Sales lead. The Sales lead rule therefore did not apply until I changed the category by hand. A second pitch ('Partnership: SEO leads') was correctly Sales lead and followed the rule."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TriageView NoReply", "issue": "After Needs a reply, the toast says 'Moved to Open with a draft reply.' even when the draft is empty (follows from the backend bug above).", "selector": "[data-testid='triage-needs-reply']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "No reply needed box", "issues": ["auto_reason is lowercased in the UI, so it reads 'Filed automatically: delivery or dmarc report.'. DMARC should stay uppercase. Lowercase only the first letter, or store reasons in sentence case."]},
+      {"screen": "Inbox list", "issues": ["The Done status pill and the Delete row button use light grey text on beige. Contrast is low."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase30_triage_iter42.py", "/app/test_reports/pytest/pytest_iter42.xml"],
+  "action_items": [
+    "Fix needs-reply so it always returns a real reply draft, with a force-reply prompt and empty-draft-as-error handling, and toast only when a draft exists",
+    "Make the owner's notes take precedence over category rules in the rewrite prompt",
+    "Add over_cap and record_usage to redraft",
+    "Keep DMARC uppercase in the auto_reason text"
+  ],
+  "critical_code_review_comments": [
+    "triage_actions.needs_reply: c['draft'] may be '' while error is None, and usage is still recorded.",
+    "Points answers are keyed by index (p.n). If the user edits the draft after typing answers and a point is added or removed above, the answers shift onto the wrong points. Minor.",
+    "bulk(): when some ids belong to another client, the endpoint returns 200 and lists them in failed. That is fine. When all are foreign it returns 404, which matches the spec.",
+    "restore() correctly skips trash entries whose doc.client_id does not match."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase30_triage_iter42.py"],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "95% (all flows pass except the Needs a reply draft content)"},
+  "test_credentials": "maya@northsidedental.co / Northside-Demo-2026; admin@fieldwork.co / Fieldwork-Admin-2026. Juniper has no support-triage, so for isolation I used a temporary TEST_ user (delivered+tscheck-p30-iso-...@resend.dev), comped triage to it and then revoked. The user and its docs are deleted.",
+  "seed_data_creation": "Injected tscheck-p30 messages. All deleted, their trash entries removed, Northside triage_settings rules, rules_updated_at, tidied_at and tidied_count unset. Back to the original state: 5 Open, 1 Done, no rules key. No replies were sent.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_phase30_triage_iter42.py -n 0. test_needs_reply_and_norway fails until the needs-reply fix lands. Only Northside has support-triage. Tidy was verified with a directly inserted Open DMARC row (no auto flag); reset tidied_at afterwards.",
+  "rca of the issue": "needs-reply reuses classify(), whose prompt labels newsletters and notifications as Other and gives no instruction to write a reply. The model decides no reply is needed and returns an empty draft or meta text, and the code accepts that as success."
+}

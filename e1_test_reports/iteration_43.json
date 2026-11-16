@@ -1,0 +1,23 @@
+{
+ "iteration": 43, "phase": "30", "passed": 12, "failed": 0, "bugs": [],
+ "action_items": [
+  {"type": "note", "detail": "Tidy-up banner was verified via backend only (fresh tscheck client with an injected pre-phase automated row). It was not clicked in the UI for Northside, because that would set tidied_at on demo data. Northside currently has 0 tidy candidates."},
+  {"type": "note", "detail": "JRN-371 (draft persists after leaving and reopening) is covered inside p30-rewrite-from-notes."},
+  {"type": "note", "detail": "Cleanup: every tscheck-p30 message/trash row and tscheck user was deleted. Northside rules were unset again (none existed before) and tidied_at was never set."}
+ ],
+ "retest_needed": false,
+ "checks": [
+  {"criterion": "JRN-366/367/368/369/370 rewrite + to-confirm + send gate", "name": "test_tscheck_p30_guided_reply.py", "lane": "backend", "status": "passed", "evidence": "POST /rewrite blank notes 422, draft unchanged; notes -> 200 draft contains 50/Dallas/Friday, no dashes; POST /reply with 2 points 422, still Open; /fill -> no [To confirm], $400 present"},
+  {"criterion": "JRN-372/373/374 reply rules", "name": "test_tscheck_p30_rules.py", "lane": "backend", "status": "passed", "evidence": "PUT /rules 1001 chars 422; 200 saved and persisted; vendor pitch -> category Sales lead, rule_used Sales lead, draft declines; /redraft 200 rule_used Sales lead"},
+  {"criterion": "JRN-375-381 close/undo/delete/trash/restore + isolation", "name": "test_tscheck_p30_list_trash_iso.py", "lane": "backend", "status": "passed", "evidence": "bulk close -> '3 closed'; undo_close -> Open; delete -> 404 + in trash; other client close/delete/restore refused, Northside state unchanged; restore -> previous status Done"},
+  {"criterion": "JRN-382/383/384/385 No reply needed + tidy", "name": "test_tscheck_p30_no_reply_tidy.py", "lane": "backend", "status": "passed", "evidence": "DMARC/newsletter/Renewal desk -> 'No reply needed', draft '', hidden by default, shown with status filter; 'norway' empty body Open with draft; /needs-reply 200 Open with draft >20 chars; tidy GET count 1, row stays Open until POST, then closed=1"},
+  {"criterion": "JRN-366/367 + JRN-371 rewrite from notes, persists", "name": "p30-rewrite-from-notes", "lane": "browser", "status": "passed", "evidence": "Empty notes shows 'Tell us what you want to say first.' and the draft is kept; rewritten draft has 50/Dallas/Friday and sign-off, no dashes; the same draft shows after Back and reopening"},
+  {"criterion": "JRN-368/369/370 To confirm answer boxes", "name": "p30-to-confirm-answers-send-gate", "lane": "browser", "status": "passed", "evidence": "2 answer boxes, hint text, '2 points still to confirm'; Send shows 'This reply still has 2 points to confirm. Send anyway?'; Cancel leaves it Open and unsent; filling 1 answer -> '1 point still to confirm'"},
+  {"criterion": "JRN-372/373/374 Reply rules", "name": "p30-reply-rules-apply-redraft", "lane": "browser", "status": "passed", "evidence": "'Rule saved', persists after reload with '/ 1,000' counter; new pitch shows 'This draft follows your Sales lead rule.'; older message 'written before it' -> Redraft -> follows rule"},
+  {"criterion": "JRN-375/376/380 Close from list", "name": "p30-close-from-list-undo-bulk", "lane": "browser", "status": "passed", "evidence": "Row Close -> '1 closed', API Done; Undo -> Open; Select all on a filtered list -> '3 selected' -> '3 closed'"},
+  {"criterion": "JRN-377/378/379 Delete and Trash", "name": "p30-delete-trash-restore", "lane": "browser", "status": "passed", "evidence": "Prompt 'Move 2 messages to trash? You can restore them for 30 days.'; Cancel keeps both rows; confirm removes them and Trash shows 'Deleted <date>'; Restore -> status Done (previous)"},
+  {"criterion": "JRN-382/384 No reply needed UI", "name": "p30-no-reply-needed-filter-reopen", "lane": "browser", "status": "passed", "evidence": "Renewal desk digest hidden by default (empty), shown with Status=No reply needed; Needs a reply -> non-empty real draft"},
+  {"criterion": "JRN-386 mobile 390", "name": "p30-mobile-390-list-and-reply", "lane": "browser", "status": "passed", "evidence": "Checkbox, row Close/Delete, selection bar, notes, answer box and Send are all inside 390px; scrollWidth <= 390"},
+  {"criterion": "JRN-381 isolation", "name": "test_tscheck_p30_list_trash_iso.py#isolation", "lane": "backend", "status": "passed", "evidence": "Covered in the list/trash test: cross-client actions refused (403/404 or empty done), no state change"}
+ ]
+}

@@ -51,6 +51,7 @@ from google_calendar import router as gcal_router, public as gcal_public, ensure
 from crm import router as crm_router, ensure_crm_indexes
 from ops_report import router as ops_router, admin as ops_admin, ops_loop, ensure_ops_indexes
 from triage import router as triage_router, admin as triage_admin, triage_loop, ensure_triage_indexes
+from triage_actions import router as triage_actions_router
 from connect import router as connect_router, public as connect_public, ensure_connect_indexes
 from brand import admin as brand_admin, public as brand_public
 from leads import admin as leads_admin, public as leads_public, record as record_touch, backfill as backfill_leads, ensure_indexes as ensure_lead_indexes
@@ -623,6 +624,7 @@ app.include_router(appt_test_feeds)
 app.include_router(crm_router)
 app.include_router(ops_router)
 app.include_router(ops_admin)
+app.include_router(triage_actions_router)
 app.include_router(triage_router)
 app.include_router(triage_admin)
 app.include_router(connect_router)
