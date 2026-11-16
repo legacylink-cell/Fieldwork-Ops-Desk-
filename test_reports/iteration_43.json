@@ -1,0 +1,38 @@
+{
+  "summary": "Phase 31 Support Triage threads tested on backend and frontend, using the capture stub and a temporary client on capture.fieldwork.test. Backend results: test_phase31_triage_threads.py 10/10, a new edge-case file test_phase31_threads_edge_iter43.py 5/6, phase30 9/9 and phase10 14/14 (each run on its own). UI was checked at 1920px and 390px. Working: JRN-387/388 (thread, Sent badge, To, time in the client's timezone, copy line, row marker, captured BCC/Reply-To/In-Reply-To, stored body equals the sent text), JRN-389 (send failure shows the error, message stays Open, no Sent entry), JRN-390 (legacy 'Sent (copy saved before thread view)', status unchanged), JRN-391 (customer bounce marks it Not delivered with the plain reason, reopens it, sets the row marker and sends exactly one notice with the ?open= link even when the DSN is injected twice; a bounced BCC copy only notes copy_bounced and does not reopen), JRN-392..395/397 (In-Reply-To, References and Re: subject matching, a different sender or unrelated email becomes a new message, out-of-office with the header joins without reopening, duplicates are rejected, forwarded copy has Reply-To = customer), JRN-396 (second reply has In-Reply-To = the customer's latest answer), JRN-398 (Northside gets 404 on GET, reply and patch), JRN-399 (390px: scrollWidth 390, badges visible, Send reply usable). Phase 30 regression: notes rewrite, Close with undo toast, delete with confirm, and Trash restore all work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/triage/inject (process/match_thread)", "issue": "An out-of-office answer that has no In-Reply-To or References and only an OOO subject prefix (e.g. 'Out of office: Re: Do you whiten teeth?' or 'Automatic reply: Re: ...') does not join the thread. match_thread's subject fallback needs the subject to start with Re:/AW:/SV:, and base_subject does not strip OOO prefixes. The answer is filed as a new 'No reply needed' message instead. Most real auto-replies carry In-Reply-To, so the impact is small."},
+      {"endpoint": "mailer._send_email (managed mailer path, the current default with no SMTP)", "issue": "Informational. The managed mailer drops In-Reply-To/References (the log says 'sending without threading headers') and sends the BCC as a separate copy email. The stored message_id is the provider id, not an RFC Message-ID, so in production without SMTP or Resend, matching customer answers by In-Reply-To or References and matching bounces by Message-ID will not work. Only the same-sender Re: subject fallback will match."},
+      {"endpoint": "replies.tell_client vs triage.reply", "issue": "The BCC goes to profile_of(doc).email or doc.email, but the forwarded customer answer always goes to doc['email']. If a business profile email is set, the two go to different addresses."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Triage detail header and list row date", "issues": ["The header line under the subject and the list row date use the browser's local time with when() (e.g. 'Nov 16, 2:00 PM'). The thread entries use the client's timezone (e.g. '6:00 AM PST'). The same email shows two different times on one screen."]},
+      {"screen": "Triage detail after sending", "issues": ["After Send reply, the draft box under 'Your next reply' still holds the text that was just sent, and Send reply stays enabled. One more click sends the same text again (the idempotency key includes reply_count, so it really sends). Consider clearing the draft or showing it as sent."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase31_triage_threads.py", "/app/backend/tests/test_phase31_threads_edge_iter43.py", "/app/backend/tests/p31_ui_setup.py"],
+  "action_items": [
+    "Optional: let out-of-office answers with only an OOO subject prefix ('Automatic reply:', 'Out of office:') plus 'Re: <subject>' from the same sender match the thread. Strip the OOO prefix in base_subject and allow it in the Re: check in match_thread.",
+    "Use the client's timezone (s.timezone) for the detail header time and the list row date, so they match the thread times.",
+    "After a successful send, clear the draft or make it clear that it was already sent, to avoid an accidental duplicate send.",
+    "Document or handle the managed mailer limit: without SMTP or Resend, threading headers and Message-ID based bounce and answer matching don't work.",
+    "Optional: send tell_client forwards to the same address as the BCC (profile_of(doc).email or doc.email)."
+  ],
+  "critical_code_review_comments": [
+    "triage_thread.marker_of only looks at the latest sent entry. If an earlier reply bounces after a later one was sent, the message reopens but the marker still says 'Sent'.",
+    "The capture stub ignores idempotency_key, so duplicate-send protection is not exercised in tests.",
+    "Files stay under 700 lines (triage.py 478, inbound.py 426, triage_thread.py 176). No en or em dashes in the new copy."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase31_threads_edge_iter43.py (new)", "/app/backend/tests/p31_ui_setup.py (new UI fixture helper: setup/answer/bounce/info/cleanup)"],
+  "success_rate": {"backend": "97% (38/39 incl. regression; 1 minor edge failure)", "frontend": "100% of requested journeys"},
+  "seed_data_creation": "Temporary clients user_tscheckp31e<sfx> (pytest) and user_tscheckp31uie68546 (UI) on capture.fieldwork.test were created, then fully removed (users, triage_settings, triage_msgs, trash, triage_answers, notifications, mail_capture, bounces). A check found 0 leftovers. No Northside or seed data was changed. The phase10 regression's own cleanup ran as designed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (pytest.ini adds xdist args). Run phase10 and phase30 on their own. Run 'python tests/p31_ui_setup.py setup' to create a UI client with an original message, a 'fail' customer message and a legacy message (it prints ids and the password). Use 'answer <sfx> <in_reply_to> <text> [ooo]' and 'bounce <sfx> <sent_mid>' to inject, 'info <sfx>' to view the thread and captured mail, and 'cleanup <sfx>' to remove everything. Trash tab testid: triage-tab-trash. Delete uses the triage-delete-confirm dialog ('Move to trash') and has no undo toast. Only Close has an undo toast."
+}

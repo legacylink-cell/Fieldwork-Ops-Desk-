@@ -129,19 +129,45 @@ async def send_email(**kw) -> str:
     return mid
 
 
+CAPTURE_DOMAIN = "capture.fieldwork.test"
+
+
+def _captured(*addrs) -> bool:
+    """Preview-only test stub: mail whose every recipient is on the capture domain is stored, never sent."""
+    got = [a for a in addrs if a]
+    return env("APP_ENV").strip().lower() != "production" and bool(got) and all(a.lower().endswith("@" + CAPTURE_DOMAIN) for a in got)
+
+
+async def _capture(*, to, subject, html, text, reply_to, from_name, headers, bcc) -> str:
+    import uuid
+    local = to.split("@")[0].lower()
+    if local.startswith("fail"):
+        raise MailError("Email server rejected the send (550): test failure")
+    msg = smtp.build_message(to=to, subject=subject, html=html, text=text, reply_to=reply_to, from_name=from_name, headers=headers,
+                             frm=env("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com")
+    mid = msg["Message-ID"].strip("<>")
+    await db.mail_capture.insert_one({"_id": uuid.uuid4().hex, "message_id": mid, "to": to, "bcc": bcc, "subject": subject, "text": text, "html": html,
+                                      "headers": {k: str(v) for k, v in msg.items()}, "at": datetime.now(timezone.utc)})
+    return mid
+
+
 async def _send_email(*, to: str, subject: str, html: str, reply_to: Optional[str] = None, idempotency_key: Optional[str] = None,
                       text: Optional[str] = None, from_name: Optional[str] = None, priority: Optional[str] = None,
-                      headers: Optional[dict] = None) -> str:
+                      headers: Optional[dict] = None, bcc: Optional[str] = None) -> str:
     """from_name shows a client's business name as the sender. Mailer priority: Google Workspace SMTP > direct Resend > managed service."""
     try:
         _assert_safe_email(subject, html)
     except ValueError as e:
         raise MailError(f"Blocked by safety check: {e}")
     name = (from_name or EMAIL_FROM_NAME).replace("<", "").replace(">", "").replace('"', "").strip()[:80] or EMAIL_FROM_NAME
+    bcc = bcc if bcc and bcc.lower() != to.lower() else None
     kw = dict(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
     hdrs = {k: v for k, v in (headers or {}).items() if k in ("In-Reply-To", "References") and v}
     threading = bool(hdrs)
     hdrs["X-Fieldwork-Mail"] = "1"  # lets the inbox reader recognise (auto-forwarded) copies of our own mail
+    if _captured(to, bcc):
+        return await _capture(to=to, subject=subject, html=html, text=text, reply_to=reply_to, from_name=name, headers=hdrs, bcc=bcc)
+    kw["bcc"] = bcc
     if smtp.configured() and not smtp.auth_blocked():
         await smtp.reserve(priority or smtp.priority_of(idempotency_key))
         try:
@@ -159,11 +185,20 @@ async def _send_email(*, to: str, subject: str, html: str, reply_to: Optional[st
         return await _send_resend(**kw, headers=hdrs)
     if threading:
         logger.info("Managed mailer has no custom headers; sending without threading headers")
-    return await _send_managed(**kw)
+    kw.pop("bcc")
+    mid = await _send_managed(**kw)
+    if bcc:
+        try:
+            await _send_managed(**{**kw, "to": bcc, "idempotency_key": f"{idempotency_key}-copy" if idempotency_key else None})
+        except MailError as e:
+            logger.warning("Copy to %s not sent: %s", bcc, e)
+    return mid
 
 
-async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME, headers=None) -> str:
+async def _send_resend(*, to, subject, html, reply_to, idempotency_key, text=None, from_name=EMAIL_FROM_NAME, headers=None, bcc=None) -> str:
     payload = {"from": f"{from_name} <{env('EMAIL_FROM_ADDRESS')}>", "to": [to], "subject": subject, "html": html}
+    if bcc:
+        payload["bcc"] = [bcc]
     if headers:
         payload["headers"] = headers
     if text:

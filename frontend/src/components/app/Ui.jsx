@@ -48,6 +48,7 @@ const TONE = {
   Done: "border-ink/40 text-ink-2",
   "Over limit": "bg-vermilion text-sheet border-vermilion",
   "No reply needed": "border-ink/40 text-ink-2 border-dashed",
+  "New reply": "border-vermilion text-vermilion",
 };
 
 // Stored values stay as saved; only the label is shown in US spelling.

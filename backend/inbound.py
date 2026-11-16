@@ -134,6 +134,9 @@ async def handle_bounce(b: dict) -> dict:
     hit = []
     q = {"message_id": b["message_id"]} if b["message_id"] else None
     if q:
+        from triage_thread import bounce_reply
+        if await bounce_reply(b):
+            hit.append("triage")
         s = await db.seq_sends.find_one(q)
         if s:
             await db.seq_sends.update_one({"_id": s["_id"]}, {"$set": {"status": "Bounced", "error": reason}})
@@ -223,10 +226,9 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
         return await _unmatched(mid, frm, subject, "support", tag, source)
     if not tag:
         return {"action": "ignored", "reason": "no tag"}
-    if (msg.get("Auto-Submitted") or "").lower().startswith("auto-replied") or msg.get("X-Autoreply") or msg.get("X-Autorespond"):
-        return {"action": "ignored", "reason": "auto-reply"}
+    ooo = bool((msg.get("Auto-Submitted") or "").lower().startswith("auto-replied") or msg.get("X-Autoreply") or msg.get("X-Autorespond"))
     hints = {"auto": is_auto(msg), "bulk": bool(msg.get("List-Unsubscribe") or msg.get("List-Id")), "fieldwork": bool(msg.get("X-Fieldwork-Mail")),
-             "report": msg.get_content_type() == "multipart/report"}
+             "report": msg.get_content_type() == "multipart/report", "ooo": ooo}
     text, atts = _text_of(msg)
     if len(text.encode("utf-8", "ignore")) > MAX_TEXT:
         return {"action": "ignored", "reason": "too large"}
@@ -236,7 +238,8 @@ async def ingest(raw: bytes, source: str = "imap") -> dict:
         when = now_iso()
     m = {"message_id": mid, "from_name": frm_name[:160], "from_email": frm, "subject": subject, "received_at": when,
          "body": clean_body(text), "attachments": atts[:20], "source": source,
-         "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000]}
+         "references": re.sub(r"\s+", " ", str(msg.get("References") or "")).strip()[:4000],
+         "in_reply_to": str(msg.get("In-Reply-To") or "").strip()[:1000]}
     res = await process(doc, m, hints) if doc else {"action": "unmatched"}
     if res["action"] == "unmatched":
         return await _unmatched(mid, frm, subject, "support", tag, source, {k: m[k] for k in ("from_name", "from_email", "body", "attachments", "received_at", "references")})
@@ -265,7 +268,7 @@ def _quote(label: str) -> str:
 SCAN_DAYS = 14
 SCAN_MAX = 400
 ADDR_HEADERS = "MESSAGE-ID TO CC DELIVERED-TO X-ORIGINAL-TO X-FORWARDED-TO ENVELOPE-TO"
-FILED = ("triaged", "over_cap", "forwarding_confirmation", "unmatched", "duplicate", "lead", "drafted", "review")
+FILED = ("triaged", "over_cap", "forwarding_confirmation", "unmatched", "duplicate", "lead", "drafted", "review", "thread_reply")
 RETRYABLE = ("ignored", "unmatched")
 
 

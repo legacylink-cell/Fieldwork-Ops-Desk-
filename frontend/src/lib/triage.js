@@ -4,7 +4,10 @@ export const CATS = ["Urgent", "Billing", "Question", "Complaint", "Sales lead",
 export const PRIS = ["High", "Normal", "Low"];
 export const NO_REPLY = "No reply needed";
 export const STATUSES = ["Open", "Done", NO_REPLY];
-export const when = (s) => new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const when = (s, tz) => {
+  const o = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  try { return new Date(s).toLocaleString("en-US", { ...o, timeZone: tz || undefined }); } catch { return new Date(s).toLocaleString("en-US", o); }
+};
 export const day = (s) => new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 export const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export const slugOf = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, "-");

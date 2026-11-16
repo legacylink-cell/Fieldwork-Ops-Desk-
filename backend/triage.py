@@ -20,6 +20,7 @@ from core import db, now_iso, current_month, undash, env
 from mailer import MailError
 from tool_catalog import tool_active, in_trial, TRIAL_CAPS, BY_SLUG
 from tools import tool_client, llm, model_of, voice_of, voiced_json, SELF_REF
+from triage_thread import reply_headers, legacy_entry
 
 logger = logging.getLogger("fieldwork.triage")
 SLUG = "support-triage"
@@ -201,6 +202,13 @@ async def process(doc: dict, m: dict, hints: Optional[dict] = None) -> dict:
     rec = {"_id": uuid.uuid4().hex, "client_id": doc["_id"], **m, "created_at": now_iso(), "month": current_month()}
     if not tool_active(doc, SLUG) or doc.get("suspended"):
         return {"action": "unmatched"}
+    from triage_thread import match_thread, attach_answer, OOO_SUBJ
+    ooo = bool((hints or {}).get("ooo")) or bool(OOO_SUBJ.search(m.get("subject") or ""))
+    hit = await match_thread(doc, m)
+    if hit:
+        return await attach_answer(doc, hit, m, ooo)
+    if (hints or {}).get("ooo"):
+        return {"action": "ignored", "reason": "auto-reply"}
     why = auto_reason(m, hints)
     if why:
         try:
@@ -301,12 +309,16 @@ class MsgOut(BaseModel):
     notes: str = ""
     rule_used: Optional[dict] = None
     auto_reason: Optional[str] = None
+    thread: List[dict] = []
+    marker: Optional[str] = None
 
 
 def out(r: dict) -> MsgOut:
+    from triage_thread import thread_of, marker_of
     return MsgOut(id=r["_id"], **{k: r.get(k) or ("" if k not in ("attachments",) else []) for k in
                                    ("from_name", "from_email", "subject", "received_at", "body", "attachments", "category", "priority", "summary", "draft", "status", "notes")},
-                  error=r.get("error"), replied_at=r.get("replied_at"), rule_used=r.get("rule_used"), auto_reason=r.get("auto_reason"))
+                  error=r.get("error"), replied_at=r.get("replied_at"), rule_used=r.get("rule_used"), auto_reason=r.get("auto_reason"),
+                  thread=[{k: v for k, v in e.items() if k not in ("reply_to", "bounce_detail")} for e in thread_of(r)], marker=marker_of(r))
 
 
 class PatchIn(BaseModel):
@@ -333,7 +345,7 @@ async def get_setup(doc: dict = Depends(triage_client)):
     blocked = await db.triage_msgs.count_documents({"client_id": doc["_id"], "status": "Over limit"})
     return {"address": address_of(st["tag"]), "alerts_on": st.get("alerts_on", True), "forwarding": st.get("forwarding"), "used": used, "cap": cap,
             "over_cap": await over_cap(doc), "cap_message": cap_msg(SLUG) if in_trial(doc, SLUG) else "You've reached this month's 2,000 support emails.",
-            "held": blocked, "label": label_of(doc)}
+            "held": blocked, "label": label_of(doc), "timezone": profile_of(doc).timezone, "copy_email": profile_of(doc).email or doc["email"]}
 
 
 @router.put("/setup")
@@ -374,6 +386,11 @@ async def patch_msg(mid: str, body: PatchIn, doc: dict = Depends(triage_client))
     await owned(mid, doc["_id"])
     upd = {k: v for k, v in body.model_dump().items() if v is not None}
     if upd:
+        r = await owned(mid, doc["_id"])
+        if "draft" in upd and r.get("replied_at") and r.get("legacy_text") is None and not any(e["kind"] == "sent" for e in r.get("thread") or []):
+            upd["legacy_text"] = r.get("draft") or ""
+        if upd.get("status") == "Done":
+            upd["new_reply"] = False
         await db.triage_msgs.update_one({"_id": mid}, {"$set": {**upd, "updated_at": now_iso()}})
     return out(await owned(mid, doc["_id"]))
 
@@ -386,24 +403,30 @@ async def reply(mid: str, body: ReplyIn, doc: dict = Depends(triage_client)):
     if r.get("status") == "Over limit":
         raise HTTPException(422, "This email wasn't processed because the allowance was used up.")
     prof = profile_of(doc)
+    st = await settings_of(doc)
     base = re.sub(r"^\s*(?:re\s*:\s*)+", "", r["subject"], flags=re.I).strip()
     subj = f"Re: {base}"
-    thread = {}
-    if r.get("message_id") and not r["message_id"].startswith(("nomid-", "seed-")):
-        orig = f"<{r['message_id']}>"
-        thread = {"In-Reply-To": orig, "References": f"{r.get('references') or ''} {orig}".strip()}
+    latest, thread = reply_headers(r)
+    to = r["from_email"]
+    copy_to = prof.email or doc["email"]
+    bcc = copy_to if copy_to and copy_to.lower() != to.lower() else None
+    reply_to = address_of(st["tag"])
     paras = [p for p in re.split(r"\n\s*\n", body.draft.strip()) if p.strip()]
     html = "".join(f'<p style="margin:0 0 14px 0;font-family:Arial,sans-serif;font-size:15px;line-height:1.55">{esc(p).replace(chr(10), "<br>")}</p>' for p in paras)
     import hashlib
     key = f"triage-reply-{mid}-{hashlib.sha1(body.draft.encode()).hexdigest()[:10]}-{(r.get('reply_count') or 0)}"
     try:
-        smid = await deliver(to=r["from_email"], subject=subj, html=html, text=body.draft, from_name=prof.business_name,
-                             reply_to=prof.email or doc["email"], idempotency_key=key, headers=thread)
+        smid = await deliver(to=to, subject=subj, html=html, text=body.draft, from_name=prof.business_name,
+                             reply_to=reply_to, idempotency_key=key, headers=thread, bcc=bcc)
     except MailError as e:
         raise send_failed(e)
-    await db.triage_msgs.update_one({"_id": mid}, {"$set": {"draft": body.draft, "status": "Done", "replied_at": now_iso(), "reply_message_id": smid,
-                                                            "reply_subject": subj, "reply_headers": thread},
-                                                   "$inc": {"reply_count": 1}})
+    at = now_iso()
+    entry = {"id": uuid.uuid4().hex, "kind": "sent", "to": to, "bcc": bcc, "reply_to": reply_to, "subject": subj, "text": body.draft, "message_id": smid,
+             "in_reply_to": latest, "sent_at": at, "status": "Sent"}
+    push = [legacy_entry(r), entry] if r.get("replied_at") and not any(e["kind"] == "sent" for e in r.get("thread") or []) else [entry]
+    await db.triage_msgs.update_one({"_id": mid}, {"$set": {"draft": "", "notes": "", "status": "Done", "replied_at": at, "reply_message_id": smid,
+                                                            "reply_subject": subj, "reply_headers": thread, "new_reply": False},
+                                                   "$push": {"thread": {"$each": push}}, "$inc": {"reply_count": 1}})
     return out(await owned(mid, doc["_id"]))
 
 
@@ -450,4 +473,6 @@ async def ensure_triage_indexes():
     await db.triage_msgs.create_index([("client_id", 1), ("message_id", 1)], unique=True)
     await db.triage_msgs.create_index([("client_id", 1), ("received_at", -1)])
     await db.triage_settings.create_index("tag", unique=True)
+    await db.triage_msgs.create_index("thread.message_id", sparse=True)
+    await db.triage_msgs.create_index("reply_message_id", sparse=True)
     await db.trash.create_index([("client_id", 1), ("coll", 1)])

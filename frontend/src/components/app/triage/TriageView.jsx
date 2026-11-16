@@ -6,6 +6,7 @@ import { Pill } from "@/components/app/Ui";
 import { CATS, PRIS, NO_REPLY, when, plural, pointsOf } from "@/lib/triage";
 import { NotesBox, Points, RuleLine } from "./GuidedReply";
 import { Confirm } from "./Confirm";
+import { Thread } from "./Thread";
 
 const copy = (t, msg) => { navigator.clipboard?.writeText(t); toast(msg); };
 
@@ -27,7 +28,7 @@ const NoReply = ({ m, onDraft }) => {
   );
 };
 
-export const TriageView = ({ m, onBack, onChange, rules, onEditRule }) => {
+export const TriageView = ({ m, onBack, onChange, rules, onEditRule, tz }) => {
   const [draft, setDraft] = useState(m.draft);
   const [saved, setSaved] = useState(m.draft);
   const [busy, setBusy] = useState(false);
@@ -54,19 +55,17 @@ export const TriageView = ({ m, onBack, onChange, rules, onEditRule }) => {
     <article data-testid="triage-view" className="min-w-0">
       <button onClick={onBack} className="text-sm underline underline-offset-4 inline-flex items-center gap-1 mb-4" data-testid="triage-back"><ArrowLeft size={14} /> All messages</button>
       <h3 className="display text-2xl sm:text-3xl break-words" data-testid="triage-view-subject">{m.subject}</h3>
-      <p className="mt-1 text-sm text-ink-2 break-all">{m.from_name ? `${m.from_name} · ` : ""}{m.from_email} · {when(m.received_at)}</p>
+      <p className="mt-1 text-sm text-ink-2 break-all">{m.from_name ? `${m.from_name} · ` : ""}{m.from_email} · {when(m.received_at, tz)}</p>
       <p className="mt-4 border-l-4 border-vermilion pl-3" data-testid="triage-view-summary">{m.summary}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <select value={m.category} onChange={(e) => patch({ category: e.target.value })} className="field !w-auto !text-sm" aria-label="Category" data-testid="triage-view-category">{CATS.map((c) => <option key={c}>{c}</option>)}</select>
         <select value={m.priority} onChange={(e) => patch({ priority: e.target.value })} className="field !w-auto !text-sm" aria-label="Priority" data-testid="triage-view-priority">{PRIS.map((c) => <option key={c}>{c}</option>)}</select>
         <span className="self-center"><Pill status={m.status} testid="triage-view-status" /></span>
       </div>
-      <p className="kicker mt-6">Original email</p>
-      <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm bg-sheet border border-rule p-4 max-h-80 overflow-auto" data-testid="triage-view-body">{m.body || "(no message text)"}</pre>
-      {m.attachments?.length > 0 && <p className="mt-2 text-xs text-ink-2">Attachments: {m.attachments.join(", ")}</p>}
+      <Thread m={m} tz={tz} />
       {!open ? <NoReply m={m} onDraft={apply} /> : (
         <>
-          <p className="kicker mt-8">Your reply</p>
+          <p className="kicker mt-8">{m.thread?.some((e) => e.kind === "sent") ? "Your next reply" : "Your reply"}</p>
           <div className="mt-2"><NotesBox m={m} onDraft={apply} /></div>
           <RuleLine m={m} rules={rules} onEditRule={onEditRule} onDraft={apply} />
           <Points m={m} draft={draft} points={points} onDraft={apply} />

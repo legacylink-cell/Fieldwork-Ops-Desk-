@@ -73,7 +73,7 @@ function TriageInner() {
       <TrialMeters only={["support-triage"]} testid="triage-trial-meters" />
       {s?.over_cap && <p className="mb-6 bg-vermilion text-sheet px-4 py-3 text-sm" data-testid="triage-cap-message">{s.cap_message}{s.held ? ` ${s.held} email${s.held === 1 ? " is" : "s are"} waiting and won't be sorted.` : ""}</p>}
       <Block n="01" title="Support inbox" testid="triage-inbox">
-        {open ? <TriageView m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} rules={rules?.rules} onEditRule={focusRule} /> : (
+        {open ? <TriageView m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} rules={rules?.rules} onEditRule={focusRule} tz={s?.timezone} /> : (
           <>
             <div className="flex gap-2 mb-4" role="tablist">
               {[["inbox", "Inbox"], ["trash", "Trash"]].map(([k, l]) => (
@@ -87,7 +87,7 @@ function TriageInner() {
                   {sel("category", CATS, "Category")}{sel("priority", PRIS, "Priority")}{sel("status", STATUSES, "Status")}
                   <input className="field !text-sm grow min-w-[160px] !w-auto" placeholder="Search sender or subject" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Search" data-testid="triage-search" />
                 </div>
-                {!rows ? <p className="kicker">Loading…</p> : <TriageList rows={rows} onOpen={setOpen} reload={load}
+                {!rows ? <p className="kicker">Loading…</p> : <TriageList rows={rows} onOpen={setOpen} reload={load} tz={s?.timezone}
                   emptyText={f.status || f.category || f.priority || f.q ? "No messages match these filters." : "No messages yet. Forward your support inbox to your private address below."} />}
               </>
             )}

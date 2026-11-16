@@ -96,8 +96,8 @@ async def status() -> dict:
             "from_address": env("EMAIL_FROM_ADDRESS")}
 
 
-def build_message(*, to, subject, html, text, reply_to, from_name, headers=None) -> EmailMessage:
-    frm = env("EMAIL_FROM_ADDRESS")
+def build_message(*, to, subject, html, text, reply_to, from_name, headers=None, frm=None) -> EmailMessage:
+    frm = frm or env("EMAIL_FROM_ADDRESS")
     m = EmailMessage()
     m["From"] = formataddr((from_name, frm))
     m["To"] = to
@@ -113,7 +113,7 @@ def build_message(*, to, subject, html, text, reply_to, from_name, headers=None)
     return m
 
 
-async def send(*, to, subject, html, reply_to, idempotency_key, text=None, from_name="Fieldwork", headers=None) -> str:
+async def send(*, to, subject, html, reply_to, idempotency_key, text=None, from_name="Fieldwork", headers=None, bcc=None) -> str:
     from mailer import MailError
     msg = build_message(to=to, subject=subject, html=html, text=text, reply_to=reply_to, from_name=from_name, headers=headers)
     if idempotency_key:
@@ -121,7 +121,7 @@ async def send(*, to, subject, html, reply_to, idempotency_key, text=None, from_
         if dup:
             return dup["message_id"]
     try:
-        await aiosmtplib.send(msg, hostname=env("SMTP_HOST"), port=int(env("SMTP_PORT")), start_tls=True,
+        await aiosmtplib.send(msg, recipients=[to] + ([bcc] if bcc else []), hostname=env("SMTP_HOST"), port=int(env("SMTP_PORT")), start_tls=True,
                               username=env("SMTP_USER"), password=env("SMTP_PASSWORD"), timeout=30)
     except aiosmtplib.SMTPAuthenticationError as e:
         raise SmtpAuthError(str(e))
@@ -142,3 +142,4 @@ async def send(*, to, subject, html, reply_to, idempotency_key, text=None, from_
 
 async def ensure_smtp_indexes():
     await db.smtp_sent.create_index("at", expireAfterSeconds=7 * 86400)
+    await db.mail_capture.create_index("at", expireAfterSeconds=86400)

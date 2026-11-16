@@ -20,22 +20,22 @@ const RowActions = ({ m, onClose, onReopen, onDelete }) => (
   </div>
 );
 
-const Row = ({ m, on, toggle, onOpen, ...acts }) => (
+const Row = ({ m, on, toggle, onOpen, tz, ...acts }) => (
   <li className={`border-b border-rule flex items-start gap-3 py-3 ${on ? "bg-sheet" : ""}`} data-testid={`triage-item-${m.id}`}>
     <input type="checkbox" checked={on} onChange={() => toggle(m.id)} className="mt-1 h-4 w-4 shrink-0 accent-vermilion" aria-label={`Select ${m.subject}`} data-testid={`triage-row-check-${m.id}`} />
     <button onClick={() => onOpen(m)} className="flex-1 grid grid-cols-12 gap-x-3 gap-y-1 text-left hover:opacity-80 min-w-0" data-testid={`triage-row-${m.id}`}>
       <span className="col-span-12 sm:col-span-3 text-sm truncate min-w-0">{m.from_name || m.from_email}</span>
       <span className="col-span-12 sm:col-span-5 min-w-0"><span className="block truncate">{m.subject}</span><span className="block text-xs text-ink-2 truncate">{m.summary}</span></span>
       <span className="col-span-12 sm:col-span-4 flex flex-wrap gap-2 sm:justify-end items-center">
-        {m.category && <Pill status={m.category} testid={`triage-row-category-${m.id}`} />}{m.priority && <Pill status={m.priority} />}<Pill status={m.status} testid={`triage-row-status-${m.id}`} />
-        <span className="font-mono text-[11px] text-ink-2">{when(m.received_at)}</span>
+        {m.marker && <Pill status={m.marker} testid={`triage-row-marker-${m.id}`} />}{m.category && <Pill status={m.category} testid={`triage-row-category-${m.id}`} />}{m.priority && <Pill status={m.priority} />}<Pill status={m.status} testid={`triage-row-status-${m.id}`} />
+        <span className="font-mono text-[11px] text-ink-2">{when(m.received_at, tz)}</span>
       </span>
     </button>
     <RowActions m={m} {...acts} />
   </li>
 );
 
-export const TriageList = ({ rows, onOpen, reload, emptyText }) => {
+export const TriageList = ({ rows, onOpen, reload, emptyText, tz }) => {
   const [sel, setSel] = useState(new Set());
   const [del, setDel] = useState(null);
   const [err, setErr] = useState("");
@@ -68,7 +68,7 @@ export const TriageList = ({ rows, onOpen, reload, emptyText }) => {
       </div>
       {err && <p className="err" role="alert" data-testid="triage-list-error">{err}</p>}
       <ul className="border-t border-rule" data-testid="triage-list">{rows.map((m) => (
-        <Row key={m.id} m={m} on={sel.has(m.id)} toggle={toggle} onOpen={onOpen} onClose={close} onReopen={reopen} onDelete={setDel} />))}</ul>
+        <Row key={m.id} m={m} tz={tz} on={sel.has(m.id)} toggle={toggle} onOpen={onOpen} onClose={close} onReopen={reopen} onDelete={setDel} />))}</ul>
       <Confirm open={!!del} testid="triage-delete-confirm" confirmLabel="Move to trash" onConfirm={remove} onCancel={() => setDel(null)}
         text={`Move ${plural(del?.length || 0, "message")} to trash? You can restore them for 30 days.`} note="Deleted messages are kept in Trash for 30 days, then removed for good." />
     </div>
