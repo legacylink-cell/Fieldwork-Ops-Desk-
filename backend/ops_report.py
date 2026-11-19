@@ -21,6 +21,7 @@ from core import db, now_iso, EMAIL_RE, undash
 from mailer import MailError
 from tool_catalog import tool_active, in_trial, TRIAL_CAPS
 from tools import tool_client, llm, model_of, SELF_REF
+from llm_json import parse_json
 
 logger = logging.getLogger("fieldwork.ops_report")
 router = APIRouter(prefix="/api/portal/ops-report", tags=["ops-report"])
@@ -207,7 +208,7 @@ Reply as: {{"summary": "...", "notes": ["..."]}}"""
     for _ in range(2):
         try:
             raw = await llm(model_of(doc), system, prompt)
-            j = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+            j = parse_json(raw)
             summ = undash(str(j["summary"]))[:1200]
             notes = [undash(str(n))[:300] for n in (j.get("notes") or [])][:3]
             text = summ + " " + " ".join(notes)

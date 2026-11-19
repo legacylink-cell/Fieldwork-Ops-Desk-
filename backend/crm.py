@@ -16,6 +16,7 @@ from business import profile_of
 from core import db, now_iso, EMAIL_RE
 from stripe_bootstrap import _fernet
 from tools import tool_client, llm, model_of
+from llm_json import parse_json
 
 logger = logging.getLogger("fieldwork.crm")
 router = APIRouter(prefix="/api/portal/crm", tags=["crm"])
@@ -151,7 +152,7 @@ deal_stage (one of {STAGES} or null), next_step (short action, e.g. "Call Thursd
 notes (one or two sentence summary of what the person wants)."""
     try:
         raw = await llm(model_of(doc), system, prompt)
-        data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        data = parse_json(raw)
     except HTTPException:
         raise
     except Exception as e:

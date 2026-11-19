@@ -16,6 +16,7 @@ from auth import require_client
 from billing import email_limit_for, emails_used, enforce_trial_cap
 from tool_catalog import BY_SLUG, SELF_SERVE, tool_active
 from models import User
+from llm_json import parse_json, first_json, leaked
 
 logger = logging.getLogger("fieldwork.tools")
 EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
@@ -231,19 +232,38 @@ def _strings(x) -> str:
 
 
 def _json(raw: str) -> dict:
-    return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+    return parse_json(raw)
+
+
+def _fenceless(x):
+    if isinstance(x, list):
+        return [_fenceless(i) for i in x]
+    if isinstance(x, dict):
+        return {k: _fenceless(v) for k, v in x.items()}
+    return re.sub(r"```[a-zA-Z]*", "", x).strip() if isinstance(x, str) else x
 
 
 async def voiced_json(doc: dict, system: str, prompt: str, timeout: float = 40, business: str = "") -> dict:
-    """JSON tool call with the shared brand voice. One retry if it used avoid-list words or mentioned AI, then avoid words are removed."""
+    """JSON tool call with the shared brand voice. One internal retry if the output wasn't one clean JSON object, used avoid-list words
+    or mentioned AI. Only one attempt's object is ever used; text from different attempts is never joined."""
     model, sysv = model_of(doc), system + voice_brief(doc, business)
     raw = await llm(model, sysv, prompt, timeout)
-    data = _json(raw)
-    issues = problems(_strings(data), doc)
+    data = first_json(raw)
+    if data is None:
+        issues = ["It was not one valid JSON object."]
+    else:
+        issues = problems(_strings(data), doc) + (["A text field contained raw JSON, code fences or notes about the format."] if leaked(_strings(data)) else [])
     if issues:
-        raw = await llm(model, sysv, f"{prompt}\n\nYour previous answer had problems: {' '.join(issues)}\nPrevious answer:\n{raw}\n\nReply with the corrected JSON only.", timeout)
-        data = _json(raw)
-    return scrub_avoid(data, doc)
+        prev = f"\nPrevious answer:\n{json.dumps(data)[:6000]}" if data is not None else ""
+        again = first_json(await llm(model, sysv, f"{prompt}\n\nYour previous answer had problems: {' '.join(issues)}{prev}\n\nReply with the corrected JSON object only.", timeout))
+        if again is not None and not leaked(_strings(again)):
+            data = again
+        elif data is None or leaked(_strings(data)):
+            data = again if again is not None and not leaked(_strings(again)) else None
+        if data is None:
+            logger.warning("Tool model returned no usable JSON after a retry")
+            raise HTTPException(503, FAILED)
+    return scrub_avoid(_fenceless(data), doc)
 
 
 async def write(doc: dict, prompt: str, clean=_clean) -> tuple:
@@ -367,8 +387,7 @@ Reply with one JSON object only: {{"subject": "...", "body": "..."}}"""
     for attempt in range(2):
         raw = await llm(model, system, prompt if attempt == 0 else prompt + "\nReturn valid JSON only, and no banned words or AI mentions.")
         try:
-            s, e = raw.find("{"), raw.rfind("}")
-            data = json.loads(raw[s:e + 1])
+            data = parse_json(raw)
             subject, text = _clean(str(data.get("subject", ""))).strip()[:200], _clean(str(data.get("body", "")))
             if subject and text and not problems(subject + "\n" + text, doc):
                 break

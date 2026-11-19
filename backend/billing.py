@@ -44,7 +44,7 @@ async def _period_q(client_id: str, slug: str, field: str) -> dict:
 
 
 async def chats_used(client_id: str) -> int:
-    return await db.conversations.count_documents(await _period_q(client_id, "website-chatbot", "created_at"))
+    return await db.conversations.count_documents({**await _period_q(client_id, "website-chatbot", "created_at"), "counted": {"$ne": False}})
 
 
 COUNTED = {"email-reply-drafter": ("tool_history", {"tool": "email"}), "review-replies": ("tool_history", {"tool": "review"}),

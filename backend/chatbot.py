@@ -21,6 +21,7 @@ from auth import require_client
 from billing import limits_for, chats_used
 from models import User
 from widget_assets import WIDGET_JS, TEST_PAGE
+from llm_json import first_json, leaked
 
 import os
 
@@ -60,6 +61,8 @@ class Bot(BaseDocument):
     site_url: Optional[str] = None
     pages: List[Page] = Field(default_factory=list)
     domains: List[str] = Field(default_factory=list)
+    crawled_at: Optional[str] = None
+    crawl_error: Optional[str] = None
     created_at: str
     updated_at: str
 
@@ -81,6 +84,9 @@ class BotOut(BaseModel):
     pages_read: int
     pages: List[PageOut]
     domains: List[str]
+    crawled_at: Optional[str] = None
+    crawl_error: Optional[str] = None
+    refresh_hours: int = 24
 
 
 class Faq(BaseDocument):
@@ -134,7 +140,11 @@ class BuilderOut(BaseModel):
 
 
 # ---------- crawling ----------
-SKIP_EXT = re.compile(r"\.(pdf|jpe?g|png|gif|svg|webp|zip|mp4|mp3|docx?|xlsx?|pptx?|css|js|ico|xml)$", re.I)
+SKIP_EXT = re.compile(r"\.(pdf|jpe?g|png|gif|svg|webp|zip|mp4|mp3|docx?|xlsx?|pptx?|css|js|ico|xml|json|txt)$", re.I)
+SKIP_PATH = re.compile(r"/(?:tag|tags|category|categories|author|page/\d+|feed|wp-admin|wp-json|cart|checkout|account|login|signin|search)(?:/|$)", re.I)
+KEY_PATH = re.compile(r"(pricing|prices?|plans|packages|rates|cost|work|portfolio|projects?|case-stud|showcase|clients|services?|solutions|what-we-do|"
+                      r"blog|news|articles|journal|about|faq|contact|process)", re.I)
+MAX_PAGES = 30
 
 
 def bare(host: str) -> str:
@@ -149,69 +159,117 @@ def normalize_url(raw: str) -> str:
     return url
 
 
-async def crawl(start: str, max_pages: int = 15, deadline: float = 40.0) -> List[Page]:
+def _rank(link: str, depth: int) -> tuple:
+    path = urlparse(link).path or "/"
+    return (0 if KEY_PATH.search(path) else 1, depth, path.count("/"))
+
+
+async def crawl(start: str, max_pages: int = MAX_PAGES, deadline: float = 60.0) -> List[Page]:
+    """Homepage first, then same-domain pages with pricing, work, portfolio, projects, services and blog style paths ahead of the rest.
+    Pages keep the order the site links them, so 'featured first' can be read from it."""
     start = normalize_url(start)
     host = bare(urlparse(start).hostname or "")
     if not host or not await asyncio.to_thread(host_is_public, host):
         return []
     t0 = time.monotonic()
-    queue, seen, pages = [start], {urldefrag(start)[0].rstrip("/")}, []
-    async with httpx.AsyncClient(timeout=httpx.Timeout(6.0), follow_redirects=True, max_redirects=4,
+    queue, seen, pages, n = [(0, 0, start)], {urldefrag(start)[0].rstrip("/")}, [], 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0), follow_redirects=True, max_redirects=4,
                                  headers={"User-Agent": "Mozilla/5.0 (compatible; FieldworkBot/1.0)"}) as hc:
         async def fetch(u):
             try:
                 r = await hc.get(u)
                 if r.status_code >= 400 or "html" not in r.headers.get("content-type", "html") or bare(r.url.host) != host:
                     return None
-                return str(r.url), r.text[:1_500_000]
+                return str(r.url), r.text[:2_000_000]
             except Exception:
                 return None
 
+        def add(link, depth):
+            nonlocal n
+            p = urlparse(link)
+            if p.scheme in ("http", "https") and bare(p.hostname or "") == host and not SKIP_EXT.search(p.path) and not SKIP_PATH.search(p.path) and link not in seen:
+                seen.add(link)
+                n += 1
+                queue.append((depth, n, link))
+
+        sitemap_done = False
         while queue and len(pages) < max_pages and time.monotonic() - t0 < deadline:
-            batch, queue = queue[:4], queue[4:]
-            for res in await asyncio.gather(*(fetch(u) for u in batch)):
+            if pages and not sitemap_done:
+                sitemap_done = True
+                try:
+                    r = await hc.get(f"{urlparse(start).scheme}://{urlparse(start).netloc}/sitemap.xml")
+                    if r.status_code < 400:
+                        for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)[:300]:
+                            add(urldefrag(loc)[0].split("?")[0].rstrip("/"), 2)
+                except Exception:
+                    pass
+            queue.sort(key=lambda q: (*_rank(q[2], q[0]), q[1]))
+            batch, queue = (queue[:1], queue[1:]) if not pages else (queue[:4], queue[4:])
+            for (depth, order, _), res in zip(batch, await asyncio.gather(*(fetch(u) for _, _, u in batch))):
                 if not res or len(pages) >= max_pages:
                     continue
                 url, html = res
                 soup = BeautifulSoup(html, "lxml")
                 for a in soup.find_all("a", href=True):
-                    link = urldefrag(urljoin(url, a["href"]))[0].split("?")[0].rstrip("/")
-                    p = urlparse(link)
-                    if p.scheme in ("http", "https") and bare(p.hostname or "") == host and not SKIP_EXT.search(p.path) and link not in seen:
-                        seen.add(link)
-                        queue.append(link)
-                for tag in soup(["script", "style", "noscript", "svg", "iframe", "template"]):
+                    add(urldefrag(urljoin(url, a["href"]))[0].split("?")[0].rstrip("/"), depth + 1)
+                for tag in soup(["script", "style", "noscript", "svg", "iframe", "template", "nav"]):
                     tag.decompose()
+                if pages:
+                    for tag in soup(["header", "footer"]):
+                        tag.decompose()
                 title = (soup.title.string or "").strip()[:160] if soup.title and soup.title.string else ""
                 desc = soup.find("meta", attrs={"name": "description"})
                 text = re.sub(r"\s+", " ", f"{desc.get('content', '') if desc else ''} {soup.get_text(' ')}").strip()
-                if len(text) >= 40:
-                    pages.append(Page(url=url, title=title, text=text[:4000]))
-    return pages
+                if len(text) >= 40 and url.rstrip("/") not in {p.url.rstrip("/") for p, _ in pages}:
+                    pages.append((Page(url=url, title=title, text=text[:12000]), order))
+    return [p for p, _ in sorted(pages, key=lambda x: x[1])]
 
 
 # ---------- answering ----------
 STOP = set("the a an and or of to in on for is are was be with at by it this that what when where how who why do does can you your our we i my me have has from about any there their they".split())
 EMAIL_FIND = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE_FIND = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
+INTENTS = [
+    (re.compile(r"\b(price|prices|pricing|cost|costs|charge|charges|much|fee|fees|rate|rates|budget|quote|package|packages|afford|cheap|expensive)\b", re.I),
+     re.compile(r"pric|plan|package|rate|cost", re.I)),
+    (re.compile(r"\b(project|projects|work|portfolio|case|clients?|examples?|latest|recent|newest|built|made|did|samples?)\b", re.I),
+     re.compile(r"work|portfolio|project|case|client|showcase", re.I)),
+    (re.compile(r"\b(services?|offer|provide|help with|specialize|do you do|what do you)\b", re.I), re.compile(r"service|solution|what-we-do|offer", re.I)),
+    (re.compile(r"\b(blog|article|articles|post|posts|news)\b", re.I), re.compile(r"blog|news|article|journal|post", re.I)),
+    (re.compile(r"\b(process|how long|timeline|steps|start|onboard)\b", re.I), re.compile(r"process|how|faq", re.I)),
+    (re.compile(r"\b(contact|call|phone|email|reach|book|appointment|meeting|hours|located|location|address)\b", re.I), re.compile(r"contact|book|about|location", re.I)),
+]
 
 
-def select_knowledge(pages: List[Page], query: str, budget: int = 9000) -> str:
+def intent_pages(pages: List[Page], query: str) -> set:
+    hit = set()
+    for q, pat in INTENTS:
+        if q.search(query):
+            hit |= {i for i, p in enumerate(pages) if pat.search(urlparse(p.url).path or "") or pat.search(p.title or "")}
+    return hit
+
+
+def select_knowledge(pages: List[Page], query: str, budget: int = 12000) -> str:
     terms = {w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 2 and w not in STOP}
+    boost = intent_pages(pages, query)
     chunks = []
     for pi, p in enumerate(pages):
-        for ci in range(0, len(p.text), 800):
-            c = p.text[ci:ci + 800]
-            score = sum(c.lower().count(t) for t in terms) + (3 if pi == 0 and ci == 0 else 0)
+        for ci in range(0, len(p.text), 900):
+            c = p.text[ci:ci + 900]
+            score = sum(c.lower().count(t) for t in terms) + (3 if pi == 0 and ci == 0 else 0) + (8 if pi in boost else 0) + (6 if pi in boost and ci == 0 else 0)
             chunks.append((score, pi, ci, p, c))
     chunks.sort(key=lambda x: (-x[0], x[1], x[2]))
     out, used = [], 0
     for _, _, _, p, c in chunks:
         if used + len(c) > budget:
             break
-        out.append(f"[{p.title or p.url}] {c}")
+        out.append(f"[{p.title or p.url} | {p.url}] {c}")
         used += len(c)
     return "\n".join(out)
+
+
+def site_map(pages: List[Page]) -> str:
+    return "\n".join(f"{i + 1}. {p.title or urlparse(p.url).path} | {p.url}" for i, p in enumerate(pages[:MAX_PAGES])) or "(none)"
 
 
 def contacts(pages: List[Page], faqs: List[Faq]) -> str:
@@ -227,15 +285,22 @@ TONE_HINT = {"Friendly": "warm and friendly, plain words", "Professional": "poli
 def build_prompts(name, company, tone, pages, faqs, history, message, capture_leads=True):
     system = f"""You are {name}, the assistant for {company}. You chat with visitors on {company}'s website.
 Rules:
-- Answer ONLY from the KNOWLEDGE and FAQ sections. If the answer is not there, say plainly that you're not sure and offer the contact details. Never guess, never invent names, prices, dates, policies or facts.
+- Answer from the KNOWLEDGE, FAQ and SITE PAGES sections only. When they contain the answer, give it directly and confidently, with no disclaimer, and add the link of the page it came from (copy the URL exactly from SITE PAGES).
+- When they don't contain the answer, say so once in one short sentence, then point to the most relevant page link or the contact details. Never invent names, prices, dates, policies or facts.
+- Never say you don't have or can't see something and then state it anyway. Either you have it and you say it, or you don't and you point to where to find it.
+- A price for one service is not a price for another (for example a wedding website price is not a business website price). Say which service a price is for.
+- For "latest", "newest" or "recent" work: use dates on the pages if there are any. Otherwise name the project the site features first (SITE PAGES are in the order the site links them) and link its page, without claiming it is the newest.
 - If asked who you are, say "I'm {name}, the assistant for {company}." Do not mention AI, bots, models or language models unless the visitor asks directly whether you are an AI; then say briefly that you're an automated assistant for {company}.
-- Tone: {TONE_HINT.get(tone, 'friendly')}. Keep replies under 80 words. No emoji, no markdown headings.
+- Tone: {TONE_HINT.get(tone, 'friendly')}. Keep replies under 90 words. No emoji, no markdown headings, no code.
 - {NO_DASH_RULE}
 {"- Only when the visitor clearly says they want to book, buy, order, get a quote or visit (not after ordinary questions), and hasn't yet given both, ask for their name and email so the team can follow up." if capture_leads else ""}
-- Reply with a single JSON object only: {{"reply": "...", "lead": null}} or, only when the visitor has given BOTH their name and email in this conversation, {{"reply": "...", "lead": {{"name": "...", "email": "..."}}}}."""
+- Output exactly one JSON object and nothing else, before or after it: {{"reply": "...", "lead": null}} or, only when the visitor has given BOTH their name and email in this conversation, {{"reply": "...", "lead": {{"name": "...", "email": "..."}}}}."""
     faq_txt = "\n".join(f"Q: {f.question}\nA: {f.answer}" for f in faqs) or "(none)"
     hist = "\n".join(f"{'Visitor' if t.role == 'visitor' else name}: {t.text}" for t in history[-10:])
-    prompt = f"""KNOWLEDGE (from {company}'s website):
+    prompt = f"""SITE PAGES (in the order the site links them):
+{site_map(pages)}
+
+KNOWLEDGE (from {company}'s website):
 {select_knowledge(pages, message + ' ' + ' '.join(t.text for t in history[-2:])) or '(none)'}
 
 FAQ:
@@ -250,44 +315,103 @@ Visitor: {message}"""
     return system, prompt
 
 
-async def answer(model_label: str, system: str, prompt: str, visitor_text: str, avoid: Optional[list] = None, _retry: bool = True) -> dict:
+DENY = re.compile(r"\b(?:i\s+(?:don't|do not|can't|cannot|couldn't)\s+(?:have|see|find)\s+(?:the\s+|any\s+|their\s+|specific\s+|[\w']+'s\s+)?(?:\w+\s+)?(?:pricing|prices?|rates|costs?|information|info|details)|"
+                  r"in front of me|won't guess|not going to guess|(?:the )?(?:site|website|page) (?:doesn't|does not) (?:say|list|show|mention))", re.I)
+FACT = re.compile(r"\$\s?\d|\b\d[\d,.]*\s?(?:dollars|usd)\b|\bstarts? (?:at|from)\b|\bfrom \$", re.I)
+SENT = re.compile(r"(?<=[.!?])\s+")
+
+
+def contradicts(reply: str) -> bool:
+    return bool(DENY.search(reply) and FACT.search(reply))
+
+
+def resolve_contradiction(reply: str, knowledge: str) -> Optional[str]:
+    """Keep stated facts only when every amount appears in the knowledge; otherwise keep only the 'not on the site' part."""
+    amounts = re.findall(r"\$\s?[\d,]+(?:\.\d+)?", reply)
+    norm = lambda s: re.sub(r"[\s,]", "", s)  # noqa: E731
+    grounded = all(norm(a) in norm(knowledge) for a in amounts)
+    parts = [s for s in SENT.split(reply) if s.strip()]
+    keep = [s for s in parts if not DENY.search(s)] if grounded else [s for s in parts if not FACT.search(s)]
+    out = " ".join(keep).strip()
+    return out if len(out) > 15 and not contradicts(out) else None
+
+
+def fallback_line(company: str, contact: str) -> str:
+    where = contact if contact and not contact.startswith("none") else "the contact page on this site"
+    return f"Sorry, I couldn't answer that just now. You can reach {company} at {where}."
+
+
+async def _ask(model_label: str, system: str, prompt: str, timeout: float) -> str:
     provider, model_id = MODELS.get(model_label, MODELS["Claude Sonnet 5.5"])
     chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"bot-{uuid.uuid4()}", system_message=f"{system}\n{US_RULE}").with_model(provider, model_id)
     try:
-        raw = await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=25)
+        return us_spelling(str(await asyncio.wait_for(chat.send_message(UserMessage(text=prompt)), timeout=timeout)).strip())
     except Exception as e:
         from events import note
         await note("ai_fail", where="chatbot", model=model_label, error=type(e).__name__)
-        if isinstance(e, asyncio.TimeoutError):
-            raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
         raise
-    raw = us_spelling(str(raw).strip())
-    reply, lead = raw, None
-    try:
-        s, e = raw.find("{"), raw.rfind("}")
-        data = json.loads(raw[s:e + 1])
-        reply = str(data.get("reply") or "").strip() or raw
-        lead = data.get("lead") if isinstance(data.get("lead"), dict) else None
-    except (ValueError, json.JSONDecodeError):
-        pass
-    if lead:
-        email = str(lead.get("email", "")).strip().lower()
-        if not email or email not in visitor_text.lower():
-            lead = None
-        else:
-            lead = {"name": str(lead.get("name", "")).strip()[:120], "email": email[:254]}
-    words = [a.strip() for a in (avoid or []) if a.strip()]
+
+
+def _check(raw: str, words: list) -> tuple:
+    """(reply, lead, problem). The reply is only ever the 'reply' field of the first valid JSON object."""
+    data = first_json(raw)
+    if data is None and raw.strip() and "{" not in raw and not leaked(raw):
+        return re.sub(r"^\s*[-*]\s+", "", raw.strip(), flags=re.M), None, ("contradiction" if contradicts(raw) else None)
+    reply = str((data or {}).get("reply") or "").strip()
+    if not reply or leaked(reply):
+        return "", None, "format"
+    lead = data.get("lead") if isinstance(data.get("lead"), dict) else None
     hits = [w for w in words if re.search(rf"\b{re.escape(w.lower())}", reply.lower())]
     if hits:
-        from tools import scrub_words
-        if _retry:
-            try:
-                again = await answer(model_label, system, f"{prompt}\n\nNever use these words or phrases: {', '.join(hits)}.", visitor_text, words, _retry=False)
-                return {"reply": again["reply"], "lead": lead or again["lead"]}
-            except HTTPException:
-                pass
-        reply = scrub_words(reply, words)
-    return {"reply": undash(reply), "lead": lead}
+        return reply, lead, f"avoid:{', '.join(hits)}"
+    if contradicts(reply):
+        return reply, lead, "contradiction"
+    return reply, lead, None
+
+
+FIX = {"format": "Your previous output was not usable. Output exactly one JSON object with a \"reply\" field and nothing else, no code fences, no notes.",
+       "contradiction": "Your previous reply said the information was missing and then stated it anyway. Do one or the other: if the KNOWLEDGE has it, state it with the page link and no disclaimer; if not, say so once and point to the page or contact."}
+
+
+async def answer(model_label: str, system: str, prompt: str, visitor_text: str, avoid: Optional[list] = None, company: str = "", contact: str = "",
+                 knowledge: str = "") -> dict:
+    """One visitor turn. At most one internal retry; attempts are never joined. Returns reply, lead, attempts and whether it is a fallback."""
+    words = [a.strip() for a in (avoid or []) if a.strip()]
+    try:
+        raw = await _ask(model_label, system, prompt, 25)
+    except asyncio.TimeoutError:
+        raise HTTPException(503, "The assistant is slow to respond right now. Try again in a moment")
+    reply, lead, problem = _check(raw, words)
+    attempts, fallback = 1, False
+    if problem:
+        why = FIX.get(problem) or f"Never use these words or phrases: {problem.split(':', 1)[1]}."
+        try:
+            raw2 = await _ask(model_label, system, f"{prompt}\n\n{why}", 20)
+            attempts = 2
+            r2, l2, p2 = _check(raw2, words)
+            if p2 != "format":
+                reply, lead, problem = r2, l2 or lead, p2
+        except Exception:
+            attempts = 2
+        if problem == "format":
+            reply, lead, fallback = fallback_line(company or "the team", contact), None, True
+        elif problem == "contradiction":
+            fixed = resolve_contradiction(reply, knowledge)
+            reply, fallback = (fixed, False) if fixed else (fallback_line(company or "the team", contact), True)
+        elif problem and problem.startswith("avoid"):
+            from tools import scrub_words
+            reply = scrub_words(reply, words)
+    if lead:
+        email = str(lead.get("email", "")).strip().lower()
+        lead = {"name": str(lead.get("name", "")).strip()[:120], "email": email[:254]} if email and email in visitor_text.lower() else None
+    return {"reply": undash(reply), "lead": lead, "attempts": attempts, "fallback": fallback}
+
+
+async def bot_answer(bot_name: str, company: str, tone: str, pages: List[Page], faqs: List[Faq], history: List[Turn], message: str, model: str,
+                     visitor_text: str, avoid: Optional[list] = None, capture_leads: bool = True) -> dict:
+    system, prompt = build_prompts(bot_name, company, tone, pages, faqs, history, message, capture_leads)
+    knowledge = " ".join([p.text for p in pages] + [f.answer for f in faqs])
+    return await answer(model, system, prompt, visitor_text, avoid, company=company, contact=contacts(pages, faqs), knowledge=knowledge)
 
 
 # ---------- builder (portal) ----------
@@ -319,7 +443,8 @@ async def get_bot(client_id: str) -> Bot:
 def bot_out(bot: Bot, user_doc: dict) -> BotOut:
     return BotOut(public_id=bot.public_id, name=bot.name, greeting=bot.greeting, accent=bot.accent, tone=bot.tone,
                   model=user_doc.get("tools_model") or "Claude Sonnet 5.5", site_url=bot.site_url, pages_read=len(bot.pages),
-                  pages=[PageOut(url=p.url, title=p.title, chars=len(p.text)) for p in bot.pages], domains=bot.domains)
+                  pages=[PageOut(url=p.url, title=p.title, chars=len(p.text)) for p in bot.pages], domains=bot.domains,
+                  crawled_at=bot.crawled_at, crawl_error=bot.crawl_error)
 
 
 async def faqs_for(client_id: str) -> List[Faq]:
@@ -369,8 +494,46 @@ async def crawl_site(body: CrawlIn, doc: dict = Depends(active_client)):
     pages = await crawl(body.url)
     if not pages:
         raise HTTPException(422, CRAWL_FAIL)
-    await db.bots.update_one({"client_id": doc["_id"]}, {"$set": {"site_url": normalize_url(body.url), "pages": [p.model_dump() for p in pages], "updated_at": now_iso()}})
+    now = now_iso()
+    await db.bots.update_one({"client_id": doc["_id"]}, {"$set": {"site_url": normalize_url(body.url), "pages": [p.model_dump() for p in pages],
+                                                                  "crawled_at": now, "crawl_error": None, "crawl_attempt_at": now, "updated_at": now}})
     return await builder_state(doc, f"Read {len(pages)} page{'s' if len(pages) != 1 else ''}.")
+
+
+async def recrawl_due(limit: int = 5) -> int:
+    """Daily refresh. Keeps the pages it had when a refresh fails; never touches transcripts or usage."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    n = 0
+    async for b in db.bots.find({"site_url": {"$nin": [None, ""]}, "$or": [{"crawl_attempt_at": {"$exists": False}}, {"crawl_attempt_at": {"$lt": cutoff}}]},
+                                {"client_id": 1, "site_url": 1}).limit(limit):
+        user = await db.users.find_one({"_id": b["client_id"]})
+        now = now_iso()
+        if not user or not limits_for(user)[0] or user.get("suspended"):
+            await db.bots.update_one({"_id": b["_id"]}, {"$set": {"crawl_attempt_at": now}})
+            continue
+        try:
+            pages = await crawl(b["site_url"])
+        except Exception:
+            logger.exception("Chatbot refresh failed")
+            pages = []
+        upd = {"crawl_attempt_at": now}
+        if pages:
+            upd |= {"pages": [p.model_dump() for p in pages], "crawled_at": now, "crawl_error": None}
+        else:
+            upd["crawl_error"] = "We couldn't read your site on the last daily refresh. The chatbot keeps using the pages it read before."
+        await db.bots.update_one({"_id": b["_id"]}, {"$set": upd})
+        n += 1
+    return n
+
+
+async def chatbot_loop():
+    await asyncio.sleep(120)
+    while True:
+        try:
+            await recrawl_due()
+        except Exception:
+            logger.exception("Chatbot refresh loop error")
+        await asyncio.sleep(1800)
 
 
 @router.post("/faqs", response_model=Faq, response_model_by_alias=False, status_code=201)
@@ -432,10 +595,9 @@ async def remove_domain(domain: str, user: User = Depends(require_client)):
 @router.post("/preview")
 async def preview(body: ChatIn, doc: dict = Depends(active_client)):
     bot = await get_bot(doc["_id"])
-    system, prompt = build_prompts(bot.name, doc.get("company") or doc.get("name") or "this business", bot.tone, bot.pages,
-                                   await faqs_for(doc["_id"]), body.history, body.message)
     t0 = time.monotonic()
-    out = await answer(doc.get("tools_model") or "Claude Sonnet 5.5", system, prompt, body.message, (doc.get("brand_voice") or {}).get("avoid"))
+    out = await bot_answer(bot.name, doc.get("company") or doc.get("name") or "this business", bot.tone, bot.pages, await faqs_for(doc["_id"]),
+                           body.history, body.message, doc.get("tools_model") or "Claude Sonnet 5.5", body.message, (doc.get("brand_voice") or {}).get("avoid"))
     return {"reply": out["reply"], "model": doc.get("tools_model") or "Claude Sonnet 5.5", "seconds": round(time.monotonic() - t0, 2)}
 
 
@@ -554,20 +716,24 @@ async def widget_chat(public_id: str, request: Request):
     if not convo:
         if resting:
             raise HTTPException(429, RESTING)
-        now = now_iso()
-        res = await db.conversations.insert_one({"client_id": bot.client_id, "bot_id": bot.id, "visitor_id": visitor, "origin": host,
-                                                 "month": current_month(), "messages": [], "lead_captured": False, "created_at": now, "updated_at": now})
-        convo = await db.conversations.find_one({"_id": res.inserted_id})
+        convo = {"_id": None, "messages": [], "lead_captured": False, "counted": False}
     if len(convo["messages"]) >= CONVO_MAX_MESSAGES:
         raise HTTPException(429, RESTING)
     history = [Turn(role=m["role"], text=m["text"]) for m in convo["messages"]]
     company = user.get("company") or user.get("name") or "this business"
-    system, prompt = build_prompts(bot.name, company, bot.tone, bot.pages, await faqs_for(bot.client_id), history, message)
     visitor_text = " ".join([t.text for t in history if t.role == "visitor"] + [message])
-    out = await answer(user.get("tools_model") or "Claude Sonnet 5.5", system, prompt, visitor_text, (user.get("brand_voice") or {}).get("avoid"))
+    out = await bot_answer(bot.name, company, bot.tone, bot.pages, await faqs_for(bot.client_id), history, message,
+                           user.get("tools_model") or "Claude Sonnet 5.5", visitor_text, (user.get("brand_voice") or {}).get("avoid"))
     now = now_iso()
-    upd = {"$push": {"messages": {"$each": [{"role": "visitor", "text": message, "at": now}, {"role": "bot", "text": out["reply"], "at": now}]}},
+    bot_msg = {"role": "bot", "text": out["reply"], "at": now, "attempts": out["attempts"]} | ({"fallback": True} if out["fallback"] else {})
+    upd = {"$push": {"messages": {"$each": [{"role": "visitor", "text": message, "at": now}, bot_msg]}},
            "$set": {"updated_at": now}}
+    if not out["fallback"] and convo.get("counted") is False:
+        upd["$set"]["counted"] = True
+    if convo["_id"] is None:
+        res = await db.conversations.insert_one({"client_id": bot.client_id, "bot_id": bot.id, "visitor_id": visitor, "origin": host, "month": current_month(),
+                                                 "messages": [], "lead_captured": False, "counted": False, "created_at": now, "updated_at": now})
+        convo["_id"] = res.inserted_id
     if out["lead"] and not convo.get("lead_captured"):
         await db.bot_leads.insert_one({"client_id": bot.client_id, "conversation_id": str(convo["_id"]), "name": out["lead"]["name"],
                                        "email": out["lead"]["email"], "origin": host, "created_at": now})
@@ -637,12 +803,14 @@ async def demo_chat(demo_id: str, body: DemoChatIn):
         raise HTTPException(429, DEMO_SPENT)
     pages = [Page(**p) for p in d["pages"]]
     history = [Turn(**t) for t in d.get("history", [])]
-    system, prompt = build_prompts("Robin", d["company"], "Friendly", pages, [], history, body.message.strip(), capture_leads=False)
     try:
-        out = await answer("Claude Sonnet 5.5", system, prompt, "")
-    except HTTPException:
+        out = await bot_answer("Robin", d["company"], "Friendly", pages, [], history, body.message.strip(), "Claude Sonnet 5.5", "", capture_leads=False)
+    except Exception:
         await db.demo_bots.update_one({"_id": demo_id}, {"$inc": {"messages_used": -1}})
         raise
+    if out["fallback"]:
+        await db.demo_bots.update_one({"_id": demo_id}, {"$inc": {"messages_used": -1}})
+        d["messages_used"] -= 1
     await db.demo_bots.update_one({"_id": demo_id}, {"$push": {"history": {"$each": [{"role": "visitor", "text": body.message.strip()}, {"role": "bot", "text": out["reply"]}]}}})
     return {"reply": out["reply"], "messages_left": DEMO_MAX_MESSAGES - d["messages_used"] - 1}
 
@@ -650,6 +818,7 @@ async def demo_chat(demo_id: str, body: DemoChatIn):
 async def ensure_chatbot_indexes():
     await db.bots.create_index("public_id", unique=True)
     await db.bots.create_index("client_id", unique=True)
+    await db.bots.create_index("crawl_attempt_at")
     await db.faqs.create_index("client_id")
     await db.conversations.create_index([("client_id", 1), ("month", 1)])
     await db.bot_leads.create_index("client_id")

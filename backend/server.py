@@ -35,7 +35,7 @@ from setup_requests import admin as setup_admin, mine as setup_mine, ensure_setu
 from admin import router as admin_router
 from billing import router as billing_router, public as billing_public, admin as billing_admin
 from sales import router as sales_router
-from chatbot import router as chatbot_router, widget as widget_router, demo as demo_router, ensure_chatbot_indexes
+from chatbot import router as chatbot_router, widget as widget_router, demo as demo_router, ensure_chatbot_indexes, chatbot_loop
 from tools import router as tools_router, ensure_tools_indexes
 from sequences import router as sequences_router, leads as seq_leads_router, public as seq_public, scheduler, ensure_sequence_indexes
 from seed import run_seeds, link_demo_audit
@@ -64,6 +64,7 @@ from pricing import router as pricing_router, pricing_loop
 from inbound import imap_loop, inbound_status, imap_configured, _poll_and_record
 from smtp_mailer import ensure_smtp_indexes, status as mailer_status
 from storage import init_storage
+from llm_json import parse_json
 
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
 
@@ -390,12 +391,7 @@ Rules for opportunities: choose which task_keys are worth automating and rank th
 
 
 def _extract_json(text: str) -> dict:
-    text = text.strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("no JSON in model output")
-    return json.loads(text[start:end + 1])
+    return parse_json(text)
 
 
 def scrub(text: Any) -> str:
@@ -891,6 +887,7 @@ async def on_startup():
     asyncio.create_task(appt_sync_loop())
     asyncio.create_task(ops_loop())
     asyncio.create_task(triage_loop())
+    asyncio.create_task(chatbot_loop())
     asyncio.create_task(imap_loop())
     asyncio.create_task(trial_loop())
     asyncio.create_task(quote_loop())

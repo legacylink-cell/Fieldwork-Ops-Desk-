@@ -19,6 +19,7 @@ from doc_pdf import quote_pdf
 from mailer import MailError
 from models import User
 from tools import tool_client, llm, model_of, voiced_json, signoff_of, SELF_REF
+from llm_json import parse_json
 
 logger = logging.getLogger("fieldwork.quotes")
 router = APIRouter(prefix="/api/portal/quotes", tags=["quotes"])
@@ -223,7 +224,7 @@ Reply as: {{"lines": [{{"id": "<rate id>", "qty": <number>}}], "custom": [{{"des
     lines = []
     try:
         raw = await llm(model_of(doc), system, prompt)
-        data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        data = parse_json(raw)
         for it in data.get("lines", [])[:40]:
             r = by_id.get(str(it.get("id")))
             qty = float(it.get("qty") or 1)

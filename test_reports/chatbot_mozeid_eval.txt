@@ -1,0 +1,84 @@
+PAGES 25
+   https://mozeid.com | Dallas Web Design + Business Systems | Mo Studio
+   https://mozeid.com/process | Our Process · See It Live Before You Sign | Mo Studio
+   https://mozeid.com/solutions | Solutions · Custom Business Systems | Mo Studio
+   https://mozeid.com/roadmap | Apps Are Live | Mo Studio
+   https://mozeid.com/operations | Operations Automation · Fieldwork | Mo Studio
+   https://mozeid.com/audit | Free Website Diagnosis | Mo Studio
+   https://mozeid.com/pricing | Pricing | Mo Studio
+   https://mozeid.com/work/the-vault-barber | The Vault Barber Co., Case Study | Mo Studio
+   https://mozeid.com/work/bright-at-home | Bright at Home Cleaning, Case Study | Mo Studio
+   https://mozeid.com/work/us-gold | U.S. Gold Gymnastics, Case Study | Mo Studio
+   https://mozeid.com/work/bill-farr | Bill Farr Photography, Case Study | Mo Studio
+   https://mozeid.com/faq | FAQs | Mo Studio
+   https://mozeid.com/weddings | Digital Wedding Invitations & Wedding Websites | Mo Studio
+   https://mozeid.com/careers | Careers | Mo Studio
+   https://mozeid.com/dfw | Web Design in Dallas-Fort Worth, TX | Mo Studio
+   https://mozeid.com/web-design-dallas | Web Design in Dallas, TX | Mo Studio
+   https://mozeid.com/web-design-fort-worth | Web Design in Fort Worth, TX | Mo Studio
+   https://mozeid.com/web-design-plano | Web Design in Plano, TX | Mo Studio
+   https://mozeid.com/web-design-frisco | Web Design in Frisco, TX | Mo Studio
+   https://mozeid.com/home-services-web-design | Home Services Web Design, DFW | Mo Studio
+   https://mozeid.com/restaurant-web-design-dfw | Restaurant Web Design, DFW | Mo Studio
+   https://mozeid.com/consultant-web-design-dfw | Consultant Web Design, DFW | Mo Studio
+   https://mozeid.com/terms | Terms & Conditions | Mo Studio
+   https://mozeid.com/privacy | Privacy | Mo Studio
+   https://mozeid.com/quiz | The Blueprint Quiz | Mo Studio
+
+Q: how much do you charge for a website?
+A: Mo Studio prices by outcome, with care included in every tier. Get Found starts at $2,500 plus $149/mo care, Get Booked at $4,500 plus $299/mo, and Run on Autopilot at $8,500 plus $599/mo. The first 12 months of care are paid at signing. You also see a live demo on your domain before you pay anything. Full details are here: https://mozeid.com/pricing
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: what is your latest project you did?
+A: The project our site features first is The Vault Barber Co., a two-location barbershop in Argyle and Lantana, TX. We rebuilt its site from a cluttered funnel page with 29 competing headlines into a clear page for each shop. I can't say which project is the newest, since several are marked 2026. You can see it here: https://mozeid.com/work/the-vault-barber
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Do you build wedding websites and how much are they?
+A: Yes, we do. Mo Studio builds private, custom wedding websites that are mobile-first and RSVP-ready, starting from $499 (that price is for wedding websites only). You get a first draft in 7 days and only go ahead if you love it. You can see a real live example and the tiers here: https://mozeid.com/weddings
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: What services do you offer?
+A: I'm Robin, the assistant for Mo Studio. We design websites for Dallas-Fort Worth businesses (including home services, restaurants and consultants), build custom business systems like CRMs, client portals, dashboards and booking tools, and offer workflow automation through our sister studio Fieldwork. We also do digital wedding invitations and wedding websites. Details on custom systems: https://mozeid.com/solutions. For pricing, see https://mozeid.com/pricing. What are you looking to build?
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: How long does a website take?
+A: A typical Get Booked build takes about six weeks from first call to launch. That includes a free live demo in 5 business days, then a fixed-price build phase of 3-4 weeks. Get Found takes about 2-3 weeks total, and Run on Autopilot about 7-8 weeks. Details are here: https://mozeid.com/process
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Can I see a demo before I pay?
+A: Yes, that's how every Mo Studio project starts. After a free 20-minute call, you get a real, hosted, clickable demo of your homepage within 5 business days. You only sign and pay if it's the site you want, and if it's not, you walk away owing nothing. Details are here: https://mozeid.com/process
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Do you work with businesses outside Dallas?
+A: Yes, Mo Studio works beyond the city of Dallas itself. Past projects include shops in Argyle and Lantana and a gym in Roanoke, plus a cleaning company serving the whole Metroplex. I don't have anything on the site about clients outside the DFW area, so for that, email design@mozeid.com or see https://mozeid.com/dfw.
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Do you have a blog?
+A: I don't see a blog listed on the Mo Studio site. For a look at the studio's work, the case studies are the best place to start, like The Vault Barber Co. at https://mozeid.com/work/the-vault-barber. If you're asking about adding a blog to your own site, Mo can talk that through on a call. You can reach the team at design@mozeid.com or (908) 300-7491.
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Can you make my website into an iPhone app?
+A: Yes, that's live now. Mo Studio can turn the site it built for you into a native iPhone app on the App Store, with a home-screen icon and push notifications. Web clients save 10% on the conversion, and the price is quoted on a short call since scope decides it. Android is coming soon. Details: https://mozeid.com/roadmap
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: What's your refund policy?
+A: Project fees are paid 100% upfront, and work starts once payment is received. Payments are non-refundable once work has begun, even if you later cancel or reduce scope. Care plans are billed as a 12-month term upfront, with no partial-month refunds afterward. That's why you see a live demo of your site before you sign or pay anything. Full details are here: https://mozeid.com/terms
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Who is the founder?
+A: The founder is Mo, who started Mo Studio and has been building websites since 2016. Mo runs every project personally, from the first conversation through launch and beyond, so you deal with the person building your site, not an account manager. Mo also ran operations for a private firm before this and writes the production code. You can read more at https://mozeid.com
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Show me some of your past work
+A: Happy to! Here are a few recent projects: The Vault Barber Co., a two-location barbershop rebuilt from a cluttered funnel page (https://mozeid.com/work/the-vault-barber). Bright at Home Cleaning, a DFW cleaning company rebuilt to bring in Google leads (https://mozeid.com/work/bright-at-home). U.S. Gold Gymnastics, a Roanoke gym with a new site and owner dashboard (https://mozeid.com/work/us-gold). Bill Farr Photography, a cinematic gallery site (https://mozeid.com/work/bill-farr). Want details on any of them?
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: How do I book a call?
+A: You can book a free 20-minute diagnostic call using the "Book Call" button at the top of any page on https://mozeid.com. You can also call (908) 300-7491 or email design@mozeid.com. If it's a fit, the next step is a live demo on your domain before you pay anything. If you'd like, share your name and email and the team can follow up to set a time.
+   attempts=1 fallback=False contradiction=False leak=False
+
+Q: Do you offer hosting and what does it cost per month?
+A: Yes, hosting is handled as part of the monthly care that comes with every website build, along with security, backups and updates. Care is $149/mo with Get Found, $299/mo with Get Booked, and $599/mo with Run on Autopilot. The first 12 months are paid at signing, then it continues month to month at the same rate. Details are here: https://mozeid.com/pricing
+
+For custom business systems, monitoring and patching is $249/mo (https://mozeid.com/solutions).
+   attempts=1 fallback=False contradiction=False leak=False

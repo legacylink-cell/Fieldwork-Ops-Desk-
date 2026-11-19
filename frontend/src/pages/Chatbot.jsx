@@ -27,27 +27,37 @@ const NoPlan = () => {
   );
 };
 
+const ago = (s) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
 const Knowledge = ({ s, setS }) => {
   const [url, setUrl] = useState(s.bot.site_url || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
-  const go = async (e) => {
-    e.preventDefault(); setBusy(true); setErr(""); setMsg("");
-    try { const { data } = await http.post("/portal/chatbot/crawl", { url }); setS(data); setMsg(data.message); }
+  const read = async (target) => {
+    setBusy(true); setErr(""); setMsg("");
+    try { const { data } = await http.post("/portal/chatbot/crawl", { url: target }, { timeout: 90000 }); setS(data); setMsg(data.message); }
     catch (ex) { setErr(errText(ex)); } finally { setBusy(false); }
   };
+  const go = (e) => { e.preventDefault(); read(url); };
   return (
     <Block n="01" title="Knowledge" testid="chatbot-knowledge">
       <form onSubmit={go} className="flex flex-col sm:flex-row gap-3 sm:items-end">
         <div className="flex-1"><label htmlFor="kb-url" className="label">Your website</label>
           <input id="kb-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" className="field !text-base" data-testid="chatbot-url-input" /></div>
-        <button disabled={busy || !url.trim()} className="btn-ink" data-testid="chatbot-crawl-button">{busy ? "Reading up to 15 pages…" : "Read my site"}</button>
+        <button disabled={busy || !url.trim()} className="btn-ink" data-testid="chatbot-crawl-button">{busy ? "Reading up to 30 pages…" : "Read my site"}</button>
       </form>
+      {s.bot.site_url && <button type="button" onClick={() => read(s.bot.site_url)} disabled={busy} className="btn-line mt-3" data-testid="chatbot-refresh-button">Refresh from my site</button>}
       {err && <p className="err" data-testid="chatbot-crawl-error">{err}</p>}
       {msg && <p className="mt-3 text-sm" data-testid="chatbot-crawl-result">{msg}</p>}
-      <p className="mt-4 font-mono text-xs text-ink-2" data-testid="chatbot-pages-read">{s.bot.pages_read} page{s.bot.pages_read === 1 ? "" : "s"} in the bot's knowledge</p>
-      {s.bot.pages.length > 0 && <ul className="mt-2 text-sm text-ink-2 max-h-40 overflow-y-auto">{s.bot.pages.map((p) => <li key={p.url} className="truncate">{p.title || p.url}</li>)}</ul>}
+      {s.bot.crawl_error && !err && !msg && <p className="mt-3 text-sm text-vermilion" data-testid="chatbot-refresh-error">{s.bot.crawl_error}</p>}
+      <p className="mt-4 font-mono text-xs text-ink-2" data-testid="chatbot-pages-read">
+        {s.bot.pages_read} page{s.bot.pages_read === 1 ? "" : "s"} in the bot's knowledge{s.bot.crawled_at ? `, last read ${ago(s.bot.crawled_at)}` : ""}. We re-read your site every day.</p>
+      {s.bot.pages.length > 0 && <ul className="mt-2 text-sm max-h-56 overflow-y-auto border-t border-rule" data-testid="chatbot-pages-list">{s.bot.pages.map((p) => (
+        <li key={p.url} className="py-1.5 border-b border-rule min-w-0">
+          <a href={p.url} target="_blank" rel="noreferrer" className="block truncate hover:underline underline-offset-4">{p.title || p.url}</a>
+          <span className="block truncate font-mono text-[11px] text-ink-2">{p.url}</span>
+        </li>))}</ul>}
     </Block>
   );
 };

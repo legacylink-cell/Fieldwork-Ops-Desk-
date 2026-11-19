@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the chatbot hardening fix (robust JSON, crawl plus refresh, contradiction check, usage counting). Results: unit tests 8/8 pass. A new live widget suite passes 7/7: 5 varied questions, a 2-turn conversation and an origin 403 check. Every live reply was clean, with no '{', no code fence, no 'Correction' and no em/en dashes. Conversations were stored with counted True, attempts=1, and one count per conversation. The mozeid.com eval crawled 25 real pages. All 14 replies were clean and linked real pages, with no contradiction. The pricing answer gave the business tiers from /pricing ($2,500/$4,500/$8,500), not the wedding price. The wedding answer gave $499 and said it was for wedding websites only. The phase3 regression passes (29 passed, 1 skipped). Email and review drafts are clean (run on Northside, because Halden does not have those tools active). Portal Knowledge block: the Refresh button works, the pages list shows titles and URLs, and a failed refresh on Northside shows the 'We couldn't read that site' error and keeps its 2 pages. 'Read my site' with https://mozeid.com read 25 pages and showed 'last read Nov 19, 8:22 PM. We re-read your site every day.' Refresh then worked too. After that I restored the Northside bot doc exactly (byte-identical to the backup). I found a few edge-case weaknesses in the contradiction and leak heuristics.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "chatbot.contradicts / resolve_contradiction", "issue": "False positive. A legitimate one-sentence reply that combines an unrelated 'not available' with a price is flagged as a contradiction, for example 'Saturday slots are not available, but a hygiene clean is $85.' The single sentence holds both the DENY and FACT matches, so resolve_contradiction returns None and the visitor gets the fallback line (uncounted) instead of a correct answer. A related case: 'I'm not sure about implants. Cleanings start at $85.' is legitimate but loses its first sentence. DENY patterns like 'not available' or 'not sure' are too broad."},
+      {"endpoint": "llm_json.leaked", "issue": "The phrases 'json object', 'valid json' and 'required format' anywhere in a reply count as a leak. A legitimate reply, for example a software business answering 'we accept files in JSON object format', will always fall back."},
+      {"endpoint": "tools.voiced_json", "issue": "When attempt 1 parses but leaks, and attempt 2 also leaks or doesn't parse, the leaked attempt-1 object is returned with only the code fences stripped. A 'Correction: ...' sentence inside a field would still reach the user. Consider raising 503 FAILED, or using a safe fallback, when the final object still leaks."},
+      {"endpoint": "POST /api/widget/{id}/chat", "issue": "The conversation is inserted before the model call. If the model times out (503) or raises, an empty conversation row (counted False, 0 messages) is left behind and appears in /portal/chatbot/stats conversations. It doesn't count toward usage."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/portal/chatbot Knowledge (Northside)", "issues": ["After a failed manual refresh, two red errors stack: 'We couldn't read that site. Add your FAQs below instead' and the stale daily-refresh crawl_error. A failed manual refresh does not update crawl_error and does not set crawl_attempt_at.", "Northside's seed has crawled_at=None, so chatbot-pages-read never shows 'last read <time>' for that demo account. It only shows after a successful read."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_chatbot_hardening.py", "/app/backend/tests/test_chatbot_widget_live.py", "/app/backend/tests/test_phase3_chatbot_billing.py", "/app/backend/tests/tscheck_bot_backup.py"],
+  "action_items": [
+    "Narrow the contradiction check. Only flag when the denial and the stated fact refer to the same subject, or only when they are in separate sentences. Or, when the single sentence's amount is in the knowledge, keep the reply instead of falling back.",
+    "Make leaked() less eager about the phrases 'json object' and 'valid json', or apply those phrases only together with a '{' or a 'Correction:' prefix.",
+    "voiced_json: do not return a still-leaked object after the retry. Raise FAILED or strip the leaked sentences.",
+    "Optional: create the widget conversation only after a successful answer, or delete it on exception. When a manual refresh fails, consider clearing or replacing the stale daily-refresh error."
+  ],
+  "critical_code_review_comments": [
+    "chatbot.py is 826 lines (over 700). Consider splitting crawl, answer and widget into separate modules.",
+    "crawl() dedupes by URL only. On SPA sites with a catch-all route (mozeid.com returns the homepage for /blog, /work and any other path), any linked unknown path would add a duplicate copy of the homepage text. It didn't happen on mozeid because the sitemap and links are clean. Consider deduping by a content hash.",
+    "The answer() flow is correct: only the first JSON object's reply is used, there is one retry, a fallback, attempts are never concatenated, and attempts and fallback are recorded per bot message."
+  ],
+  "updated_files": ["/app/backend/tests/test_chatbot_widget_live.py (new)", "/app/backend/tests/tscheck_bot_backup.py (new helper: backup/restore/show/convos/cleanup)"],
+  "success_rate": {"backend": "100% of the executed tests (8/8 unit, 7/7 live widget, 29/29 phase3, 14/14 mozeid eval clean). There are 4 minor heuristic edge cases from manual probes.", "frontend": "100% (Knowledge refresh, failure path, read mozeid, pages list, last read time)"},
+  "seed_data_creation": "None kept. tscheck-* conversations were deleted (0 left). 2 tool_history drafts on Northside were deleted by id. The Northside bot doc was backed up to /tmp/northside_bot_backup.json and restored after the mozeid read; it is verified identical.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Northside bot is bot_KORfz9Qwe9HQdw; its allowed domain is the preview host, so send Origin set to REACT_APP_BACKEND_URL. Halden has no email or review tools active (402), so use Northside for drafter regressions. Run live tests with: cd /app/backend && export REACT_APP_BACKEND_URL=... && python -m pytest tests/test_chatbot_widget_live.py -s. Before changing the bot's site_url, run python tests/tscheck_bot_backup.py backup, then restore afterwards."
+}
