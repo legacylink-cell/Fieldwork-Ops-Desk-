@@ -40,7 +40,7 @@ export const Thread = ({ m, tz }) => (
   <div className="mt-6" data-testid="triage-thread">
     <p className="kicker">Conversation</p>
     <ol className="mt-2 space-y-3">
-      <li className="border border-rule p-4 bg-sheet" data-testid="triage-thread-original">
+      {!m.outbound && <li className="border border-rule p-4 bg-sheet" data-testid="triage-thread-original">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border border-ink">Original email</span>
           <span className="text-sm break-all">{m.from_name ? `${m.from_name} · ` : ""}{m.from_email}</span>
@@ -48,7 +48,7 @@ export const Thread = ({ m, tz }) => (
         <p className="mt-1 font-mono text-[11px] text-ink-2">{at(m.received_at, tz)}</p>
         <Body text={m.body} testid="triage-view-body" />
         {m.attachments?.length > 0 && <p className="mt-2 text-xs text-ink-2">Attachments: {m.attachments.join(", ")}</p>}
-      </li>
+      </li>}
       {(m.thread || []).map((e, i) => (e.kind === "sent" ? <Sent key={e.id} e={e} tz={tz} i={i} /> : <Answer key={e.id} e={e} tz={tz} i={i} />))}
     </ol>
   </div>

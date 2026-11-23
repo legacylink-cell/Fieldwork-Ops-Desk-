@@ -1,0 +1,40 @@
+{
+  "summary": "Phase 32 Support Triage 'New email' tested on backend and UI. Backend: test_phase32_triage_compose.py passes 10/10. A new edge suite, test_phase32_compose_edges.py, passes 6/6. It covers: 51 recipients rejected with 422 on drafts and preview (50 accepted); a send or test with an empty or whitespace subject or body gets 422 'Add a subject and a body first.'; a list with only invalid addresses gets 422; 4 concurrent sends deliver exactly 1 capture per recipient; PUT after send returns 409; the tu_ unsubscribe link works without login, can be repeated, and a bogus token returns 404; an unsubscribed address shows 'unsubscribed' and is excluded from multi sends; the 'Hi there'/'Dear X'/'Hello there!' fallbacks leave no braces; contacts return 403 without CRM. Phase 31 regression passes 11/11. UI on a temporary capture client: every flow in the brief works at 1920px. Compose opens, '1 duplicate removed' shows, 'Not a valid email' shows, the CRM dialog works and has a HubSpot badge, Draft with AI returns {first_name} with Thanksgiving/Friday/9 AM and no dashes, the field chip inserts at the cursor, the preview picker shows each person's From, To, Subject and Body plus 'Hi there,', 'Sending to 4 people' shows, the test message reads 'Test sent to <owner>', the confirm reads 'Send this email to 4 people?', the result reads 'Sent to 4 of 4 people', 4 inbox rows have the Sent marker, the thread has no Original email block, and the Drafts tab lists a draft and restores it. Captured mail checked: each email is To only that person, From is the company <hello@...>, Reply-To is support+tag, List-Unsubscribe and One-Click are present, there is one 'Copy:' to the client, the test has a '[Test] ' prefix, and there is no BCC on multi sends. A client without CRM sees Add from CRM disabled with the correct text. At 390px, compose, preview and send work with scrollWidth equal to 390. Two spec issues were found: the unsubscribe page shows full Fieldwork branding, and the subject fallback produces 'for there'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "triage_compose.render (preview/send)", "issue": "Outside a greeting, {first_name}/{full_name} with no name becomes the literal word 'there'. Subject 'Holiday hours for {first_name}' was sent as 'Holiday hours for there' to the CRM contact with no first name (seen in the UI picker and in mail_capture). The 'there' fallback should apply only to greetings. Elsewhere, drop the field and tidy the extra words, or warn in the preview."},
+      {"endpoint": "_run_send copy note", "issue": "The client copy says 'each addressed by name' even when some recipients got 'Hi there'. Minor copy inaccuracy."},
+      {"endpoint": "tests/test_phase30_triage_iter42.py::test_isolation", "issue": "Restoring another client's message from Trash returns 402 (the other client has no tool), but the test expects 403/404. The test is stale. The earlier assertion in the same test already allows 402. This is not a Phase 32 regression."},
+      {"endpoint": "tests/test_phase30_triage_guided.py", "issue": "5 tests fail only when run in parallel with iter42 (-n 2), because both modules mutate shared Northside state. They pass when run serially with -n 0. This is test interference, not a product bug."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Unsubscribe page (/unsubscribe/:token)", "issue": "REQ-1990/JRN says the page must have no provider branding. It renders inside <Layout/> with the full Fieldwork header (nav, 'Start free trial', 'Free audit', phone) and the marketing footer ('Less retyping. More actual work.'). The content itself is correct: 'You're unsubscribed.' and 'You won't get any more of these emails from <business>.'", "selector": "[data-testid=unsubscribe-page]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Send confirm dialog at 390px", "issues": ["A screenshot taken right after opening showed the underlying preview text through the dialog. This is probably a capture during the fade-in animation. Worth a quick visual check."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_phase32_triage_compose.py", "/app/backend/tests/test_phase32_compose_edges.py", "/app/backend/tests/tscheck_p32_ui_client.py", "/app/test_reports/pytest/p32_edges.xml"],
+  "action_items": [
+    "Move the unsubscribe route outside the Layout in App.js, or give it a bare layout, so it shows no Fieldwork header, footer or CTAs (REQ-1990).",
+    "In render(), use the 'there' fallback only for greeting positions. Elsewhere (for example in subjects), drop the empty field and clean up the dangling 'for'.",
+    "Optional: fix the copy note 'each addressed by name' and update the stale 402 assertion in test_phase30_triage_iter42::test_isolation."
+  ],
+  "critical_code_review_comments": [
+    "asyncio.create_task(_run_send(...)) keeps no reference, so the task can in theory be garbage collected. Keep it in a module-level set.",
+    "_send_one logs a failure in triage_send_log under the idempotency key, so a transient MailError is never retried, even after resume_sends.",
+    "Unsubscribes are honored only for multi sends (statuses checks multi). This is by design for one-to-one sends, but confirm it is intended.",
+    "The unsubscribe page POSTs on load, so link scanners that prefetch could unsubscribe people. A one-click POST via List-Unsubscribe-Post is fine, but a confirm button on the GET page is safer.",
+    "TriageDrafts Delete has no confirm or undo."
+  ],
+  "updated_files": ["/app/backend/tests/test_phase32_compose_edges.py", "/app/backend/tests/tscheck_p32_ui_client.py"],
+  "success_rate": {"backend": "100% (16/16 phase32, 11/11 phase31)", "frontend": "~92% (all brief flows pass; unsubscribe branding fails spec)"},
+  "seed_data_creation": "Temporary clients user_tscheckp32uicrm / user_tscheckp32uinocrm plus 3 crm_records, and pytest temp clients. Everything was deleted, including mail_capture (verified 0 left). Northside was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To set up UI clients, run: python /app/backend/tests/tscheck_p32_ui_client.py setup. To remove them, run: python /app/backend/tests/tscheck_p32_ui_client.py cleanup. Password: Tscheck-P32ui-pass!. Log in in the browser via page.request.post('/api/auth/login'). Run Phase 30 suites with -n 0 to avoid Northside cross-module interference. Retest: the unsubscribe page has no branding, and the subject reads correctly for a no-name recipient."
+}

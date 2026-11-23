@@ -311,6 +311,7 @@ class MsgOut(BaseModel):
     auto_reason: Optional[str] = None
     thread: List[dict] = []
     marker: Optional[str] = None
+    outbound: bool = False
 
 
 def out(r: dict) -> MsgOut:
@@ -318,7 +319,8 @@ def out(r: dict) -> MsgOut:
     return MsgOut(id=r["_id"], **{k: r.get(k) or ("" if k not in ("attachments",) else []) for k in
                                    ("from_name", "from_email", "subject", "received_at", "body", "attachments", "category", "priority", "summary", "draft", "status", "notes")},
                   error=r.get("error"), replied_at=r.get("replied_at"), rule_used=r.get("rule_used"), auto_reason=r.get("auto_reason"),
-                  thread=[{k: v for k, v in e.items() if k not in ("reply_to", "bounce_detail")} for e in thread_of(r)], marker=marker_of(r))
+                  thread=[{k: v for k, v in e.items() if k not in ("reply_to", "bounce_detail")} for e in thread_of(r)], marker=marker_of(r),
+                  outbound=bool(r.get("outbound")))
 
 
 class PatchIn(BaseModel):

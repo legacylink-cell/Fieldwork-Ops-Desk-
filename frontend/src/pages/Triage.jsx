@@ -12,6 +12,8 @@ import { TriageList } from "@/components/app/triage/TriageList";
 import { TriageTrash } from "@/components/app/triage/TriageTrash";
 import { ReplyRules, focusRule } from "@/components/app/triage/ReplyRules";
 import { TidyBanner } from "@/components/app/triage/TidyBanner";
+import { TriageDrafts } from "@/components/app/triage/TriageDrafts";
+import { Compose } from "@/components/app/triage/compose/Compose";
 
 const copy = (t, msg) => { navigator.clipboard?.writeText(t); toast(msg); };
 
@@ -55,6 +57,7 @@ function TriageInner() {
   const [f, setF] = useState({ category: "", priority: "", status: "", q: "" });
   const [open, setOpen] = useState(null);
   const [tab, setTab] = useState("inbox");
+  const [compose, setCompose] = useState(null);
   const [rules, setRules] = useState(null);
   const load = () => http.get("/portal/triage/messages", { params: f }).then(({ data }) => setRows(data));
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [f]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,14 +76,16 @@ function TriageInner() {
       <TrialMeters only={["support-triage"]} testid="triage-trial-meters" />
       {s?.over_cap && <p className="mb-6 bg-vermilion text-sheet px-4 py-3 text-sm" data-testid="triage-cap-message">{s.cap_message}{s.held ? ` ${s.held} email${s.held === 1 ? " is" : "s are"} waiting and won't be sorted.` : ""}</p>}
       <Block n="01" title="Support inbox" testid="triage-inbox">
-        {open ? <TriageView m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} rules={rules?.rules} onEditRule={focusRule} tz={s?.timezone} /> : (
+        {compose ? <Compose id={compose === "new" ? null : compose} onClose={() => { setCompose(null); load(); }} />
+          : open ? <TriageView m={open} onBack={() => { setOpen(null); load(); }} onChange={changed} rules={rules?.rules} onEditRule={focusRule} tz={s?.timezone} /> : (
           <>
-            <div className="flex gap-2 mb-4" role="tablist">
-              {[["inbox", "Inbox"], ["trash", "Trash"]].map(([k, l]) => (
+            <div className="flex flex-wrap items-center gap-2 mb-4" role="tablist">
+              <button onClick={() => setCompose("new")} className="btn-accent !py-2 !text-sm mr-2" data-testid="triage-new-email">New email</button>
+              {[["inbox", "Inbox"], ["drafts", "Drafts"], ["trash", "Trash"]].map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); if (k === "inbox") load(); }}
                   className={`px-3 py-1.5 text-sm border transition-colors ${tab === k ? "bg-ink text-paper border-ink" : "border-rule hover:border-ink"}`} data-testid={`triage-tab-${k}`}>{l}</button>))}
             </div>
-            {tab === "trash" ? <TriageTrash /> : (
+            {tab === "trash" ? <TriageTrash /> : tab === "drafts" ? <TriageDrafts onOpen={setCompose} tz={s?.timezone} /> : (
               <>
                 <TidyBanner onDone={load} />
                 <div className="flex flex-wrap gap-3 mb-4">

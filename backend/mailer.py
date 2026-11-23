@@ -162,7 +162,7 @@ async def _send_email(*, to: str, subject: str, html: str, reply_to: Optional[st
     name = (from_name or EMAIL_FROM_NAME).replace("<", "").replace(">", "").replace('"', "").strip()[:80] or EMAIL_FROM_NAME
     bcc = bcc if bcc and bcc.lower() != to.lower() else None
     kw = dict(to=to, subject=subject, html=html, reply_to=reply_to, idempotency_key=idempotency_key, text=text, from_name=name)
-    hdrs = {k: v for k, v in (headers or {}).items() if k in ("In-Reply-To", "References") and v}
+    hdrs = {k: v for k, v in (headers or {}).items() if k in ("In-Reply-To", "References", "List-Unsubscribe", "List-Unsubscribe-Post") and v}
     threading = bool(hdrs)
     hdrs["X-Fieldwork-Mail"] = "1"  # lets the inbox reader recognise (auto-forwarded) copies of our own mail
     if _captured(to, bcc):

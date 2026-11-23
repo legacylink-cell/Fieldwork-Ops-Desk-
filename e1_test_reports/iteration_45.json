@@ -1,0 +1,21 @@
+{"passed": 15, "failed": 0, "bugs": [], "action_items": [], "retest_needed": false,
+"notes": ["API rejects >50 recipients with a raw pydantic 422 (not the friendly copy); the UI disables Add at 50 so users never see it. improvement only.",
+"Over-allowance blocking verified via API (422 'You have 1 email left this month...', nothing captured); UI banner compose-over-limit not exercised in browser.",
+"All tscheck users/drafts/captures were cleaned up."],
+"checks": [
+{"criterion":"JRN-400/401 AI draft","name":"test_tscheck_p32_ai_draft.py","lane":"backend","status":"passed","evidence":"POST /compose/ai empty→422 'Tell us what the email should say first.'; notes→200 body with {first_name}, no dashes"},
+{"criterion":"JRN-400/401 AI draft","name":"p32-ai-draft","lane":"browser","status":"passed","evidence":"error copy shown; AI body contains {first_name}; subject editable"},
+{"criterion":"JRN-402/405 Personalization and preview","name":"test_tscheck_p32_preview.py","lane":"backend","status":"passed","evidence":"Hi Brian/Hi Sam/Hi there; no-name subject 'Holiday hours'; from_name=company"},
+{"criterion":"JRN-402/405 Personalization and preview","name":"p32-preview-personalize-test-send","lane":"browser","status":"passed","evidence":"From=company, Sam/Brian/anon switching correct, no braces"},
+{"criterion":"JRN-403 Test send","name":"test_tscheck_p32_test_send.py","lane":"backend","status":"passed","evidence":"'Test sent to <client>', one [Test] capture to client only, emails_left unchanged"},
+{"criterion":"JRN-403 Test send","name":"p32-preview-personalize-test-send","lane":"browser","status":"passed","evidence":"compose-test-message 'Test sent to ...', emails-left unchanged"},
+{"criterion":"JRN-404/411 Multi send","name":"test_tscheck_p32_multi_send.py","lane":"backend","status":"passed","evidence":"2 captures each single To, From company <hello@>, Reply-To support+tag, List-Unsubscribe, 1 Copy:, allowance -2, 2 Sent convos, injected reply threads into Sam's convo"},
+{"criterion":"JRN-404/411 Multi send","name":"p32-multi-send-ui","lane":"browser","status":"passed","evidence":"confirm 'Send this email to 2 people?', 'Sent to 2 of 2 people'; DB 1 capture each + 1 Copy"},
+{"criterion":"JRN-406/407 CRM picker","name":"test_tscheck_p32_crm.py","lane":"backend","status":"passed","evidence":"contacts?q=zed 200 Dana/Eli; no-CRM 403 copy"},
+{"criterion":"JRN-406/407 CRM picker","name":"p32-crm-picker","lane":"browser","status":"passed","evidence":"search+multi-select adds named rows; no-CRM client disabled button + copy"},
+{"criterion":"JRN-408/409/410 Limits","name":"test_tscheck_p32_limits.py","lane":"backend","status":"passed","evidence":"invalid flagged, duplicates_removed=1, 51 recipients 422, unsubscribe page text no Fieldwork, unsubscribed status per client, over-limit 422 nothing sent"},
+{"criterion":"JRN-408/409/410 Limits","name":"p32-limits-ui","lane":"browser","status":"passed","evidence":"unsub page no header/nav/footer/Fieldwork; invalid+Unsubscribed flags; '1 duplicate removed'; Add disabled at 50 rows"},
+{"criterion":"JRN-412/413 Drafts and idempotency","name":"test_tscheck_p32_drafts.py","lane":"backend","status":"passed","evidence":"draft listed+fetched; 4 sends → exactly 1 capture"},
+{"criterion":"JRN-414/415 Isolation and mobile","name":"test_tscheck_p32_isolation.py","lane":"backend","status":"passed","evidence":"client A get/put/send/test/delete on B's draft → 404, not listed, nothing sent"},
+{"criterion":"JRN-412 + JRN-415 Drafts and mobile","name":"p32-draft-persist-390","lane":"browser","status":"passed","evidence":"390px compose/recipients/preview/send no overflow; draft listed under Drafts tab"}
+]}

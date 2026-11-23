@@ -160,7 +160,7 @@ def test_isolation(ns, jun, lead):
         assert r.status_code in (402, 403, 404), (act, r.status_code)
     ns.post(f"{BASE}/portal/triage/messages/bulk", json={"ids": [lead], "action": "delete"})
     r = jun.post(f"{BASE}/portal/triage/trash/restore", json={"ids": [lead]})
-    assert r.status_code in (403, 404)
+    assert r.status_code in (402, 403, 404)
     assert lead not in {x["id"] for x in jun.get(f"{BASE}/portal/triage/trash").json()}
     assert ns.post(f"{BASE}/portal/triage/trash/restore", json={"ids": [lead]}).json()["done"] == [lead]
     for p in ("rewrite", "needs-reply", "redraft"):

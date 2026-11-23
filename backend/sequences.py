@@ -429,6 +429,9 @@ async def set_lead_status(lid: str, body: LeadStatusIn, user: User = Depends(req
 async def unsubscribe(token: str):
     if token == "preview":
         return {"message": UNSUBSCRIBED, "preview": True}
+    if token.startswith("tu_"):
+        from triage_compose import unsubscribe_token
+        return await unsubscribe_token(token)
     lead = await db.seq_leads.find_one({"unsub_token": token})
     if not lead:
         raise HTTPException(404, "That link isn't valid any more")

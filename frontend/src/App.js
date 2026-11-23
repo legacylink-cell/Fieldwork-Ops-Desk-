@@ -92,6 +92,7 @@ function AppRoutes() {
       <Route path="onboard/:token" element={<OnboardingPublic />} />
       <Route path="appt/:token/:action?" element={<ApptPublic />} />
       <Route path="decks/s/:token" element={<DeckShare />} />
+      <Route path="unsubscribe/:token" element={<Unsubscribe />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="services" element={<Services />} />
@@ -108,7 +109,6 @@ function AppRoutes() {
         <Route path="type" element={<TypeGate />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
-        <Route path="unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="automations/:slug/request" element={client(<RequestAutomation />)} />
         <Route path="login" element={<Login />} />
         <Route path="signup" element={<Signup />} />

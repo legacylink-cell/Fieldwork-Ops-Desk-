@@ -168,12 +168,13 @@ async def bounce_reply(b: dict) -> bool:
 async def tell_bounce(doc: dict, r: dict, reason: str, key: str):
     from trial import branded_email
     who = r.get("from_name") or r["from_email"]
-    html, text = branded_email("Not delivered", f"Your reply to {who} was not delivered", doc.get("name") or "",
-                               [f"Your Support Triage reply to {who} ({r['from_email']}) about \"{r['subject'][:120]}\" was not delivered.", f"Reason: {reason}",
+    what = "email" if r.get("outbound") else "reply"
+    html, text = branded_email("Not delivered", f"Your {what} to {who} was not delivered", doc.get("name") or "",
+                               [f"Your Support Triage {what} to {who} ({r['from_email']}) about \"{r['subject'][:120]}\" was not delivered.", f"Reason: {reason}",
                                 "We moved the message back to Open. Check the address, then send it again or contact them another way."],
                                ("Open the message", f"{PUBLIC_BASE}/portal/triage?open={r['_id']}"))
     try:
-        await deliver(to=profile_of(doc).email or doc["email"], subject=f"Your reply to {who} was not delivered"[:200], html=html, text=text,
+        await deliver(to=profile_of(doc).email or doc["email"], subject=f"Your {what} to {who} was not delivered"[:200], html=html, text=text,
                       idempotency_key=f"triage-bounce-{r['_id']}-{key}")
     except MailError as e:
         logger.warning("Bounce notice not sent: %s", e)
