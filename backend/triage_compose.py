@@ -222,11 +222,29 @@ async def preview(body: ComposeIn, doc: dict = Depends(triage_client)):
            for r, s in zip(rs, sts)]
     return PreviewOut(from_name=from_name(doc), from_email=env("EMAIL_FROM_ADDRESS") or "hello@fieldworkopsdesk.com", reply_to=address_of(st["tag"]),
                       emails_left=await emails_left(doc), sending=sum(s == "ok" for s in sts), duplicates_removed=dup,
-                      client_email=profile_of(doc).email or doc["email"], crm_access=tool_active(doc, "crm-data-entry"), recipients=out)
+                      client_email=own_email(doc), crm_access=tool_active(doc, "crm-data-entry"), recipients=out)
 
 
 # ---------- test ----------
 SAMPLE = {"email": "sample@example.com", "first_name": "Alex", "last_name": "Rivera", "company": "Sample Co"}
+
+
+NO_OWN = "Add your email in Business profile so we can send you a test."
+TEST_RX = re.compile(r"^\s*\[\s*test\s*\]\s*", re.I)
+
+
+def own_email(doc: dict) -> str:
+    """The client's own address: Business profile email, else account email."""
+    return (profile_of(doc).email or doc.get("email") or "").strip().lower()
+
+
+def guard_test(addrs: list, rcpts: set, doc: dict):
+    """Hard stop: a test may only ever reach the client's own address, never a recipient."""
+    own = {a for a in (own_email(doc), (doc.get("email") or "").strip().lower()) if a}
+    bad = [a for a in addrs if a.lower() in rcpts and a.lower() not in own]
+    if len(addrs) != 1 or bad or addrs[0].lower() in rcpts:
+        logger.error("Blocked compose test for %s: %s", doc["_id"], addrs)
+        raise HTTPException(422, "We stopped this test because it would have reached one of your recipients. Nothing was sent.")
 
 
 @router.post("/drafts/{did}/test")
@@ -235,16 +253,24 @@ async def send_test(did: str, doc: dict = Depends(triage_client)):
     if not (d.get("subject") or "").strip() or not (d.get("body") or "").strip():
         raise HTTPException(422, "Add a subject and a body first.")
     rs, _ = clean_list(d.get("recipients") or [])
+    rcpts = {x["email"].lower() for x in rs}
+    to = own_email(doc)
+    if not EMAIL_RX.match(to):
+        raise HTTPException(422, NO_OWN)
+    if to in rcpts:
+        raise HTTPException(422, f"Your test would go to {to}, which is also on your recipient list. Remove it from the recipients or change your email in Business profile, then try again.")
     sts = await statuses(doc, rs)
     r = next((x for x, s in zip(rs, sts) if s == "ok"), SAMPLE)
-    to = profile_of(doc).email or doc["email"]
     st = await settings_of(doc)
     text = render(d["body"], r)
+    subject = f"[Test] {TEST_RX.sub('', render(d['subject'], r))}"[:200]
+    guard_test([to], rcpts, doc)
     try:
-        await deliver(to=to, subject=f"[Test] {render(d['subject'], r)}"[:200], html=html_of(text, f"{PUBLIC_BASE}/unsubscribe/preview" if len(rs) > 1 else None),
-                      text=text, from_name=from_name(doc), reply_to=address_of(st["tag"]), idempotency_key=f"compose-test-{did}-{uuid.uuid4().hex[:6]}")
+        await deliver(to=to, subject=subject, html=html_of(text, f"{PUBLIC_BASE}/unsubscribe/preview" if len(rs) > 1 else None),
+                      text=text, from_name=from_name(doc), reply_to=address_of(st["tag"]), idempotency_key=f"compose-test-{did}-{uuid.uuid4().hex[:6]}", bcc=None)
     except MailError:
         raise HTTPException(502, "Could not send the test. Try again.")
+    await db.triage_test_log.insert_one({"_id": uuid.uuid4().hex, "client_id": doc["_id"], "draft_id": did, "to": to, "subject": subject, "at": now_iso()})
     return {"message": f"Test sent to {to}", "to": to}
 
 
@@ -268,11 +294,11 @@ async def _send_one(doc: dict, d: dict, r: dict, multi: bool, reply_to: str) -> 
     done = await db.triage_send_log.find_one({"_id": key})
     if done:
         return done["result"]
-    subject, text = render(d["subject"], r), render(d["body"], r)
+    subject, text = TEST_RX.sub("", render(d["subject"], r)), render(d["body"], r)
     unsub = f"{PUBLIC_BASE}/unsubscribe/{await _token(doc, r['email'])}" if multi else None
     hdrs = {"List-Unsubscribe": f"<{unsub}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"} if unsub else None
-    copy_to = profile_of(doc).email or doc["email"]
-    bcc = None if multi or copy_to.lower() == r["email"] else copy_to
+    copy_to = own_email(doc)
+    bcc = None if multi or not EMAIL_RX.match(copy_to) or copy_to == r["email"].lower() else copy_to
     try:
         smid = await deliver(to=r["email"], subject=subject, html=html_of(text, unsub), text=text + (f"\n\nUnsubscribe: {unsub}" if unsub else ""),
                              from_name=from_name(doc), reply_to=reply_to, idempotency_key=key, headers=hdrs, bcc=bcc)
@@ -313,12 +339,13 @@ async def _run_send(doc: dict, did: str):
             results.append({"email": r["email"], "status": "failed", "reason": f"Something went wrong ({type(e).__name__})."})
         await db.triage_drafts.update_one({"_id": did}, {"$set": {"result.done": len(results), "result.results": results}})
     sent = [x for x in results if x["status"] == "sent"]
-    if multi and sent:
+    copy_to = own_email(doc)
+    if multi and sent and EMAIL_RX.match(copy_to) and copy_to not in {x["email"].lower() for x in rs}:
         first = next(r for r in targets if r["email"] == sent[0]["email"])
         text = render(d["body"], first)
         note = f"This is your copy. The email went separately to {len(sent)} {'person' if len(sent) == 1 else 'people'}, each with their own personalized copy. This copy shows what {first['email']} got."
         try:
-            await deliver(to=profile_of(doc).email or doc["email"], subject=f"Copy: {render(d['subject'], first)}"[:200], html=html_of(f"{note}\n\n{text}", None),
+            await deliver(to=copy_to, subject=f"Copy: {TEST_RX.sub('', render(d['subject'], first))}"[:200], html=html_of(f"{note}\n\n{text}", None),
                           text=f"{note}\n\n{text}", from_name=from_name(doc), reply_to=reply_to, idempotency_key=f"compose-copy-{did}")
         except MailError as e:
             logger.warning("Compose copy not sent: %s", e)
@@ -420,4 +447,5 @@ async def ensure_compose_indexes():
     await db.triage_unsubs.create_index([("client_id", 1), ("email", 1)])
     await db.triage_unsub_links.create_index([("client_id", 1), ("email", 1)])
     await db.triage_send_log.create_index("client_id")
+    await db.triage_test_log.create_index([("client_id", 1), ("at", -1)])
     await resume_sends()

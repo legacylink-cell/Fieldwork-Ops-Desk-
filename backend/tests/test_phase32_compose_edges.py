@@ -40,7 +40,7 @@ def a():
     yield s
     db.users.delete_one({"_id": uid})
     db.triage_settings.delete_one({"_id": uid})
-    for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage"):
+    for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage", "triage_test_log"):
         db[coll].delete_many({"client_id": uid})
     db.mail_capture.delete_many({"$or": [{"to": {"$regex": f"{SFX}@{CAP}"}}, {"bcc": {"$regex": f"{SFX}@{CAP}"}}]})
 

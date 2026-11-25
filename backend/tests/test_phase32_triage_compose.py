@@ -53,7 +53,7 @@ def env():
         db.users.delete_one({"_id": s.uid})
         for coll in ("triage_settings",):
             db[coll].delete_one({"_id": s.uid})
-        for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage"):
+        for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage", "triage_test_log"):
             db[coll].delete_many({"client_id": s.uid})
         db.triage_answers.delete_many({"_id": {"$regex": f"^{s.uid}:"}})
     db.mail_capture.delete_many({"$or": [{"to": {"$regex": f"{SFX}@{CAP}"}}, {"bcc": {"$regex": f"{SFX}@{CAP}"}}]})

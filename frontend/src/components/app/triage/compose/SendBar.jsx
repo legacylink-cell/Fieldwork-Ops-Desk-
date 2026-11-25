@@ -47,6 +47,7 @@ export const SendBar = ({ pv, save, draftId, onSent }) => {
       {over && <p className="err" role="alert" data-testid="compose-over-limit">You have {pv.emails_left} email{pv.emails_left === 1 ? "" : "s"} left this month. Remove some recipients or upgrade.</p>}
       {err && <p className="err" role="alert" data-testid="compose-send-error">{err}</p>}
       {msg && <p className="mt-2 text-sm" role="status" data-testid="compose-test-message">{msg}</p>}
+      {pv?.client_email && !msg && <p className="mt-2 text-xs text-ink-2 break-all" data-testid="compose-test-target">Tests go only to you, at {pv.client_email}.</p>}
       <div className="mt-3 flex flex-wrap gap-3">
         <button onClick={() => setAsk(true)} disabled={!!busy || !n || over || !draftId} className="btn-accent" data-testid="compose-send">{busy === "send" ? "Sending…" : "Send"}</button>
         <button onClick={test} disabled={!!busy} className="btn-line" data-testid="compose-test">{busy === "test" ? "Sending test…" : "Send me a test"}</button>

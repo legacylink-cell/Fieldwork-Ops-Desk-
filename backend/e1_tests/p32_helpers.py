@@ -62,7 +62,7 @@ class Cl:
 
     def cleanup(self):
         db.users.delete_one({"_id": self.uid}); db.triage_settings.delete_one({"_id": self.uid})
-        for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage"):
+        for coll in ("triage_msgs", "triage_drafts", "triage_unsubs", "triage_unsub_links", "triage_send_log", "crm_records", "trash", "notifications", "trial_usage", "triage_test_log"):
             db[coll].delete_many({"client_id": self.uid})
         db.triage_answers.delete_many({"_id": {"$regex": f"^{self.uid}:"}})
         rx = {"$regex": f"{self.sfx}@{CAP}"}
